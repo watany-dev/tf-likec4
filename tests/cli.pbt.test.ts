@@ -12,7 +12,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import { FIXTURE_NAMES, fixtureDir } from "../fixtures/fixtures.js";
 import { compare } from "../src/core/compare.js";
-import { cli, directory, fixCommand, planText, write } from "./cli-run.js";
+import { cli, directory, fixCommand, planText, slashed, write } from "./cli-run.js";
 
 const MODEL = "architecture/generated/model.c4";
 // LikeC4 takes about 100 ms to read a workspace, so the properties that need it run less often.
@@ -107,7 +107,7 @@ describe("tf-likec4 check invariants", () => {
           write(dir, { "views.c4": viewOf(id + suffix) });
           const { code, err } = await cli(fixtureDir(name), ...args);
           expect(code).toBe(1);
-          expect(err.join("\n")).toContain(`tf-likec4: ${join(dir, "views.c4")}:3: `);
+          expect(err.join("\n")).toContain(`tf-likec4: ${slashed(join(dir, "views.c4"))}:3: `);
           expect(readdirSync(dir).sort()).toEqual(["generated", "views.c4"]);
         },
       ),
@@ -136,7 +136,11 @@ describe("tf-likec4 check invariants", () => {
   it("INV-28: the Fix line of check is a gen command that sh runs on the same paths, whatever characters they hold", async () => {
     // Characters that sh treats specially and a leading dash. Without `.` and a leading `/`, --out
     // stays inside the working directory.
-    const unit = fc.constantFrom(...Array.from(" \t'\"\\$`*?~#;&|()<>!=-aé"));
+    // Windows allows only some of them in a name.
+    const unusable = process.platform === "win32" ? /[\s"\\*?|<>]/ : /^$/;
+    const unit = fc.constantFrom(
+      ...Array.from(" \t'\"\\$`*?~#;&|()<>!=-aé").filter((char) => !unusable.test(char)),
+    );
     const nameArb = fc.string({ unit, minLength: 1, maxLength: 8 });
     const outArb = fc
       .array(fc.string({ unit, maxLength: 4 }), { maxLength: 3 })
@@ -220,6 +224,7 @@ describe("tf-likec4 --root invariants", () => {
         expect({ ...run, err: own }).toEqual(expected);
         expect(searched).toHaveLength(decoys.filter(({ kind }) => kind === "link").length);
         const written = readdirSync(cwd, { recursive: true, encoding: "utf8" })
+          .map(slashed)
           .filter((file) => file.endsWith(MODEL))
           .sort(compare);
         expect(written).toEqual(apps.map(({ path }) => `${path}/${MODEL}`).sort(compare));

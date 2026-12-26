@@ -161,7 +161,7 @@ describe("loadPlan", () => {
     });
     expect(loaded(dir)).toEqual({ "": ["main.tf"] });
   });
-  it.skipIf(process.getuid?.() === 0)(
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
     "is an input error for a directory without permission",
     () => {
       const dir = directory({ "plan.json": planText(QUEUE), "src/a.tf": QUEUE });
