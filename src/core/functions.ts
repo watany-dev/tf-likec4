@@ -17,7 +17,7 @@ import {
   unknownFrom,
 } from "./value.js";
 import type { Scalar, Value } from "./value.js";
-import { asSet, clash, distinct, unify } from "./types.js";
+import { asSet, clash, distinct, fallbackOf, unify } from "./types.js";
 
 type Items = readonly (readonly [key: Value, item: Value])[];
 type ItemsOf = (value: Value) => Items | undefined;
@@ -334,10 +334,7 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
       const found = of.entries.get(name);
       const [otherwise = MISSING] = fallback;
       if (found !== undefined || of.kind === "object") return found ?? otherwise;
-      // The items of a map have one type, which the fallback gets. An empty one does not show it.
-      const items = [...of.entries.values()];
-      const shown = of.kind === undefined || items.length === 0 ? [...items, UNKNOWN] : items;
-      return unify([...shown, otherwise]).at(-1) ?? UNKNOWN;
+      return fallbackOf(of.kind === undefined ? [] : [...of.entries.values()], otherwise);
     },
   ],
   [

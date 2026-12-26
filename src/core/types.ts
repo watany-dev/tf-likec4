@@ -2,7 +2,6 @@ import { compare } from "./compare.js";
 import type { Expr } from "./hcl.js";
 import { must } from "./must.js";
 import {
-  fails,
   isKnown,
   isNull,
   known,
@@ -213,12 +212,11 @@ function perhaps(value: Value, made: Value): Value {
 }
 
 /**
- * The value that a condition takes, in the type that Terraform gives it together with the other. When
- * the other fails, which only a known one certainly does not, it stays as it is.
+ * The value that a condition takes, in the type that Terraform gives it together with the other. That
+ * is certain only when the other is known, since one that fails can have any type.
  */
 export function taken(value: Value, other: Value): Value {
-  if (clash([value, other])) return isKnown(other) ? MISSING : { type: "some", of: [value] };
-  if (fails(other)) return value;
+  if (clash([value, other])) return { type: "some", of: [value] };
   const made = must(unify([value, other])[0]);
   return isKnown(other) ? made : perhaps(value, made);
 }
@@ -263,6 +261,28 @@ export function asSet(items: readonly Value[]): Value {
   };
 }
 
+/** A string, a number or a boolean as another of these, or undefined when it certainly is none. */
+function scalarAs(value: Value, type: string | undefined): Value | undefined {
+  if (!isScalar(value) && !isText(value)) return undefined;
+  const text = textOf(value);
+  if (type === "string") return asText(value);
+  if (type === "bool" && (text === "true" || text === "false")) return known(text === "true");
+  return type === "number" && text !== undefined && /^-?\d+(?:\.\d+)?$/.test(text)
+    ? known(Number(text))
+    : undefined;
+}
+
+/** What `lookup` gives for a key that a map of the items does not have. */
+export function fallbackOf(items: readonly Value[], fallback: Value): Value {
+  const types = new Set(items.filter((item) => !isNull(item)).map(shapeOf));
+  const [type] = types;
+  // An empty map does not show the type of its items.
+  if (types.size !== 1 || type === undefined) return weakened(fallback);
+  if (isNull(fallback) || shapeOf(fallback) === undefined) return fallback;
+  if (type === "list" || type === "object") return { type: "some", of: [fallback] };
+  return scalarAs(fallback, type === "boolean" ? "bool" : type) ?? MISSING;
+}
+
 /** The type that an `optional(…)` of an object type has, and its default. */
 const optionOf = (type: Expr): readonly [type: Expr | undefined, fallback: Expr | undefined] =>
   type.type === "call" && type.name === "optional"
@@ -289,13 +309,8 @@ export function convert(
       ? unify(items)
       : items.map((item) => convert(item, inner, evaluate));
   if (name === "any") return value;
-  if (isScalar(value) || isText(value)) {
-    const text = textOf(value);
-    if (name === "string") return asText(value);
-    if (name === "bool" && (text === "true" || text === "false")) return known(text === "true");
-    if (name === "number" && text !== undefined && /^-?\d+(?:\.\d+)?$/.test(text))
-      return known(Number(text));
-  }
+  const scalar = scalarAs(value, name);
+  if (scalar !== undefined) return scalar;
   if (value.type === "list") {
     if (name === "set") return asSet(each(value.items));
     if (name === "tuple" && inner?.type === "list" && inner.items.length === value.items.length)
