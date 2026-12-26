@@ -1,6 +1,6 @@
 ---
 name: verify-evaluator
-description: Terraform の式の評価（src/core/evaluate.ts、functions.ts、value.ts）や HCL の構文解析（hcl.ts）、plan の式の読み取り（plan.ts、source.ts）を変えたとき、本物の terraform console との差分テストと PBT で、違う値を答えないことを確かめる。
+description: Terraform の式の評価（src/core/evaluate.ts、functions.ts、types.ts、value.ts）や HCL の構文解析（hcl.ts）、plan の式の読み取り（plan.ts、source.ts）を変えたとき、本物の terraform console との差分テストと PBT で、違う値を答えないことを確かめる。
 ---
 
 # 式の評価を本物の Terraform と突き合わせる
@@ -14,12 +14,12 @@ description: Terraform の式の評価（src/core/evaluate.ts、functions.ts、v
 
 ## このスキルを使うとき
 
-`src/core/` の `hcl.ts`・`evaluate.ts`・`functions.ts`・`value.ts` を変えるとき。`plan.ts`・`source.ts` は、plan と `.tf` のどちらの式を使うかを変えるときだけ。
+`src/core/` の `hcl.ts`・`evaluate.ts`・`functions.ts`・`types.ts`・`value.ts` を変えるとき。`plan.ts`・`source.ts` は、plan と `.tf` のどちらの式を使うかを変えるときだけ。
 
 ## 実行
 
 ```sh
-npx vp test run tests/evaluate.test.ts tests/values.test.ts tests/hcl.test.ts tests/hcl.pbt.test.ts   # Terraform なし
+npx vp test run tests/evaluate.test.ts tests/values.test.ts tests/blocks.test.ts tests/hcl.test.ts tests/hcl.pbt.test.ts   # Terraform なし
 npm run terraform-values:check -- 3000   # 要 Terraform 1.17.3。約5秒。FC_SEED で種を固定できる
 ```
 
@@ -28,7 +28,7 @@ npm run terraform-values:check -- 3000   # 要 Terraform 1.17.3。約5秒。FC_S
 
 ## 結果の読み方
 
-`seed ...: 2330 the same, 8 left open, 0 different, 36 that Terraform cannot evaluate`
+`seed ...: 1955 the same, 111 left open, 0 different, 167 that Terraform cannot evaluate`
 
 | 項目            | 意味                     | 見るところ                                                       |
 | --------------- | ------------------------ | ---------------------------------------------------------------- |

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
+import { must } from "../src/core/must.js";
 import { diffModels } from "../src/core/index.js";
 
 const golden = readFileSync("fixtures/multi-root/expected/model.c4", "utf8");
@@ -25,8 +26,8 @@ describe("diffModels", () => {
 ### Relations
 
 \`\`\`diff
-- app.lambdaFunctionApp -> network.snsTopicAlerts: publish (iam, high)
-+ app.lambdaFunctionApp -> network.snsTopicAlerts: write (iam, high)
+- app.lambdaFunctionApp -> network.snsTopicAlerts: publish, iam, high
++ app.lambdaFunctionApp -> network.snsTopicAlerts: write, iam, high
 \`\`\``,
     );
   });
@@ -45,6 +46,32 @@ describe("diffModels", () => {
     );
     expect(diffModels(golden, golden.replaceAll("\n", "\r\n"))).toBe(rest);
     expect(diffModels("", "views {\n}\n")).toBe(rest);
+  });
+
+  it("shows a new diagram and one that is gone, in the order of the ids", () => {
+    const added = diffModels("", golden).split("\n");
+    expect(added[0]).toMatch(
+      /^Elements: \d+ added, 0 removed, 0 changed\. Relations: \d+ added, 0 rem/,
+    );
+    const lines = added.filter((line) => line.startsWith("+ "));
+    const names = lines.map((line) => must(line.split(": ")[0]).slice(2));
+    const isRelation = (name: string) => name.includes(" -> ");
+    for (const part of [names.filter(isRelation), names.filter((name) => !isRelation(name))]) {
+      expect(part.length).toBeGreaterThan(1);
+      expect(part).toEqual(part.toSorted((a, b) => (a < b ? -1 : 1)));
+    }
+    // Everything has a module, and nothing is read of the deployment.
+    for (const name of names.flatMap((each) => each.split(" -> ")))
+      expect(name).toMatch(/^(?:app|network)\.\w+$/);
+    expect(
+      diffModels(golden, "")
+        .split("\n")
+        .filter((line) => line.startsWith("- ")),
+    ).toEqual(lines.map((line) => line.replace("+", "-")));
+    // Added before the others, by the order alone.
+    expect(
+      diffModels(golden.replaceAll("vpcMain", "zz"), golden.replaceAll("vpcMain", "aa")),
+    ).toMatch(/\+ network\.aa: .*\n- network\.zz: /);
   });
 
   it("shows a quote as it is, and lets no title end the block", () => {

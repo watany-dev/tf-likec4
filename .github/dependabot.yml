@@ -7,6 +7,9 @@ updates:
     groups:
       vite-plus-toolchain:
         patterns: ["vite-plus", "vite", "vitest", "@vitest/*"]
+      # vitest-runner は同じ版の core を peer に求めるので、片方だけ上げると npm ci が落ちる
+      stryker:
+        patterns: ["@stryker-mutator/*"]
     open-pull-requests-limit: 5
     ignore:
       # Stryker 10 が TS 7 の API で起動時に落ちる（mutation は PR CI の対象外）

@@ -2,12 +2,38 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import type { Json } from "../src/core/ir.js";
 import { jsonOf } from "../src/core/ir.js";
-import { asText, evaluated, EXPRESSIONS } from "./expressions.js";
+import { evaluated, EXPRESSIONS, ordered } from "./expressions.js";
 
 const VALUES = jsonOf(readFileSync("tests/terraform-values.json", "utf8")) as Record<string, Json>;
 
 /** What the evaluator leaves open: names are not made with these, or only in part. */
 const OPEN: ReadonlySet<string> = new Set([
+  'format("%03d", -7)',
+  'format("%5s|%-3d", "a", 7)',
+  // The order of a set of collections, and what may be of another type
+  'toset(["a"]) == ["a"]',
+  "[1, 2] == tolist([1, 2])",
+  "tomap({ a = 1 }) == { a = 1 }",
+  'setproduct(toset(["b", "a"]), ["c"])',
+  "[for key, each in toset([[2], [1]]) : each]",
+  "tolist(toset([[2], [1]]))[0]",
+  "element(tolist(toset([[2], [1]])), 0)",
+  'join("", [for each in toset([{ a = "b" }, { a = "a" }]) : each.a])',
+  'slice([for each in toset([{ a = "b" }, { a = "a" }]) : each.a], 0, 1)',
+  'zipmap([for each in toset([{ a = "b" }, { a = "a" }]) : each.a], [1, 2])',
+  'flatten([toset([{ a = "b" }, { a = "a" }])])',
+  "jsonencode(true ? { a = 1 } : tomap({}))",
+  "jsonencode(true ? [1] : compact([]))",
+  'jsonencode(lookup(tomap({}), "b", 1))',
+  // Numbers that need more digits than JavaScript has
+  '"${1 / 3}"',
+  '"${0.1 + 0.2}"',
+  '"${1e21}"',
+  '"${123456789012345678901}"',
+  '"${-0}"',
+  'upper("ᾳ")',
+  'try("1" + 1, "no")',
+  'try(title("a"), "no")',
   '"%{ if var.env == "prod" }live%{ else }test%{ endif }"',
   '"%{ for name in local.names }<${name}>%{ endfor }"',
   '1 == "1"',
@@ -31,6 +57,6 @@ describe("the evaluator says what Terraform says", () => {
   it.each(EXPRESSIONS)("%s", (expression) => {
     const value = evaluated(expression);
     expect(value === undefined).toBe(OPEN.has(expression));
-    if (value !== undefined) expect(asText(value)).toEqual(asText(VALUES[expression] as Json));
+    if (value !== undefined) expect(ordered(value)).toEqual(ordered(VALUES[expression] as Json));
   });
 });

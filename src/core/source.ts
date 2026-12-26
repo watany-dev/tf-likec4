@@ -50,7 +50,13 @@ export interface Overlay {
   readonly module: (
     path: readonly string[],
     declared: ReadonlySet<string>,
-  ) => { readonly locals: ReadonlyMap<string, Expr> } | undefined;
+  ) =>
+    | {
+        readonly locals: ReadonlyMap<string, Expr>;
+        /** The `type` of each variable that has one. */
+        readonly types: ReadonlyMap<string, Expr>;
+      }
+    | undefined;
   readonly outputs: (
     path: readonly string[],
     fromPlan: ReadonlyMap<string, Expr>,
@@ -235,6 +241,7 @@ interface ParsedModule {
   readonly calls: ReadonlyMap<string, CallFromPlan>;
   readonly outputs: ReadonlyMap<string, Expr>;
   readonly locals: ReadonlyMap<string, Expr>;
+  readonly types: ReadonlyMap<string, Expr>;
   readonly backend: Block | undefined;
 }
 
@@ -251,6 +258,14 @@ function parseModule(files: readonly SourceFile[]): ParsedModule | string {
       return `${name}:${error.line}: ${error.message}`;
     }
   const ofType = (type: string) => declared.filter((block) => block.type === type);
+  /** The argument of each block of a type that has it, by the name of the block. */
+  const argumentOf = (type: string, argument: string) =>
+    new Map(
+      ofType(type).flatMap(({ labels: [name = ""], body }) => {
+        const value = body.attributes.get(argument);
+        return value === undefined ? [] : [[name, value] as const];
+      }),
+    );
   return {
     blocks: new Map(
       declared.flatMap(({ type, labels, body }) => {
@@ -280,12 +295,8 @@ function parseModule(files: readonly SourceFile[]): ParsedModule | string {
         },
       ]),
     ),
-    outputs: new Map(
-      ofType("output").flatMap(({ labels: [name = ""], body }) => {
-        const value = body.attributes.get("value");
-        return value === undefined ? [] : [[name, value] as const];
-      }),
-    ),
+    outputs: argumentOf("output", "value"),
+    types: argumentOf("variable", "type"),
     locals: new Map(ofType("locals").flatMap(({ body }) => [...body.attributes])),
     backend: ofType("terraform")
       .flatMap(({ body }) => body.blocks)

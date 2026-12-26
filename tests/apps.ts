@@ -1,4 +1,5 @@
 import fc from "fast-check";
+import { must } from "../src/core/must.js";
 import type { TestPlan } from "./plans.js";
 
 /**
@@ -161,6 +162,20 @@ const WRAPPED: readonly ((expression: string) => string)[] = [
 ];
 
 const REPEATS = ["none", "count", "for_each"] as const;
+/** Ways to write a nested block with a value in it: as it is, or as a `dynamic` block over the value. */
+const BLOCKS: readonly ((
+  type: string,
+  value: string,
+  body: (value: string) => string,
+) => string)[] = [
+  (type, value, body) => `${type} {\n${body(value)}\n}`,
+  (type, value, body) =>
+    `dynamic "${type}" {\n for_each = [${value}]\n content {\n${body(`${type}.value`)}\n}\n}`,
+  (type, value, body) =>
+    `dynamic "${type}" {\n for_each = toset([${value}])\n content {\n${body(`${type}.key`)}\n}\n}`,
+  (type, value, body) =>
+    `dynamic "${type}" {\n for_each = { a = { b = ${value} } }\n iterator = each_one\n content {\n${body("each_one.value.b")}\n}\n}`,
+];
 const POLICIES = ["inline", "document", "managed", "in role"] as const;
 
 /** How the facts are written. Each list is read round and round, one item for each use. */
@@ -171,6 +186,7 @@ export interface Style {
   readonly policies: readonly (typeof POLICIES)[number][];
   readonly wraps: readonly number[];
   readonly locals: readonly boolean[];
+  readonly blocks: readonly number[];
   /** Whether a module's blocks are in the opposite order. */
   readonly reversed: boolean;
 }
@@ -181,6 +197,7 @@ export const PLAIN: Style = {
   policies: ["inline"],
   wraps: [0],
   locals: [false],
+  blocks: [0],
   reversed: false,
 };
 
@@ -194,6 +211,7 @@ export const styleOf = (fixed: Partial<Style> = {}): fc.Arbitrary<Style> =>
       policies: some(fc.constantFrom(...POLICIES)),
       wraps: some(fc.nat({ max: WRAPPED.length - 1 })),
       locals: some(fc.boolean()),
+      blocks: some(fc.nat({ max: BLOCKS.length - 1 })),
       reversed: fc.boolean(),
     })
     .map((style) => ({ ...style, ...fixed }));
@@ -247,6 +265,10 @@ export function render(app: App, style: Style = PLAIN): TestPlan["modules"] {
     return `local.use_${index}`;
   };
 
+  let nested = 0;
+  const block = (type: string, value: string, body: (value: string) => string): string =>
+    must(BLOCKS[at(style.blocks, nested++)])(type, value, body);
+
   for (const { name, kind } of app.resources) {
     const module = moduleOf.get(name) as string;
     const links = app.links.filter(({ from }) => from === name);
@@ -260,7 +282,13 @@ export function render(app: App, style: Style = PLAIN): TestPlan["modules"] {
     if (key !== undefined && kind !== "bucket") {
       const arn = use(module, key, "arn");
       if (kind === "table")
-        lines.push(`server_side_encryption {\n enabled = true\n kms_key_arn = ${arn}\n}`);
+        lines.push(
+          block(
+            "server_side_encryption",
+            arn,
+            (value) => ` enabled = true\n kms_key_arn = ${value}`,
+          ),
+        );
       else lines.push(`${kind === "secret" ? "kms_key_id" : "kms_master_key_id"} = ${arn}`);
     }
     if (key !== undefined && kind === "bucket")
@@ -269,10 +297,11 @@ export function render(app: App, style: Style = PLAIN): TestPlan["modules"] {
         `resource "aws_s3_bucket_server_side_encryption_configuration" "${name}" {
   bucket = ${use(module, name, "id")}
   rule {
-    apply_server_side_encryption_by_default {
-      sse_algorithm     = "aws:kms"
-      kms_master_key_id = ${use(module, key, "arn")}
-    }
+    ${block(
+      "apply_server_side_encryption_by_default",
+      use(module, key, "arn"),
+      (value) => ` sse_algorithm = "aws:kms"\n kms_master_key_id = ${value}`,
+    )}
   }
 }`,
       );
@@ -321,9 +350,12 @@ export function render(app: App, style: Style = PLAIN): TestPlan["modules"] {
         add(
           module,
           `data "aws_iam_policy_document" "${name}" {\n${statements
-            .map(
-              ({ actions, target }) =>
-                `  statement {\n    actions = ${JSON.stringify(actions)}\n    resources = [${use(module, target, "arn")}]\n  }`,
+            .map(({ actions, target }) =>
+              block(
+                "statement",
+                use(module, target, "arn"),
+                (value) => `    actions = ${JSON.stringify(actions)}\n    resources = [${value}]`,
+              ),
             )
             .join("\n")}\n}`,
         );

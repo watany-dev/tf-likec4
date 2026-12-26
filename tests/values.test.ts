@@ -75,6 +75,11 @@ module "each" {
   value    = each.value
   name     = each.key
 }
+module "many" {
+  source = "./many"
+  count  = 12
+  index  = count.index
+}
 module "count" {
   source = "./count"
   count  = 2
@@ -84,6 +89,7 @@ module "count" {
 const MODULES = {
   m: 'variable "queue" {}\nvariable "text" {\n default = "d"\n}\noutput "arn" {\n value = var.queue.arn\n}\noutput "text" {\n value = var.text\n}\n',
   each: 'variable "value" {}\nvariable "name" {}\nresource "aws_sqs_queue" "q" {}\noutput "all" {\n value = "${var.name}${var.value}"\n}\noutput "q" {\n value = aws_sqs_queue.q.arn\n}\n',
+  many: 'variable "index" {}\nresource "aws_sqs_queue" "q" {}\noutput "index" {\n value = var.index\n}\n',
   count:
     'variable "index" {}\nresource "aws_sqs_queue" "q" {}\noutput "index" {\n value = var.index\n}\n',
 };
@@ -122,6 +128,13 @@ describe("what the evaluator leaves of an expression", () => {
     ['module.each["y"].q', '["y"]:module.each.aws_sqs_queue.q.arn'],
     ["module.each[var.none].all", 'some("x1", "y2")'],
     ["module.count[*].index", "[0, 1]"],
+    ["[for m in module.many : m.index][10]", "10"],
+    ["module.gone.x", "?"],
+    ["range(1025)", "?"],
+    ["-aws_sqs_queue.a.arn", "?!"],
+    ["aws_sqs_queue.a.count < 1", "?!"],
+    ["1 < aws_sqs_queue.a.count", "?!"],
+    ["[for q in aws_sqs_queue.a.list : q][*]", "[aws_sqs_queue.a.list]"],
     ["module.count[1].index", "1"],
     ["local.pick[var.choice].arn", "aws_sqs_queue.a.arn"],
     ["local.pick[var.none].arn", "some(aws_sqs_queue.a.arn, aws_sqs_queue.b.arn)"],
@@ -199,7 +212,7 @@ describe("what the evaluator leaves of an expression", () => {
     ["keys(aws_sqs_queue.each)", '["x", "y"]'],
     ["length(var.none)", "?"],
     ['length("né")', "2"],
-    ['lookup({ a = aws_sqs_queue.a.arn }, "b")', "?!"],
+    ['lookup({ a = aws_sqs_queue.a.arn }, "b")', "?"],
     ['lookup({ a = 1 }, "b", 2)', "2"],
     ["element(var.none, 0)", "some(?)"],
     ["element([], 0)", "some([])"],
@@ -224,7 +237,22 @@ describe("what the evaluator leaves of an expression", () => {
     ["reverse([aws_sqs_queue.a.arn, 1])", "[1, aws_sqs_queue.a.arn]"],
     ["one([])", "null"],
     ["one([aws_sqs_queue.a.arn])", "aws_sqs_queue.a.arn"],
-    ["try(var.gone.x, aws_sqs_queue.a.arn)", "aws_sqs_queue.a.arn"],
+    ["try(var.gone.x, aws_sqs_queue.a.arn)", "some(?, aws_sqs_queue.a.arn)"],
+    ["try(local.pick.c.arn, aws_sqs_queue.a.arn)", "aws_sqs_queue.a.arn"],
+    ["true ? 1 : aws_sqs_queue.a.arn", "?"],
+    ['true ? "1" : aws_sqs_queue.a.arn', '"1"'],
+    ["true ? aws_sqs_queue.a.arn : 1", "aws_sqs_queue.a.arn"],
+    ["true ? [1, aws_sqs_queue.a.arn] : data.aws_region.now.x", "[?, aws_sqs_queue.a.arn]"],
+    [
+      "true ? { a = 1, b = aws_sqs_queue.a.arn } : data.aws_region.now.x",
+      "{a: ?, b: aws_sqs_queue.a.arn}",
+    ],
+    [
+      "tolist(toset([aws_sqs_queue.b.arn, aws_sqs_queue.a.arn]))[0]",
+      "some(aws_sqs_queue.b.arn, aws_sqs_queue.a.arn)",
+    ],
+    ["toset([aws_sqs_queue.b.arn])[*]", "[aws_sqs_queue.b.arn]"],
+    ["length(toset([aws_sqs_queue.b.arn, aws_sqs_queue.a.arn]))", "?!"],
     ["try(var.none ? 1 : 2, 3)", "some(some(1, 2), 3)"],
     ['core::upper("a")', '"A"'],
     ["jsondecode(jsonencode(aws_sqs_queue.a.arn))", "aws_sqs_queue.a.arn"],

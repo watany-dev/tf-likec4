@@ -24,6 +24,16 @@
   "7 % 4": 3,
   "10 - 3 - 2": 5,
   "1 < 2 && 2 <= 2 && 3 > 2 && 3 >= 3": true,
+  "[1 < 1, 1 <= 1, 2 <= 1, 1 > 1, 1 >= 1, 1 >= 2, 2 < 1, 1 > 2]": [
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+  ],
   "!true || false": false,
   "true || false && false": true,
   "1 == 1 && \"a\" != \"b\"": true,
@@ -134,6 +144,169 @@
   "[for name in local.names : name if name != \"queue\"]": [
     "table"
   ],
+  "[for key, each in toset([\"b\", \"a\"]) : key]": [
+    "a",
+    "b"
+  ],
+  "{ for key, each in toset([\"a\"]) : key => each }": {
+    "a": "a"
+  },
+  "toset([\"a\"]) == [\"a\"]": false,
+  "[1, 2] == tolist([1, 2])": false,
+  "[] == []": true,
+  "{ a = 1 } == { a = 1 }": true,
+  "tomap({ a = 1 }) == { a = 1 }": false,
+  "[local.absent] == null": false,
+  "[for key, each in setunion([\"a\"], [\"b\"]) : key]": [
+    "a",
+    "b"
+  ],
+  "[for key, each in setproduct(toset([\"a\"]), [\"b\"]) : key]": [
+    [
+      "a",
+      "b"
+    ]
+  ],
+  "setproduct(toset([\"b\", \"a\"]), [\"c\"])": [
+    [
+      "a",
+      "c"
+    ],
+    [
+      "b",
+      "c"
+    ]
+  ],
+  "[for key, each in (true ? toset([\"b\", \"a\"]) : []) : key]": [
+    "a",
+    "b"
+  ],
+  "[for key, each in (true ? [\"b\", \"a\"] : toset([])) : key]": [
+    "a",
+    "b"
+  ],
+  "[for key, each in (true ? tolist([\"b\", \"a\"]) : toset([\"c\"])) : key]": [
+    0,
+    1
+  ],
+  "[for key, each in toset([\"b\", \"a\"])[*] : key]": [
+    0,
+    1
+  ],
+  "[for key, each in toset([[2], [1]]) : each]": [
+    [
+      1
+    ],
+    [
+      2
+    ]
+  ],
+  "length(toset([1, \"1\"]))": 1,
+  "tolist(toset([[2], [1]]))[0]": [
+    1
+  ],
+  "element(tolist(toset([[2], [1]])), 0)": [
+    1
+  ],
+  "join(\"\", [for each in toset([{ a = \"b\" }, { a = \"a\" }]) : each.a])": "ab",
+  "slice([for each in toset([{ a = \"b\" }, { a = \"a\" }]) : each.a], 0, 1)": [
+    "a"
+  ],
+  "zipmap([for each in toset([{ a = \"b\" }, { a = \"a\" }]) : each.a], [1, 2])": {
+    "a": 1,
+    "b": 2
+  },
+  "flatten([toset([{ a = \"b\" }, { a = \"a\" }])])": [
+    {
+      "a": "a"
+    },
+    {
+      "a": "b"
+    }
+  ],
+  "sort([for each in toset([{ a = \"b\" }, { a = \"a\" }]) : each.a])": [
+    "a",
+    "b"
+  ],
+  "jsonencode(tolist([1, \"a\", null, true]))": "[\"1\",\"a\",null,\"true\"]",
+  "jsonencode(tolist([[1], [\"a\"]]))": "[[\"1\"],[\"a\"]]",
+  "jsonencode(tolist([[1], [\"a\", \"b\"]]))": "[[\"1\"],[\"a\",\"b\"]]",
+  "jsonencode(tolist([[1, \"a\"], [2, \"b\"]]))": "[[1,\"a\"],[2,\"b\"]]",
+  "jsonencode(tolist([{ a = 1 }, { a = \"x\" }]))": "[{\"a\":\"1\"},{\"a\":\"x\"}]",
+  "jsonencode(tolist([{ a = 1 }, { b = \"x\" }]))": "[{\"a\":\"1\"},{\"b\":\"x\"}]",
+  "jsonencode(tolist([{ a = 1, b = \"x\" }, { a = 2, b = \"y\" }]))": "[{\"a\":1,\"b\":\"x\"},{\"a\":2,\"b\":\"y\"}]",
+  "jsonencode(toset([1, \"a\"]))": "[\"1\",\"a\"]",
+  "jsonencode(tomap({ a = 1, b = \"x\" }))": "{\"a\":\"1\",\"b\":\"x\"}",
+  "jsonencode(true ? 1 : \"a\")": "\"1\"",
+  "jsonencode(true ? 1 : null)": "1",
+  "jsonencode(true ? [1] : [\"a\"])": "[\"1\"]",
+  "jsonencode(true ? [1, \"a\"] : [])": "[\"1\",\"a\"]",
+  "jsonencode(true ? [1, \"a\"] : [2, \"b\"])": "[1,\"a\"]",
+  "jsonencode(true ? [1, \"a\"] : tolist([2, 3]))": "[\"1\",\"a\"]",
+  "jsonencode(true ? { a = 1 } : { b = \"x\" })": "{\"a\":\"1\"}",
+  "jsonencode(true ? { a = 1, b = \"x\" } : { a = 2, b = \"y\" })": "{\"a\":1,\"b\":\"x\"}",
+  "jsonencode(true ? { a = { x = 1 }, b = { x = \"y\" } } : {})": "{\"a\":{\"x\":\"1\"},\"b\":{\"x\":\"y\"}}",
+  "jsonencode(false ? local.tags.cost : 1)": "1",
+  "jsonencode(true ? { a = 1 } : tomap({}))": "{\"a\":1}",
+  "jsonencode(true ? [1] : compact([]))": "[\"1\"]",
+  "jsonencode(distinct([1, \"1\"]))": "[\"1\"]",
+  "jsonencode(setunion([1], [\"a\"]))": "[\"1\",\"a\"]",
+  "jsonencode(coalesce(null, 2, \"a\"))": "\"2\"",
+  "jsonencode(sort([3, 10]))": "[\"10\",\"3\"]",
+  "jsonencode(compact([1, null, \"\"]))": "[\"1\"]",
+  "jsonencode(concat(tolist([\"a\"]), tolist([1])))": "[\"a\",\"1\"]",
+  "jsonencode(concat(tolist([\"a\"]), [1]))": "[\"a\",1]",
+  "jsonencode(merge(tomap({ a = 1 }), { b = \"x\" }))": "{\"a\":1,\"b\":\"x\"}",
+  "jsonencode(merge(tomap({ a = 1 }), tomap({ b = \"x\" })))": "{\"a\":1,\"b\":\"x\"}",
+  "jsonencode(zipmap([\"a\", \"b\"], tolist([1, \"x\"])))": "{\"a\":\"1\",\"b\":\"x\"}",
+  "jsonencode(setproduct([1, \"a\"], [2]))": "[[\"1\",2],[\"a\",2]]",
+  "jsonencode(lookup(tomap({ a = \"x\" }), \"b\", 1))": "\"1\"",
+  "jsonencode(lookup({ a = \"x\" }, \"b\", 1))": "1",
+  "jsonencode(lookup(tomap({}), \"b\", 1))": "1",
+  "jsonencode(values(tomap({ a = 1, b = \"x\" })))": "[\"1\",\"x\"]",
+  "jsonencode(reverse([1, \"a\"]))": "[\"a\",1]",
+  "jsonencode(slice([1, \"a\"], 0, 1))": "[1]",
+  "contains(tolist([1, \"a\"]), \"1\")": true,
+  "var.roles": [
+    "7",
+    "api",
+    "web"
+  ],
+  "[for key, role in var.roles : key]": [
+    "7",
+    "api",
+    "web"
+  ],
+  "jsonencode(var.ports)": "[80,443]",
+  "[for index, port in var.ports : index]": [
+    0,
+    1
+  ],
+  "jsonencode(var.labels)": "{\"cost\":\"12\",\"live\":\"true\"}",
+  "jsonencode(var.service)": "{\"name\":\"5\",\"owner\":null,\"port\":8080,\"rules\":[{\"on\":true,\"to\":\"1\"},{\"on\":false,\"to\":\"b\"}]}",
+  "jsonencode(var.pair)": "[\"1\",true]",
+  "jsonencode(var.anything)": "[1,\"a\"]",
+  "jsonencode(var.same)": "[\"1\",\"a\"]",
+  "try(var.service.other, 1)": 1,
+  "\"${1 / 3}\"": 0.3333333333333333,
+  "\"${0.1 + 0.2}\"": 0.3,
+  "\"${5 / 2} ${5.5 % 2} ${0.1}\"": "2.5 1.5 0.1",
+  "\"${1e21}\"": 1e+21,
+  "\"${123456789012345678901}\"": 123456789012345680000,
+  "\"${9007199254740991}\"": 9007199254740991,
+  "\"${-0}\"": 0,
+  "upper(\"ß ﬁ ŉ ı é\")": "ß ﬁ ŉ I É",
+  "upper(\"ᾳ\")": "ᾼ",
+  "lower(\"İ ΑΣ\")": "i ασ",
+  "try(\"1\" + 1, \"no\")": 2,
+  "try(title(\"a\"), \"no\")": "A",
+  "try(upper(local.tags.cost), \"no\")": "no",
+  "try(\"${local.tags.cost}\", \"no\")": "no",
+  "try(local.tags.cost == null, \"no\")": "no",
+  "try(length([local.tags.cost]), \"no\")": "no",
+  "try(local.absent.x, \"no\")": "no",
+  "try(local.absent[\"x\"], \"no\")": "no",
+  "try(local.text.x, \"no\")": "no",
   "jsonencode({ b = [1, true, null], a = local.text })": "{\"a\":\"Shop.Orders\",\"b\":[1,true,null]}",
   "jsondecode(\"{\\\"a\\\": [1, {\\\"b\\\": null}]}\")": {
     "a": [
@@ -270,6 +443,8 @@
     1,
     2
   ],
+  "range(5, 5)": [],
+  "length(range(1024))": 1024,
   "range(1, 4)": [
     1,
     2,
@@ -294,6 +469,10 @@
   "format(\"%v/%v\", true, 1.5)": "true/1.5",
   "format(\"%s\", local.absent == null)": "true",
   "format(\"%03d\", 7)": "007",
+  "format(\"%010d\", 42)": "0000000042",
+  "format(\"%03d\", 12345)": "12345",
+  "format(\"%03d\", -7)": "-07",
+  "format(\"%5s|%-3d\", \"a\", 7)": "    a|7  ",
   "format(\"%q\", \"a\")": "\"a\"",
   "format(\"%s%%%5.1f\", \"a\", 2)": "a%  2.0",
   "formatlist(\"%s-%s\", [\"a\", \"b\"], \"x\")": [
@@ -304,6 +483,8 @@
   "substr(\"e\\u0301xy\", 1, 1)": "x",
   "substr(\"orders\", 2, -1)": "ders",
   "substr(\"orders\", 2, 100)": "ders",
+  "substr(\"orders\", 0, 2)": "or",
+  "substr(\"orders\", 2, 0)": "",
   "endswith(\"abc\", \"bc\")": true,
   "jsonencode(\"<a> & \\u2028\")": "\"\\u003ca\\u003e \\u0026 \\u2028\"",
   "can(local.rows[9])": false,
@@ -337,6 +518,8 @@
   "replace(\"a.b.c\", \".\", \"-\")": "a-b-c",
   "replace(\"a$&b\", \"$&\", \"$$\")": "a$$b",
   "replace(\"hello\", \"/l+/\", \"L\")": "heLo",
+  "replace(\"a/b/c\", \"a/b/\", \"x\")": "xc",
+  "replace(\"a/b/c\", \"/b/c\", \"x\")": "ax",
   "replace(\"abc\", \"\", \"-\")": "-a-b-c-",
   "substr(\"orders\", 1, 3)": "rde",
   "max(1, 3, 2)": 3,

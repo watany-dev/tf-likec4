@@ -27,31 +27,89 @@ export type Value =
   | { readonly type: "module"; readonly at: ModuleInstance }
   /** Text that has every part in it, in order. */
   | { readonly type: "text"; readonly parts: readonly Value[] }
-  | { readonly type: "list"; readonly items: readonly Value[] }
-  | { readonly type: "object"; readonly entries: ReadonlyMap<string, Value> }
+  | {
+      readonly type: "list";
+      /** Terraform's type, when it is certain: `[…]` is a tuple, and `toset([…])` a set. */
+      readonly kind?: "tuple" | "list" | "set" | undefined;
+      /** The order of the items, or how many of them are the same, is not known. */
+      readonly unordered?: true;
+      readonly items: readonly Value[];
+    }
+  | {
+      readonly type: "object";
+      /** `{…}` is an object, and `tomap({…})` a map. */
+      readonly kind?: "object" | "map" | undefined;
+      readonly entries: ReadonlyMap<string, Value>;
+    }
   /** The JSON text of a value: `jsonencode(of)`. */
   | { readonly type: "json"; readonly of: Value }
   /** Made from some of these, which ones only the plan's own evaluation knew. */
   | { readonly type: "some"; readonly of: readonly Value[] }
   /**
    * Nothing is known of it. `local` is a local that the plan JSON names and does not describe;
-   * `depends` is whether what it was made from has something in it that only AWS knows.
+   * `depends` is whether what it was made from has something in it that only AWS knows, and `missing`
+   * whether Terraform fails on it, as for an attribute that an object does not have.
    */
-  | { readonly type: "unknown"; readonly local?: string; readonly depends?: true };
+  | {
+      readonly type: "unknown";
+      readonly local?: string;
+      readonly depends?: true;
+      readonly missing?: true;
+    };
 
 export const UNKNOWN: Value = { type: "unknown" };
 
-export const known = (value: Scalar): Value => ({ type: "known", value });
+/** What Terraform cannot evaluate. */
+export const MISSING: Value = { type: "unknown", missing: true };
 
+/**
+ * Whether the number is the one that Terraform has, which calculates with far more digits, and
+ * `String` writes it as Terraform does.
+ */
+function isExact(value: number): boolean {
+  if (Number.isInteger(value)) return Number.isSafeInteger(value) && !Object.is(value, -0);
+  // A double has 15 digits for sure; a result that is off has more, or an exponent.
+  const digits = String(value).replace(/^-?0?\.?0*/, "");
+  return /^[\d.]+$/.test(digits) && digits.replace(".", "").length <= 15;
+}
+
+export const known = (value: Scalar): Value =>
+  typeof value === "number" && !isExact(value) ? UNKNOWN : { type: "known", value };
+
+export const isNull = (value: Value): boolean => value.type === "known" && value.value === null;
+
+export const tuple = (items: readonly Value[]): Value => ({ type: "list", kind: "tuple", items });
+
+export const objectOf = (entries: ReadonlyMap<string, Value>): Value => ({
+  type: "object",
+  kind: "object",
+  entries,
+});
+
+/** JSON as `jsondecode` reads it. */
 export function fromJson(json: Json): Value {
-  if (Array.isArray(json)) return { type: "list", items: json.map(fromJson) };
+  if (Array.isArray(json)) return tuple(json.map(fromJson));
+  if (isJsonObject(json))
+    return objectOf(new Map(Object.entries(json).map(([key, value]) => [key, fromJson(value)])));
+  return known(json);
+}
+
+/** JSON of a value whose collections can have any type: a list and a set look the same in it. */
+export function fromTyped(json: Json): Value {
+  if (Array.isArray(json)) return { type: "list", items: json.map(fromTyped) };
   if (isJsonObject(json))
     return {
       type: "object",
-      entries: new Map(Object.entries(json).map(([key, value]) => [key, fromJson(value)])),
+      entries: new Map(Object.entries(json).map(([key, value]) => [key, fromTyped(value)])),
     };
   return known(json);
 }
+
+/** Whether Terraform fails on the value, as far as is known. */
+export const fails = (value: Value): boolean =>
+  value.type === "unknown"
+    ? value.missing === true
+    : value.type !== "some" && partsOf(value).some(fails);
 
 /** The parts of a value, one level down. */
 export function partsOf(value: Value): readonly Value[] {
@@ -84,6 +142,7 @@ export const isKnown = (value: Value): boolean =>
   value.type !== "module" &&
   value.type !== "some" &&
   value.type !== "unknown" &&
+  !(value.type === "list" && value.unordered === true) &&
   partsOf(value).every(isKnown);
 
 /** Whether nothing in the value, or in what it was made from, refers to a resource or could. */
@@ -103,6 +162,7 @@ export function toJson(value: Value): Json | undefined {
     case "known":
       return value.value;
     case "list": {
+      if (value.unordered === true) return undefined;
       const items = value.items.map(toJson);
       return items.every((item) => item !== undefined) ? items : undefined;
     }
@@ -234,12 +294,9 @@ export function parsedJson(value: Value): Value | undefined {
     .map((part) => textOf(part) ?? `${OPEN}${holes.push(part) - 1}${CLOSE}`)
     .join("");
   const filled = (json: Json): Value => {
-    if (Array.isArray(json)) return { type: "list", items: json.map(filled) };
+    if (Array.isArray(json)) return tuple(json.map(filled));
     if (isJsonObject(json))
-      return {
-        type: "object",
-        entries: new Map(Object.entries(json).map(([key, each]) => [key, filled(each)])),
-      };
+      return objectOf(new Map(Object.entries(json).map(([key, each]) => [key, filled(each)])));
     if (typeof json !== "string") return known(json);
     const pieces = json
       .split(HOLE)
