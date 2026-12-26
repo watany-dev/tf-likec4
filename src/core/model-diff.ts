@@ -1,6 +1,7 @@
 import { compare } from "./compare.js";
+import { must } from "./must.js";
 
-/** An element or relation of a model.c4, by what stays the same while the rest of it changes. */
+/** What is shown of each element or relation, by its name. */
 type Entries = ReadonlyMap<string, string>;
 
 interface Model {
@@ -8,42 +9,45 @@ interface Model {
   readonly relations: Entries;
 }
 
+const MODULE = /^ {2}(\w+) = module '/;
 const ELEMENT = /^ {4}(\w+) = (\w+) '((?:[^'\\]|\\.)*)' \{$/;
 const RELATION = /^ +([\w.]+) -\[(\w+)\]-> ([\w.]+) \{$/;
+const METADATA = /^ +(?:tfAddress|via|confidence) '((?:[^'\\]|\\.)*)'$/;
 
 const unquoted = (text: string) => text.replaceAll(/\\(.)/g, "$1");
 
 /** Reads what `emit` wrote, by its lines; it is no reader of LikeC4. */
 function modelIn(text: string): Model {
   const lines = text.split(/\r?\n/);
-  const start = lines.indexOf("model {") + 1;
-  const model = start === 0 ? [] : lines.slice(start, lines.indexOf("}", start));
-  /** The quoted value after `name` in the block that opens at `at`. */
-  const attribute = (at: number, name: string): string => {
-    const close = `${/^ */.exec(model[at] ?? "")?.[0] ?? ""}}`;
-    const body = model.slice(at, model.indexOf(close, at));
-    const line = body.find((each) => each.trimStart().startsWith(`${name} '`)) ?? "";
-    return unquoted(line.trim().slice(name.length + 2, -1));
-  };
+  const start = lines.indexOf("model {");
   const elements = new Map<string, string>();
   const relations = new Map<string, string>();
   let module = "";
-  for (const [at, line] of model.entries()) {
-    module = /^ {2}(\w+) = module '/.exec(line)?.[1] ?? module;
-    const [, id, kind = "", title = ""] = ELEMENT.exec(line) ?? [];
-    if (id !== undefined)
-      elements.set(
-        `${module}.${id}`,
-        `${kind} ${JSON.stringify(unquoted(title))}, ${attribute(at, "tfAddress")}`,
-      );
-    const [, from, relation = "", to = ""] = RELATION.exec(line) ?? [];
+  /** Adds to the element or relation that the lines are in. */
+  let add: (part: string) => void = () => {};
+  const open = (into: Map<string, string>, name: string, shown: string) => {
+    const parts = [shown];
+    add = (part) => {
+      parts.push(part);
+      into.set(name, parts.join(", "));
+    };
+  };
+  for (const line of lines.slice(start, lines.indexOf("}", start))) {
+    module = MODULE.exec(line)?.[1] ?? module;
     // Inside a module the ends are written without it.
-    const full = (end: string) => (end.includes(".") ? end : `${module}.${end}`);
-    if (from !== undefined)
-      relations.set(
-        `${full(from)} -> ${full(to)}`,
-        `${relation} (${attribute(at, "via")}, ${attribute(at, "confidence")})`,
-      );
+    const full = (id: string) => (id.includes(".") ? id : `${module}.${id}`);
+    const element = ELEMENT.exec(line);
+    if (element !== null) {
+      const [id, kind, title] = element.slice(1).map(unquoted);
+      open(elements, full(must(id)), `${must(kind)} ${JSON.stringify(title)}`);
+    }
+    const relation = RELATION.exec(line);
+    if (relation !== null) {
+      const [from, kind, to] = relation.slice(1);
+      open(relations, `${full(must(from))} -> ${full(must(to))}`, must(kind));
+    }
+    const metadata = METADATA.exec(line);
+    if (metadata !== null) add(unquoted(must(metadata[1])));
   }
   return { elements, relations };
 }

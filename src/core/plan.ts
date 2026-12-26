@@ -36,6 +36,8 @@ export interface ConfigModule {
   readonly calls: ReadonlyMap<string, ModuleCall>;
   /** Defaults, for the variables that have one. */
   readonly defaults: ReadonlyMap<string, Expr>;
+  /** Types of the variables, for those that the module's source gives one. */
+  readonly types: ReadonlyMap<string, Expr>;
   readonly outputs: ReadonlyMap<string, Expr>;
   /** Undefined without the module's source: the plan JSON does not describe locals. */
   readonly locals: ReadonlyMap<string, Expr> | undefined;
@@ -180,6 +182,7 @@ function moduleOf(root: string, path: readonly string[], config: JsonObject, ove
       ),
     ),
     locals: source?.locals,
+    types: source?.types ?? new Map(),
   };
   for (const resource of objects(config.resources)) {
     const { address: local, type, name, mode } = resource;

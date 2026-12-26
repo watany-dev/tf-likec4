@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { describe, expect, it } from "vite-plus/test";
 import { main } from "../src/cli/main.js";
+import { watch } from "../src/cli/watch.js";
 import { directory, planText, write } from "./cli-run.js";
 import { planJson } from "./plans.js";
 
@@ -118,5 +119,64 @@ describe("tf-likec4 watch", () => {
     const io = { stdout: (line: string) => lines.push(line), stderr: () => {} };
     expect(await main(["watch"], io, directory(), AbortSignal.abort())).toBe(0);
     expect(lines).toEqual([]);
+  });
+});
+
+describe("watch", () => {
+  /** Runs `watch` for `ms` over `paths`, with what `during` does in each run. */
+  async function times(
+    paths: readonly string[],
+    ms: number,
+    during: (time: number) => void = () => {},
+  ): Promise<readonly number[]> {
+    const abort = new AbortController();
+    const seen: number[] = [];
+    const running = watch((time) => {
+      seen.push(time);
+      during(time);
+      return Promise.resolve(new Set(paths));
+    }, abort.signal);
+    await setTimeout(ms);
+    abort.abort();
+    await running;
+    return seen;
+  }
+
+  it("runs again for a change while it runs, which may have come too late for it", async () => {
+    const dir = directory({ "a.tf": "", "b.tf": "" });
+    aged(dir, "a.tf", "b.tf");
+    const change = (time: number) => {
+      if (time < 2) write(dir, { "a.tf": String(time) });
+    };
+    expect(await times([join(dir, "a.tf"), join(dir, "b.tf")], 200, change)).toEqual(
+      expect.arrayContaining([0, 1, 2]),
+    );
+  });
+
+  it("runs once for a file with a date in the future, and for one that is not there", async () => {
+    const dir = directory({ "a.tf": "" });
+    const future = new Date(Date.now() + 3_600_000);
+    utimesSync(join(dir, "a.tf"), future, future);
+    expect(await times([dir, join(dir, "a.tf"), join(dir, "gone.json")], 900)).toEqual([0]);
+  });
+
+  it("does not run for a file of another name in a directory of .tf files", async () => {
+    const dir = directory({ "a.tf": "", "a.tf.bak": "" });
+    aged(dir, "a.tf", "a.tf.bak");
+    const running = times([dir], 1000);
+    await setTimeout(100);
+    write(dir, { "a.tf.bak": "x", "notes.md": "x" });
+    expect(await running).toEqual([0]);
+  });
+
+  it("waits until a file that is being written is no longer", async () => {
+    const dir = directory({ "plan.json": "" });
+    aged(dir, "plan.json");
+    const running = times([join(dir, "plan.json")], 2600);
+    for (let i = 1; i <= 8; i++) {
+      await setTimeout(150);
+      write(dir, { "plan.json": "x".repeat(i) });
+    }
+    expect(await running).toEqual([0, 1]);
   });
 });

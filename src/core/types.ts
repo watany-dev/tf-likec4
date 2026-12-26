@@ -1,0 +1,243 @@
+import { compare } from "./compare.js";
+import type { Expr } from "./hcl.js";
+import { must } from "./must.js";
+import { isNull, known, textOf, toJson, tuple, UNKNOWN } from "./value.js";
+import type { Value } from "./value.js";
+
+/**
+ * What Terraform converts when it wants values of one type, or of the type of a variable. It shows in
+ * `jsonencode`, in the keys of a `for` and in the order of the items. A number or a boolean that may
+ * have become text, or may not, comes out as unknown.
+ */
+
+type List = Extract<Value, { type: "list" }>;
+type Obj = Extract<Value, { type: "object" }>;
+
+const isScalar = (value: Value): boolean =>
+  value.type === "known" && (typeof value.value === "number" || typeof value.value === "boolean");
+
+const isText = (value: Value): boolean =>
+  (value.type === "known" && typeof value.value === "string") ||
+  value.type === "text" ||
+  value.type === "json";
+
+const asText = (value: Value): Value => (isScalar(value) ? known(textOf(value) ?? null) : value);
+
+/** The value with nothing in it that its type decides. */
+function weakened(value: Value): Value {
+  if (isScalar(value)) return UNKNOWN;
+  if (value.type === "list") return { ...value, kind: undefined, items: value.items.map(weakened) };
+  if (value.type === "object")
+    return { ...value, kind: undefined, entries: mapped(value.entries, weakened) };
+  return value;
+}
+
+const mapped = (entries: ReadonlyMap<string, Value>, by: (value: Value, key: string) => Value) =>
+  new Map([...entries].map(([key, value]) => [key, by(value, key)] as const));
+
+/** Each group of values with its part of what `unify` makes of all of them together. */
+function jointly(groups: readonly (readonly Value[])[], isTyped: boolean): (readonly Value[])[] {
+  // The type of an empty list or map that has one is not in its items.
+  const hidden = isTyped && groups.some((group) => group.length === 0) ? [UNKNOWN] : [];
+  const all = unify([...groups.flat(), ...hidden]);
+  let at = 0;
+  return groups.map((group) => all.slice(at, (at += group.length)));
+}
+
+function unifyLists(lists: readonly List[]): readonly Value[] {
+  const kinds = new Set(lists.map(({ kind }) => kind));
+  const lengths = new Set(lists.map(({ items }) => items.length));
+  if (kinds.has(undefined)) return lists.map(weakened);
+  if (kinds.size === 1 && kinds.has("tuple") && lengths.size === 1) {
+    const [length = 0] = lengths;
+    const columns = Array.from({ length }, (_, index) =>
+      unify(lists.map(({ items }) => items[index] ?? UNKNOWN)),
+    );
+    return lists.map((list, row) => ({
+      ...list,
+      items: columns.map((column) => column[row] ?? UNKNOWN),
+    }));
+  }
+  const kind = kinds.has("set") && !kinds.has("list") ? "set" : "list";
+  const isTyped = lists.some((list) => list.kind !== "tuple" && list.items.length === 0);
+  return jointly(
+    lists.map(({ items }) => items),
+    isTyped,
+  ).map((items, index) => (kind === "set" ? asSet(items) : { ...must(lists[index]), kind, items }));
+}
+
+function unifyObjects(objects: readonly Obj[]): readonly Value[] {
+  const kinds = new Set(objects.map(({ kind }) => kind));
+  if (kinds.has(undefined)) return objects.map(weakened);
+  const keys = [...new Set(objects.flatMap(({ entries }) => [...entries.keys()]))];
+  if (!kinds.has("map") && objects.every(({ entries }) => entries.size === keys.length)) {
+    const columns = new Map(
+      keys.map((key) => [key, unify(objects.map(({ entries }) => entries.get(key) ?? UNKNOWN))]),
+    );
+    return objects.map((object, row) => ({
+      ...object,
+      entries: mapped(object.entries, (value, key) => columns.get(key)?.[row] ?? value),
+    }));
+  }
+  const isTyped = objects.some(({ kind, entries }) => kind === "map" && entries.size === 0);
+  return jointly(
+    objects.map(({ entries }) => [...entries.values()]),
+    isTyped,
+  ).map((values, index) => {
+    const names = [...must(objects[index]).entries.keys()];
+    return {
+      type: "object",
+      kind: "map",
+      entries: new Map(values.map((value, at) => [names[at] ?? "", value])),
+    };
+  });
+}
+
+/** The values as Terraform converts them to the one type that it finds for all of them. */
+export function unify(values: readonly Value[]): readonly Value[] {
+  const given = values.filter((value) => !isNull(value));
+  if (given.length < 2) return values;
+  const lists = given.flatMap((value) => (value.type === "list" ? [value] : []));
+  const objects = given.flatMap((value) => (value.type === "object" ? [value] : []));
+  const made = ((): readonly Value[] => {
+    if (lists.length === given.length) return unifyLists(lists);
+    if (objects.length === given.length) return unifyObjects(objects);
+    if (lists.length + objects.length > 0) return given.map(weakened);
+    if (given.some(isText)) return given.map(asText);
+    return given.every(isScalar) ? given : given.map(weakened);
+  })();
+  let at = 0;
+  return values.map((value) => (isNull(value) ? value : (made[at++] ?? UNKNOWN)));
+}
+
+/** Each distinct known item once; the others stay. */
+export function distinct(items: readonly Value[]): readonly Value[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const json = toJson(item);
+    if (json === undefined) return true;
+    const text = JSON.stringify(json);
+    if (seen.has(text)) return false;
+    seen.add(text);
+    return true;
+  });
+}
+
+/**
+ * The set of the items, which have one type: in the order that Terraform gives strings and numbers when
+ * all are known. For others it promises none.
+ */
+export function asSet(items: readonly Value[]): Value {
+  const unique = distinct(items);
+  const scalars = unique.flatMap((item) => {
+    const scalar = item.type === "known" ? item.value : textOf(item);
+    return scalar === undefined || scalar === null ? [] : [[item, scalar] as const];
+  });
+  if (scalars.length < unique.length)
+    return {
+      type: "list",
+      kind: "set",
+      items: unique,
+      ...(unique.length > 1 ? { unordered: true } : {}),
+    };
+  const isNumbers = scalars.every(([, value]) => typeof value === "number");
+  return {
+    type: "list",
+    kind: "set",
+    items: scalars
+      .sort(([, a], [, b]) => (isNumbers ? Number(a) - Number(b) : compare(String(a), String(b))))
+      .map(([item]) => item),
+  };
+}
+
+/** The type that an `optional(…)` of an object type has, and its default. */
+const optionOf = (type: Expr): readonly [type: Expr | undefined, fallback: Expr | undefined] =>
+  type.type === "call" && type.name === "optional"
+    ? [type.args[0], type.args[1]]
+    : [type, undefined];
+
+/** The value of a variable of the type: what its `type` argument says, which `evaluate` reads defaults of. */
+export function convert(
+  value: Value,
+  type: Expr | undefined,
+  evaluate: (expression: Expr) => Value,
+): Value {
+  if (type === undefined || isNull(value)) return value;
+  // `"string"`, `list` and `map` are how Terraform 0.11 wrote types.
+  const name =
+    type.type === "variable" || type.type === "call"
+      ? type.name
+      : type.type === "literal"
+        ? String(type.value)
+        : "";
+  const [inner] = type.type === "call" ? type.args : [];
+  const each = (items: readonly Value[]): readonly Value[] =>
+    inner === undefined || (inner.type === "variable" && inner.name === "any")
+      ? unify(items)
+      : items.map((item) => convert(item, inner, evaluate));
+  if (name === "any") return value;
+  if (isScalar(value) || isText(value)) {
+    const text = textOf(value);
+    if (name === "string") return asText(value);
+    if (name === "bool" && (text === "true" || text === "false")) return known(text === "true");
+    if (name === "number" && text !== undefined && /^-?\d+(?:\.\d+)?$/.test(text))
+      return known(Number(text));
+  }
+  if (value.type === "list") {
+    if (name === "set") return asSet(each(value.items));
+    if (name === "tuple" && inner?.type === "list" && inner.items.length === value.items.length)
+      return tuple(value.items.map((item, at) => convert(item, inner.items[at], evaluate)));
+    if (name === "list") return { ...value, kind: "list", items: each(value.items) };
+  }
+  if (value.type === "object") {
+    if (name === "map") {
+      const names = [...value.entries.keys()];
+      return {
+        type: "object",
+        kind: "map",
+        entries: new Map(
+          each([...value.entries.values()]).map((item, at) => [names[at] ?? "", item]),
+        ),
+      };
+    }
+    if (name === "object" && inner?.type === "object")
+      return {
+        type: "object",
+        kind: "object",
+        entries: new Map(
+          inner.entries.map(([key, wanted]) => {
+            const attribute = textOf(evaluate(key)) ?? "";
+            const [own, fallback] = optionOf(wanted);
+            const given = value.entries.get(attribute);
+            if (given !== undefined && !(isNull(given) && fallback !== undefined))
+              return [attribute, convert(given, own, evaluate)];
+            if (fallback !== undefined)
+              return [attribute, convert(evaluate(fallback), own, evaluate)];
+            return [attribute, own === wanted ? UNKNOWN : known(null)];
+          }),
+        ),
+      };
+  }
+  return weakened(value);
+}
+
+/** Whether the collections in both certainly have the same types, so that their JSON tells if they are equal. */
+export function sameTypes(a: Value, b: Value): boolean {
+  if (a.type === "list" && b.type === "list")
+    return (
+      a.kind !== undefined &&
+      a.kind === b.kind &&
+      (a.items.length !== b.items.length ||
+        a.items.every((item, index) => sameTypes(item, b.items[index] ?? UNKNOWN)))
+    );
+  if (a.type === "object" && b.type === "object")
+    return (
+      a.kind !== undefined &&
+      a.kind === b.kind &&
+      [...a.entries].every(([key, value]) => {
+        const other = b.entries.get(key);
+        return other === undefined || sameTypes(value, other);
+      })
+    );
+  return true;
+}

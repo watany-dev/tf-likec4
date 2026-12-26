@@ -15,11 +15,14 @@ const WORDS = [
   "x\\n",
   "<&>",
   "a.b",
+  "ßΣ",
 ];
 
 const quoted = (text: string) => `"${text}"`;
 
-type Types = Readonly<Record<"text" | "number" | "flag" | "list" | "map", string>>;
+type Types = Readonly<
+  Record<"text" | "number" | "flag" | "list" | "map" | "mixed" | "record", string>
+>;
 
 const call = (name: string, ...args: readonly fc.Arbitrary<string>[]) =>
   fc.tuple(...args).map((all) => `${name}(${all.join(", ")})`);
@@ -31,6 +34,8 @@ const typed = fc.letrec<Types>((tie) => {
   const flag = tie("flag");
   const list = tie("list");
   const map = tie("map");
+  const mixed = tie("mixed");
+  const record = tie("record");
   const word = fc.constantFrom(...WORDS).map(quoted);
   const key = fc.constantFrom("a", "b", "team", "Z").map(quoted);
   const small = fc.integer({ min: 0, max: 3 }).map(String);
@@ -68,7 +73,8 @@ const typed = fc.letrec<Types>((tie) => {
       call("substr", text, fc.constantFrom("0", "1", "2"), fc.constantFrom("-1", "0", "2", "9")),
       call("join", word, list),
       call("tostring", fc.oneof(number, flag)),
-      call("jsonencode", fc.oneof(text, number, flag, list, map)),
+      call("jsonencode", fc.oneof(text, number, flag, list, map, mixed, record)),
+      call("jsonencode", fc.oneof(mixed, record)),
       call("lookup", map, key, text),
       call("coalesce", fc.constantFrom("null", '""'), text, fc.constant('"z"')),
       call("try", fc.constant("local.tags.none"), text),
@@ -80,8 +86,9 @@ const typed = fc.letrec<Types>((tie) => {
       { maxDepth: 3, depthSize: "small" },
       small,
       fc.constantFrom("local.sizes.a.cpu", "local.rows[0].ports[1]"),
-      call("length", fc.oneof(text, list, map)),
-      infix(number, ["+", "-"], number),
+      call("length", fc.oneof(text, list, map, mixed, record)),
+      infix(number, ["+", "-", "*"], number),
+      fc.constantFrom("0.5", "0.1", "var.service.port", "var.ports[0]"),
       either(number),
     ),
     flag: fc.oneof(
@@ -97,6 +104,10 @@ const typed = fc.letrec<Types>((tie) => {
     list: fc.oneof(
       { maxDepth: 4, depthSize: "small" },
       fc.constantFrom("local.names", "var.zones", "local.rows[*].id", "keys(local.sizes)"),
+      fc
+        .constantFrom("var.roles", "tolist(var.roles)")
+        .map((each) => `[for key, item in ${each} : "\${key}\${item}"]`),
+      list.map((each) => `[for key, item in toset(${each}) : "\${key}\${item}"]`),
       fc.array(text, { maxLength: 3 }).map((items) => `tolist([${items.join(", ")}])`),
       call("concat", list, list),
       call("distinct", list),
@@ -131,6 +142,34 @@ const typed = fc.letrec<Types>((tie) => {
       ),
       either(map.map((each) => `tomap(${each})`)),
     ),
+    // Collections of anything, in which Terraform converts numbers and booleans to text.
+    mixed: fc.oneof(
+      { maxDepth: 3, depthSize: "small" },
+      fc.constantFrom("var.ports", "var.pair", "var.anything", "var.same", "var.service.rules"),
+      fc
+        .array(fc.oneof(text, number, fc.constant("null"), list, mixed, record), { maxLength: 3 })
+        .map((items) => `[${items.join(", ")}]`),
+      ...["tolist", "toset", "distinct", "reverse", "flatten"].map((name) => call(name, mixed)),
+      call("concat", mixed, fc.oneof(mixed, list)),
+      call("values", fc.oneof(map, record)),
+      either(fc.oneof(mixed, list)),
+      mixed.map((each) => `[for key, item in ${each} : [key, item]]`),
+      mixed.map((each) => `${each}[*]`),
+      call("setproduct", fc.oneof(list, mixed), mixed),
+      call("coalesce", fc.constant("null"), mixed, mixed),
+    ),
+    record: fc.oneof(
+      { maxDepth: 3, depthSize: "small" },
+      fc.constantFrom("var.service", "var.labels", "local.sizes"),
+      fc
+        .array(fc.tuple(key, fc.oneof(text, number, mixed, record)), { maxLength: 3 })
+        .map((entries) => `{ ${entries.map(([a, b]) => `(${a}) = ${b}`).join(", ")} }`),
+      call("tomap", record),
+      call("merge", record, fc.oneof(map, record)),
+      either(fc.oneof(map, record)),
+      list.map((each) => `zipmap(${each}, tolist(${each}))`),
+      call("try", fc.constant("local.tags.none"), record),
+    ),
   };
 });
 
@@ -139,4 +178,6 @@ export const expressionArb: fc.Arbitrary<string> = fc.oneof(
   typed.list,
   typed.map,
   typed.flag,
+  typed.mixed,
+  typed.record,
 );

@@ -62,6 +62,13 @@ describe("kinds", () => {
     expect(
       kindsOf({ kinds: { "terraform/aws_sqs_queue.dead": "database", aws_sqs_queue: "topic" } }),
     ).toEqual({ ...expected });
+    // This one sorts before `aws_sqs_queue`, which must not be read after it.
+    expect(
+      kindsOf({ kinds: { aws_sqs_queue: "topic", "a/aws_sqs_queue.dead": "database" } }, [
+        shop("a"),
+        shop("b"),
+      ]),
+    ).toEqual({ ...expected, sqsQueueDead: "topic" });
     expect(
       kindsOf({ kinds: { aws_sqs_queue: "topic", "aws_sqs_queue.dead": "database" } }, [shop("a")]),
     ).toEqual(expected);

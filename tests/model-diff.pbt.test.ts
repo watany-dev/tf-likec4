@@ -24,7 +24,7 @@ function shownIn(model: string): readonly string[] {
     ),
     ...relationsOf(model).map(
       ({ from, to, kind, via, confidence }) =>
-        `terraform.${from} -> terraform.${to}: ${kind} (${via}, ${confidence})`,
+        `terraform.${from} -> terraform.${to}: ${kind}, ${via}, ${confidence}`,
     ),
   ];
 }

@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import type { Json } from "../src/core/ir.js";
-import { asText, evaluated } from "../tests/expressions.js";
+import { evaluated, ordered } from "../tests/expressions.js";
 import { expressionArb } from "../tests/random-expressions.js";
 import { terraformValues } from "./terraform-values.js";
 
@@ -14,7 +14,7 @@ const expressions = [...new Set(fc.sample(expressionArb, { seed, numRuns: count 
 );
 const values = terraformValues(expressions);
 
-const show = (json: Json) => JSON.stringify(asText(json));
+const show = (json: Json) => JSON.stringify(ordered(json));
 const wrong: string[] = [];
 let same = 0;
 let open = 0;

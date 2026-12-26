@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 
 const INTERVAL_MS = 300;
-/** How far behind the clock a file system may date a write. */
+/** How far a file system may date a write from the clock, whose milliseconds are whole. */
 const CLOCK_MARGIN_MS = 20;
 
 interface Stamp {
@@ -43,8 +43,9 @@ export async function watch(
     const started = Date.now();
     const paths = await run(time);
     let last = stampOf(paths);
-    // A write since `run` started may have come too late for it.
-    if (last.newest >= started - CLOCK_MARGIN_MS && last.newest <= Date.now()) continue;
+    // A write since `run` started may have come too late for it. A date in the future is no such write.
+    const isRecent = last.newest >= started - CLOCK_MARGIN_MS;
+    if (isRecent && last.newest <= Date.now() + CLOCK_MARGIN_MS) continue;
     const first = last.text;
     for (;;) {
       try {

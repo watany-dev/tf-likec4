@@ -62,6 +62,31 @@ describe("who writes a log group", () => {
     expect(relationsOf({ ...FILTER, ...blocks })).toEqual(wrote(writer));
   });
 
+  it("is not another of the type, nor one that a name of another service names", () => {
+    const named = (name: string) => ({
+      ...FILTER,
+      "lambda_function.f": 'function_name = "f"',
+      "lambda_function.g": 'function_name = "g"',
+      "codebuild_project.p": "",
+      "cloudwatch_log_group.g": `name = "${name}"`,
+    });
+    expect(relationsOf(named("/aws/lambda/f"))).toEqual(wrote("lambdaFunctionF"));
+    expect(relationsOf(named("/aws/rds/f"))).toEqual([]);
+    expect(relationsOf(named("f"))).toEqual([]);
+  });
+
+  it("is nobody for a filter on what is no log group", () => {
+    expect(
+      relationsOf({
+        ...FILTER,
+        "cloudwatch_log_metric_filter.errors":
+          "log_group_name = aws_codebuild_project.p.name\n pattern = aws_cloudtrail.t.arn",
+        "codebuild_project.p": 'name = "p"',
+        "cloudtrail.t": "cloud_watch_logs_group_arn = aws_codebuild_project.p.arn",
+      }).filter((relation) => relation.includes(" write ")),
+    ).toEqual([]);
+  });
+
   it("is nobody when two boxes do, or none", () => {
     const trail = 'cloud_watch_logs_group_arn = "${aws_cloudwatch_log_group.g.arn}:*"';
     const group = { "cloudwatch_log_group.g": 'name = "/aws/lambda/gone"' };
@@ -86,6 +111,46 @@ describe("what a log group leads to", () => {
   destination_arn = aws_kinesis_stream.s.arn`,
       }),
     ).toEqual(["lambdaFunctionF trigger kinesisStreamS (event-source, high)"]);
+  });
+
+  it("is no relation of a box with itself", () => {
+    expect(
+      relationsOf({
+        ...WRITER,
+        "cloudwatch_log_subscription_filter.s": `log_group_name = aws_cloudwatch_log_group.g.name
+  destination_arn = aws_lambda_function.f.arn`,
+      }),
+    ).toEqual([]);
+  });
+
+  it("is no alarm on a metric whose name is not known, and one on any of several", () => {
+    const blocks = {
+      ...WRITER,
+      "cloudwatch_log_metric_filter.errors": `log_group_name = aws_cloudwatch_log_group.g.name
+  metric_transformation {
+    name = "Other"
+    namespace = "App"
+  }
+  metric_transformation {
+    name = "Errors"
+    namespace = "App"
+  }`,
+      "cloudwatch_metric_alarm.a": 'metric_name = "Errors"\n namespace = "App"',
+      "cloudwatch_metric_alarm.b": 'namespace = "App"',
+    };
+    expect(relationsOf(blocks)).toEqual([
+      "cloudwatchLogMetricFilterErrors publish cloudwatchMetricAlarmA (metric, medium)",
+      ...wrote("lambdaFunctionF"),
+    ]);
+    expect(
+      relationsOf({
+        ...blocks,
+        "cloudwatch_log_metric_filter.errors": `log_group_name = aws_cloudwatch_log_group.g.name
+  metric_transformation {
+    namespace = "App"
+  }`,
+      }),
+    ).toEqual(wrote("lambdaFunctionF"));
   });
 
   it("is an alarm on the metric that a filter makes of it", () => {

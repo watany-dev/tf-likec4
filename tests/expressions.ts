@@ -13,6 +13,39 @@ variable "env" {
 variable "zones" {
   default = ["a", "c", "d"]
 }
+variable "roles" {
+  type    = set(string)
+  default = ["web", "api", "web", 7]
+}
+variable "ports" {
+  type    = list(number)
+  default = ["80", 443]
+}
+variable "labels" {
+  type    = map(string)
+  default = { cost = 12, live = true }
+}
+variable "service" {
+  type = object({
+    name  = string
+    port  = optional(number, "8080")
+    owner = optional(string)
+    rules = optional(list(object({ to = string, on = optional(bool, true) })), [])
+  })
+  default = { name = 5, rules = [{ to = 1 }, { to = "b", on = "false" }], other = 1 }
+}
+variable "pair" {
+  type    = tuple([string, bool])
+  default = [1, "true"]
+}
+variable "anything" {
+  type    = any
+  default = [1, "a"]
+}
+variable "same" {
+  type    = list(any)
+  default = [1, "a"]
+}
 locals {
   names  = ["queue", "table", "queue"]
   tags   = { team = "web", app = "shop" }
@@ -55,6 +88,7 @@ export const EXPRESSIONS: readonly string[] = [
   "7 % 4",
   "10 - 3 - 2",
   "1 < 2 && 2 <= 2 && 3 > 2 && 3 >= 3",
+  "[1 < 1, 1 <= 1, 2 <= 1, 1 > 1, 1 >= 1, 1 >= 2, 2 < 1, 1 > 2]",
   "!true || false",
   "true || false && false",
   '1 == 1 && "a" != "b"',
@@ -95,6 +129,101 @@ export const EXPRESSIONS: readonly string[] = [
   "{ for key, value in local.tags : upper(key) => value }",
   "[for row in local.rows : [for port in row.ports : port + 1]]",
   '[for name in local.names : name if name != "queue"]',
+  // Types: what Terraform converts, and the keys and the order of a set
+  '[for key, each in toset(["b", "a"]) : key]',
+  '{ for key, each in toset(["a"]) : key => each }',
+  'toset(["a"]) == ["a"]',
+  "[1, 2] == tolist([1, 2])",
+  "[] == []",
+  "{ a = 1 } == { a = 1 }",
+  "tomap({ a = 1 }) == { a = 1 }",
+  "[local.absent] == null",
+  '[for key, each in setunion(["a"], ["b"]) : key]',
+  '[for key, each in setproduct(toset(["a"]), ["b"]) : key]',
+  'setproduct(toset(["b", "a"]), ["c"])',
+  '[for key, each in (true ? toset(["b", "a"]) : []) : key]',
+  '[for key, each in (true ? ["b", "a"] : toset([])) : key]',
+  '[for key, each in (true ? tolist(["b", "a"]) : toset(["c"])) : key]',
+  '[for key, each in toset(["b", "a"])[*] : key]',
+  "[for key, each in toset([[2], [1]]) : each]",
+  'length(toset([1, "1"]))',
+  "tolist(toset([[2], [1]]))[0]",
+  "element(tolist(toset([[2], [1]])), 0)",
+  'join("", [for each in toset([{ a = "b" }, { a = "a" }]) : each.a])',
+  'slice([for each in toset([{ a = "b" }, { a = "a" }]) : each.a], 0, 1)',
+  'zipmap([for each in toset([{ a = "b" }, { a = "a" }]) : each.a], [1, 2])',
+  'flatten([toset([{ a = "b" }, { a = "a" }])])',
+  'sort([for each in toset([{ a = "b" }, { a = "a" }]) : each.a])',
+  'jsonencode(tolist([1, "a", null, true]))',
+  'jsonencode(tolist([[1], ["a"]]))',
+  'jsonencode(tolist([[1], ["a", "b"]]))',
+  'jsonencode(tolist([[1, "a"], [2, "b"]]))',
+  'jsonencode(tolist([{ a = 1 }, { a = "x" }]))',
+  'jsonencode(tolist([{ a = 1 }, { b = "x" }]))',
+  'jsonencode(tolist([{ a = 1, b = "x" }, { a = 2, b = "y" }]))',
+  'jsonencode(toset([1, "a"]))',
+  'jsonencode(tomap({ a = 1, b = "x" }))',
+  'jsonencode(true ? 1 : "a")',
+  "jsonencode(true ? 1 : null)",
+  'jsonencode(true ? [1] : ["a"])',
+  'jsonencode(true ? [1, "a"] : [])',
+  'jsonencode(true ? [1, "a"] : [2, "b"])',
+  'jsonencode(true ? [1, "a"] : tolist([2, 3]))',
+  'jsonencode(true ? { a = 1 } : { b = "x" })',
+  'jsonencode(true ? { a = 1, b = "x" } : { a = 2, b = "y" })',
+  'jsonencode(true ? { a = { x = 1 }, b = { x = "y" } } : {})',
+  "jsonencode(false ? local.tags.cost : 1)",
+  "jsonencode(true ? { a = 1 } : tomap({}))",
+  "jsonencode(true ? [1] : compact([]))",
+  'jsonencode(distinct([1, "1"]))',
+  'jsonencode(setunion([1], ["a"]))',
+  'jsonencode(coalesce(null, 2, "a"))',
+  "jsonencode(sort([3, 10]))",
+  'jsonencode(compact([1, null, ""]))',
+  'jsonencode(concat(tolist(["a"]), tolist([1])))',
+  'jsonencode(concat(tolist(["a"]), [1]))',
+  'jsonencode(merge(tomap({ a = 1 }), { b = "x" }))',
+  'jsonencode(merge(tomap({ a = 1 }), tomap({ b = "x" })))',
+  'jsonencode(zipmap(["a", "b"], tolist([1, "x"])))',
+  'jsonencode(setproduct([1, "a"], [2]))',
+  'jsonencode(lookup(tomap({ a = "x" }), "b", 1))',
+  'jsonencode(lookup({ a = "x" }, "b", 1))',
+  'jsonencode(lookup(tomap({}), "b", 1))',
+  'jsonencode(values(tomap({ a = 1, b = "x" })))',
+  'jsonencode(reverse([1, "a"]))',
+  'jsonencode(slice([1, "a"], 0, 1))',
+  'contains(tolist([1, "a"]), "1")',
+  "var.roles",
+  "[for key, role in var.roles : key]",
+  "jsonencode(var.ports)",
+  "[for index, port in var.ports : index]",
+  "jsonencode(var.labels)",
+  "jsonencode(var.service)",
+  "jsonencode(var.pair)",
+  "jsonencode(var.anything)",
+  "jsonencode(var.same)",
+  "try(var.service.other, 1)",
+  // Numbers of Terraform have more digits, and letters of Unicode have simple forms
+  '"${1 / 3}"',
+  '"${0.1 + 0.2}"',
+  '"${5 / 2} ${5.5 % 2} ${0.1}"',
+  '"${1e21}"',
+  '"${123456789012345678901}"',
+  '"${9007199254740991}"',
+  '"${-0}"',
+  'upper("ß ﬁ ŉ ı é")',
+  'upper("ᾳ")',
+  'lower("İ ΑΣ")',
+  // What fails
+  'try("1" + 1, "no")',
+  'try(title("a"), "no")',
+  'try(upper(local.tags.cost), "no")',
+  'try("${local.tags.cost}", "no")',
+  'try(local.tags.cost == null, "no")',
+  'try(length([local.tags.cost]), "no")',
+  'try(local.absent.x, "no")',
+  'try(local.absent["x"], "no")',
+  'try(local.text.x, "no")',
   // Functions
   "jsonencode({ b = [1, true, null], a = local.text })",
   String.raw`jsondecode("{\"a\": [1, {\"b\": null}]}")`,
@@ -153,6 +282,8 @@ export const EXPRESSIONS: readonly string[] = [
   "setproduct([], [1])",
   "setunion([2, 1], [3, 1])",
   "range(3)",
+  "range(5, 5)",
+  "length(range(1024))",
   "range(1, 4)",
   "range(1, 8, 3)",
   "range(3, 0)",
@@ -162,6 +293,10 @@ export const EXPRESSIONS: readonly string[] = [
   'format("%v/%v", true, 1.5)',
   'format("%s", local.absent == null)',
   'format("%03d", 7)',
+  'format("%010d", 42)',
+  'format("%03d", 12345)',
+  'format("%03d", -7)',
+  'format("%5s|%-3d", "a", 7)',
   'format("%q", "a")',
   'format("%s%%%5.1f", "a", 2)',
   'formatlist("%s-%s", ["a", "b"], "x")',
@@ -169,6 +304,8 @@ export const EXPRESSIONS: readonly string[] = [
   'substr("e\\u0301xy", 1, 1)',
   'substr("orders", 2, -1)',
   'substr("orders", 2, 100)',
+  'substr("orders", 0, 2)',
+  'substr("orders", 2, 0)',
   'endswith("abc", "bc")',
   'jsonencode("<a> & \\u2028")',
   "can(local.rows[9])",
@@ -191,6 +328,8 @@ export const EXPRESSIONS: readonly string[] = [
   'replace("a.b.c", ".", "-")',
   'replace("a$&b", "$&", "$$")',
   'replace("hello", "/l+/", "L")',
+  'replace("a/b/c", "a/b/", "x")',
+  'replace("a/b/c", "/b/c", "x")',
   'replace("abc", "", "-")',
   'substr("orders", 1, 3)',
   "max(1, 3, 2)",
@@ -217,15 +356,13 @@ export function evaluated(expression: string, names = NAMES): Json | undefined {
   return toJson(evaluator.output(evaluator.root(read), "result"));
 }
 
-/** JSON in which a number and a boolean are the text that Terraform converts them to where it needs one. */
-export function asText(json: Json): Json {
-  if (json === null || typeof json === "string") return json;
-  if (Array.isArray(json)) return json.map(asText);
-  if (typeof json === "object")
-    return Object.fromEntries(
-      Object.entries(json)
-        .sort(([a], [b]) => (a < b ? -1 : 1))
-        .map(([key, each]) => [key, asText(each)]),
-    );
-  return String(json);
+/** JSON with the keys of every object in order. */
+export function ordered(json: Json): Json {
+  if (Array.isArray(json)) return json.map(ordered);
+  if (typeof json !== "object" || json === null) return json;
+  return Object.fromEntries(
+    Object.entries(json)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([key, each]) => [key, ordered(each)]),
+  );
 }

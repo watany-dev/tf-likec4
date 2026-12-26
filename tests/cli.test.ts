@@ -698,6 +698,9 @@ describe("tf-likec4 init", () => {
       out: ["Wrote tf-likec4.config.ts", "Wrote architecture/views.c4"],
       err: [],
     });
+    const config = readFileSync(join(dir, "tf-likec4.config.ts"), "utf8");
+    expect(config).toContain('\n  // out: "architecture/generated",\n');
+    expect(readFileSync(join(dir, "architecture/views.c4"), "utf8")).toContain("\n// views {\n");
     expect((await cli(dir, "gen")).code).toBe(0);
     expect(await cli(dir, "check")).toEqual({
       code: 0,

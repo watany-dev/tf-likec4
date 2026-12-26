@@ -136,6 +136,75 @@ describe("explain", () => {
       /^Nothing in the diagram or the plans matches "zzz"\.\nFix: /,
     );
   });
+  it("names at most five that are near, of the first end before the way back", () => {
+    const queues = Array.from({ length: 7 }, (_, index) => `q${index}`);
+    const rules = (from: string, to: string) =>
+      `resource "aws_lambda_event_source_mapping" "${from}${to}" {
+  event_source_arn = aws_sqs_queue.${from}.arn
+  function_name    = aws_lambda_function.${to}.arn
+}
+`;
+    const input = plan({
+      modules: {
+        "": `${queues.map((name) => `resource "aws_sqs_queue" "${name}" {}\n`).join("")}
+resource "aws_lambda_function" "f" {}
+resource "aws_lambda_function" "g" {}
+resource "aws_sqs_queue" "alone" {}
+${rules("q1", "f")}${rules("q2", "f")}${rules("q1", "g")}`,
+      },
+    });
+    const near = (from: string, to: string) =>
+      /Did you mean: (.*)\?/.exec(failure(() => explainPlans([input], [from, to])))?.[1];
+    // What the first end leads to, and no relation of the second end with another.
+    expect(near("sqsQueueQ1", "sqsQueueQ2")).toBe(
+      "terraform.sqsQueueQ1 terraform.lambdaFunctionF, terraform.sqsQueueQ1 terraform.lambdaFunctionG",
+    );
+    expect(near("lambdaFunctionF", "sqsQueueQ1")).toBe(
+      "terraform.sqsQueueQ1 terraform.lambdaFunctionF",
+    );
+    expect(near("sqsQueueAlone", "lambdaFunctionF")).toBeUndefined();
+    const all = plan({
+      modules: {
+        "": `${queues.map((name) => `resource "aws_lambda_function" "${name}" {}\n`).join("")}
+resource "aws_sqs_queue" "q" {}
+resource "aws_sqs_queue" "alone" {}
+${queues.map((name) => rules("q", name)).join("")}`,
+      },
+    });
+    expect(
+      failure(() => explainPlans([all], ["sqsQueueQ", "sqsQueueAlone"])).match(
+        / terraform\.lambda/g,
+      ),
+    ).toHaveLength(5);
+  });
+  it("says why a relation is not drawn, and what an element without a type of its own has not", () => {
+    const low = parseConfig({ relations: { minConfidence: "high" } }, "c.ts");
+    const input = plan({
+      modules: {
+        "": `resource "aws_sqs_queue" "q" {}
+resource "aws_lambda_function" "f" {
+  environment {
+    variables = { Q = aws_sqs_queue.q.arn }
+  }
+}
+`,
+      },
+    });
+    const lines = explainPlans([input], ["lambdaFunctionF", "sqsQueueQ"], low);
+    expect(lines).toContain("  confidence: medium");
+    expect(lines.at(-1)).toBe(
+      "  not drawn: confidence medium is below relations.minConfidence high",
+    );
+    expect(explain(["terraform"])).toEqual(
+      explain(["terraform"], { title: { terraform: "x" } }).filter((line) => line !== "  title: x"),
+    );
+  });
+  it("finds an instance by any key", () => {
+    for (const key of ['["a\\"]b"]', "[12]", '["abc"]'])
+      expect(explain([`aws_dynamodb_table.each${key}`]).at(-1)).toBe(
+        "  drawn as: terraform.dynamodbTableEach",
+      );
+  });
   it("lists what an id or address of several modules names", () => {
     const inputs = ["a", "b"].map((root) => plan({ root }));
     const run = (query: string) => failure(() => explainPlans(inputs, [query]));

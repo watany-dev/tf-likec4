@@ -8,7 +8,7 @@ concurrency:
   group: mutation-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  # src 全体の --force は9891 mutant あり、1 job では時間がかかりすぎる。
+  # src 全体の --force は11122 mutant あり、1 job では時間がかかりすぎる。
   # scripts/mutation-shards.ts の表で src を mutant 数がほぼ均等な12に分け、shard ごとに測る。
   stryker:
     name: stryker (shard ${{ matrix.shard }})

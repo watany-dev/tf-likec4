@@ -1,24 +1,39 @@
 import { compare } from "./compare.js";
 import { jsonOf } from "./ir.js";
 import {
+  fails,
   fromJson,
   isKnown,
+  isNull,
   known,
+  MISSING,
+  objectOf,
   parsedJson,
   textOf,
   textValue,
   toJson,
+  tuple,
   UNKNOWN,
   unknownFrom,
 } from "./value.js";
 import type { Scalar, Value } from "./value.js";
+import { asSet, distinct, unify } from "./types.js";
 
 type Items = readonly (readonly [key: Value, item: Value])[];
 type ItemsOf = (value: Value) => Items | undefined;
 
-/** The keys and items of a list, or of an object by its keys; undefined for what is not known to be one. */
+/**
+ * The keys and items of a list, of a set, whose items are their own keys, or of an object by its keys;
+ * undefined for what is not known to be one.
+ */
 export function iterate(value: Value): Items | undefined {
-  if (value.type === "list") return value.items.map((item, index) => [known(index), item]);
+  if (value.type === "list") {
+    const { kind, unordered } = value;
+    return value.items.map((item, index) => [
+      kind === "set" ? item : kind === undefined || unordered === true ? UNKNOWN : known(index),
+      item,
+    ]);
+  }
   if (value.type === "object")
     return [...value.entries]
       .sort(([a], [b]) => compare(a, b))
@@ -32,10 +47,23 @@ export function truth(value: Value): boolean | undefined {
   return text === "true" ? true : text === "false" ? false : undefined;
 }
 
-const isNull = (value: Value | undefined) => value?.type === "known" && value.value === null;
 const isBlank = (value: Value) => isNull(value) || textOf(value) === "";
 
-const list = (items: readonly Value[]): Value => ({ type: "list", items });
+const list = (items: readonly Value[]): Value => ({ type: "list", kind: "list", items });
+
+/** The items as text, which some functions give whatever they get. */
+const texts = (items: readonly Value[]) =>
+  items.map((item) => (isKnown(item) ? toText(item) : item));
+const toText = (value: Value): Value => (isNull(value) ? value : textValue([value]));
+
+/** The items in a collection of the kind of `like`, a set in its order as a list. */
+const listLike = (like: Value, items: readonly Value[]): Value =>
+  like.type !== "list"
+    ? tuple(items)
+    : { ...like, kind: like.kind === "set" ? "list" : like.kind, items };
+
+const isUnordered = (value: Value): boolean =>
+  value.type === "list" && (value.unordered === true || value.items.some(isUnordered));
 
 /** What any function may give: something made from its arguments. */
 const madeFrom = (args: readonly Value[]): Value =>
@@ -104,33 +132,6 @@ function flatten(items: readonly Value[]): readonly Value[] {
   return items.flatMap((item) => (item.type === "list" ? flatten(item.items) : [item]));
 }
 
-/** Each distinct known item once, as in a set; the others stay. */
-function distinct(items: readonly Value[]): readonly Value[] {
-  const seen = new Set<string>();
-  return items.filter((item) => {
-    const json = toJson(item);
-    if (json === undefined) return true;
-    const text = JSON.stringify(json);
-    if (seen.has(text)) return false;
-    seen.add(text);
-    return true;
-  });
-}
-
-/** As a set: in the order that Terraform gives strings and numbers, when all are known. */
-function asSet(items: readonly Value[]): readonly Value[] {
-  const unique = distinct(items);
-  const scalars = unique.flatMap((item) => {
-    const scalar = item.type === "known" ? item.value : textOf(item);
-    return scalar === undefined || scalar === null ? [] : [[item, scalar] as const];
-  });
-  if (scalars.length < unique.length) return unique;
-  const isNumbers = scalars.every(([, value]) => typeof value === "number");
-  return scalars
-    .sort(([, a], [, b]) => (isNumbers ? Number(a) - Number(b) : compare(String(a), String(b))))
-    .map(([item]) => item);
-}
-
 /** The items of every argument, one after the other, or undefined when one is no known collection. */
 function joined(args: readonly Value[], itemsOf: ItemsOf): Value[] | undefined {
   const all = args.map(itemsOf);
@@ -140,10 +141,10 @@ function joined(args: readonly Value[], itemsOf: ItemsOf): Value[] | undefined {
 }
 
 const onItems =
-  (apply: (items: readonly Value[]) => Value) =>
+  (apply: (items: readonly Value[], args: readonly Value[]) => Value) =>
   (args: readonly Value[], itemsOf: ItemsOf): Value => {
     const items = joined(args, itemsOf);
-    return items === undefined ? madeFrom(args) : apply(items);
+    return items === undefined ? madeFrom(args) : apply(items, args);
   };
 
 /** A known value as `as`, but null as itself. */
@@ -159,7 +160,10 @@ function merge(args: readonly Value[]): Value {
     if (each.type !== "object") return madeFrom(objects);
     for (const [key, value] of each.entries) entries.set(key, value);
   }
-  return { type: "object", entries };
+  const kinds = new Set(objects.map((each) => each.type === "object" && each.kind));
+  return kinds.has(undefined) || (kinds.size === 1 && kinds.has("map"))
+    ? { type: "object", entries }
+    : objectOf(entries);
 }
 
 /** The first argument that `skips` does not skip, when nothing before it may be the one. */
@@ -177,7 +181,7 @@ function product(lists: readonly (readonly Value[])[]): readonly Value[] {
       (rows, items) => rows.flatMap((row) => items.map((item) => [...row, item])),
       [[]],
     )
-    .map(list);
+    .map(tuple);
 }
 
 /** Larger than any use, so that a wrong number does not fill the memory. */
@@ -194,6 +198,19 @@ function range(args: readonly Value[]): Value {
 }
 
 type Fn = (args: readonly Value[], itemsOf: ItemsOf) => Value;
+
+/** The letters of a text as Unicode numbers them, each changed alone. */
+const eachLetter = (text: string, change: (letter: string) => string) =>
+  Array.from(text, change).join("");
+
+function uppercase(text = ""): string | undefined {
+  // JavaScript has two letters for these, and not the one that Unicode has too.
+  if (/[\u1f80-\u1fff]/.test(text)) return undefined;
+  return eachLetter(text, (letter) => {
+    const upper = letter.toUpperCase();
+    return upper.length === letter.length ? upper : letter;
+  });
+}
 
 /** The functions that keep apart what each part of a value refers to, or that names are made with. */
 const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
@@ -212,21 +229,45 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
       }
     },
   ],
-  ...["sensitive", "nonsensitive", "ephemeralasnull", "tomap", "toobject"].map(
-    (name) => [name, same] as const,
-  ),
+  ...["sensitive", "nonsensitive", "ephemeralasnull"].map((name) => [name, same] as const),
+  [
+    "tomap",
+    ([of = UNKNOWN]) => {
+      if (of.type !== "object") return of;
+      const items = unify([...of.entries.values()]);
+      const keys = [...of.entries.keys()];
+      return {
+        type: "object",
+        kind: "map",
+        entries: new Map(items.map((item, index) => [keys[index] ?? "", item])),
+      };
+    },
+  ],
   ["tostring", ([of = UNKNOWN]) => (isNull(of) ? of : textValue([of]))],
   ["tonumber", ([of = UNKNOWN]) => (isKnown(of) ? converted(of, Number(textOf(of))) : of)],
   ["tobool", ([of = UNKNOWN]) => (isKnown(of) ? converted(of, truth(of)) : of)],
   ["merge", merge],
-  ["concat", onItems(list)],
-  ["tolist", onItems(list)],
-  ["flatten", onItems((items) => list(flatten(items)))],
-  ["toset", onItems((items) => list(asSet(items)))],
-  ["setunion", onItems((items) => list(asSet(items)))],
-  ["distinct", onItems((items) => list(distinct(items)))],
-  ["compact", onItems((items) => list(items.filter((item) => !isBlank(item))))],
-  ["values", onItems(list)],
+  [
+    "concat",
+    onItems((items, args) => {
+      const kinds = new Set(args.map((arg) => (arg.type === "list" ? arg.kind : undefined)));
+      if (kinds.has("tuple")) return tuple(items);
+      return kinds.has(undefined) ? { type: "list", items: unify(items) } : list(unify(items));
+    }),
+  ],
+  ["tolist", onItems((items) => list(unify(items)))],
+  ["flatten", onItems((items) => tuple(flatten(items)))],
+  ["toset", onItems((items) => asSet(unify(items)))],
+  ["setunion", onItems((items) => asSet(unify(items)))],
+  ["distinct", onItems((items) => list(distinct(unify(items))))],
+  ["compact", onItems((items) => list(texts(items.filter((item) => !isBlank(item)))))],
+  [
+    "values",
+    onItems((items, [of = UNKNOWN]) => {
+      if (of.type !== "object" || of.kind === undefined) return { type: "list", items };
+      return of.kind === "map" ? list(items) : tuple(items);
+    }),
+  ],
   [
     "keys",
     ([of = UNKNOWN], itemsOf) => {
@@ -244,6 +285,7 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
   [
     "length",
     ([of = UNKNOWN], itemsOf) => {
+      if (isUnordered(of)) return UNKNOWN;
       const text = textOf(of);
       const length = text === undefined ? itemsOf(of)?.length : lettersOf(text).length;
       return length === undefined ? UNKNOWN : known(length);
@@ -254,7 +296,13 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
     ([of = UNKNOWN, key = UNKNOWN, ...fallback]) => {
       const name = textOf(key);
       if (of.type !== "object" || name === undefined) return madeFrom([of, ...fallback]);
-      return of.entries.get(name) ?? fallback[0] ?? UNKNOWN;
+      const found = of.entries.get(name);
+      const [otherwise = MISSING] = fallback;
+      if (found !== undefined || of.kind === "object") return found ?? otherwise;
+      // The items of a map have one type, which the fallback gets. An empty one does not show it.
+      const items = [...of.entries.values()];
+      const shown = of.kind === undefined || items.length === 0 ? [...items, UNKNOWN] : items;
+      return unify([...shown, otherwise]).at(-1) ?? UNKNOWN;
     },
   ],
   [
@@ -262,19 +310,21 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
     ([of = UNKNOWN, index = UNKNOWN], itemsOf) => {
       const items = itemsOf(of);
       const at = Number(textOf(index) ?? Number.NaN);
-      return items === undefined || items.length === 0 || !Number.isInteger(at)
+      return items === undefined || items.length === 0 || isUnordered(of) || !Number.isInteger(at)
         ? madeFrom([of])
         : (items.at(at % items.length)?.[1] ?? UNKNOWN);
     },
   ],
-  ["coalesce", first(isBlank, (value) => value.type === "some" || value.type === "unknown")],
   [
-    "try",
-    first(
-      (value) => value.type === "unknown",
-      (value) => value.type === "some",
-    ),
+    "coalesce",
+    (args, itemsOf) =>
+      first(
+        isBlank,
+        // Of collections of several types Terraform can skip the first.
+        ({ type }) => type === "some" || type === "unknown" || type === "list" || type === "object",
+      )(unify(args), itemsOf),
   ],
+  ["try", first(fails, (value) => value.type === "some" || value.type === "unknown")],
   [
     "contains",
     ([of = UNKNOWN, item = UNKNOWN], itemsOf) => {
@@ -290,7 +340,13 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
     ([names = UNKNOWN, values = UNKNOWN], itemsOf) => {
       const keys = itemsOf(names)?.map(([, key]) => textOf(key));
       const items = itemsOf(values);
-      if (keys === undefined || items === undefined || keys.length !== items.length)
+      if (
+        keys === undefined ||
+        items === undefined ||
+        keys.length !== items.length ||
+        isUnordered(names) ||
+        isUnordered(values)
+      )
         return madeFrom([values]);
       const entries = new Map<string, Value>();
       for (const [index, key] of keys.entries()) {
@@ -298,25 +354,40 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
         if (key === undefined || item === undefined) return madeFrom([values]);
         entries.set(key, item);
       }
-      return { type: "object", entries };
+      const kind = values.type === "list" ? values.kind : undefined;
+      return {
+        type: "object",
+        kind: kind === undefined ? undefined : kind === "tuple" ? "object" : "map",
+        entries,
+      };
     },
   ],
   [
     "setproduct",
     (args, itemsOf) => {
-      const lists = args.map((arg) => itemsOf(arg)?.map(([, item]) => item));
-      return lists.every((items) => items !== undefined) ? list(product(lists)) : madeFrom(args);
+      const lists = args.map((arg) => {
+        const items = itemsOf(arg)?.map(([, item]) => item);
+        return items && unify(items);
+      });
+      if (!lists.every((items) => items !== undefined)) return madeFrom(args);
+      const kinds = args.map((arg) => (arg.type === "list" ? arg.kind : undefined));
+      if (kinds.includes("set")) return asSet(product(lists));
+      return {
+        type: "list",
+        kind: kinds.includes(undefined) ? undefined : "list",
+        items: product(lists),
+      };
     },
   ],
   ["range", range],
   ["format", format],
   ["formatlist", formatlist],
-  ["reverse", onItems((items) => list(items.toReversed()))],
+  ["reverse", onItems((items, [of = UNKNOWN]) => listLike(of, items.toReversed()))],
   [
     "sort",
     onItems((items) =>
       items.every(isKnown)
-        ? list(items.toSorted((a, b) => compare(textOf(a) ?? "", textOf(b) ?? "")))
+        ? list(texts(items).toSorted((a, b) => compare(textOf(a) ?? "", textOf(b) ?? "")))
         : madeFrom(items),
     ),
   ],
@@ -325,16 +396,16 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
     ([of = UNKNOWN, ...ends], itemsOf) => {
       const items = itemsOf(of)?.map(([, item]) => item);
       const [from, to] = ends.map(textOf);
-      return items === undefined || from === undefined || to === undefined
+      return items === undefined || from === undefined || to === undefined || isUnordered(of)
         ? madeFrom([of])
-        : list(items.slice(Number(from), Number(to)));
+        : listLike(of, items.slice(Number(from), Number(to)));
     },
   ],
   [
     "join",
     ([separator = UNKNOWN, ...lists], itemsOf) => {
       const items = joined(lists, itemsOf);
-      return items === undefined
+      return items === undefined || lists.some(isUnordered)
         ? madeFrom(lists)
         : textValue(items.flatMap((item, index) => (index === 0 ? [item] : [separator, item])));
     },
@@ -348,8 +419,12 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
         : list(whole.split(by).map(known));
     },
   ],
-  ["lower", onTexts((text = "") => text.toLowerCase())],
-  ["upper", onTexts((text = "") => text.toUpperCase())],
+  // Terraform maps each letter alone to one: İ to i, and ß to itself.
+  [
+    "lower",
+    onTexts((text = "") => eachLetter(text, (each) => each.toLowerCase().replace("i\u0307", "i"))),
+  ],
+  ["upper", onTexts(uppercase)],
   ["startswith", onTexts((text = "", prefix = "") => text.startsWith(prefix))],
   ["endswith", onTexts((text = "", suffix = "") => text.endsWith(suffix))],
   [
@@ -385,6 +460,10 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
 
 /** The value of a call; one of a function that is not in the table is made from some of its arguments. */
 export function callFunction(name: string, args: readonly Value[], itemsOf: ItemsOf): Value {
-  const value = (FUNCTIONS.get(name.replace(/^core::/, "")) ?? madeFrom)(args, itemsOf);
-  return value.type === "unknown" ? unknownFrom(args) : value;
+  const own = name.replace(/^core::/, "");
+  const value = (FUNCTIONS.get(own) ?? madeFrom)(args, itemsOf);
+  if (own !== "try" && isKnown(value) && args.some(fails)) return MISSING;
+  if (value.type === "list" && value.kind !== "set" && own !== "sort" && args.some(isUnordered))
+    return { ...value, unordered: true };
+  return value.type === "unknown" && !fails(value) ? unknownFrom(args) : value;
 }

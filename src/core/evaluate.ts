@@ -4,14 +4,20 @@ import { SPLAT_ITEM } from "./hcl.js";
 import { callFunction, iterate, truth } from "./functions.js";
 import type { ConfigBlock, ConfigModule, Instance, Key, ModuleCall, Plan } from "./plan.js";
 import { must } from "./must.js";
+import { convert, sameTypes, unify } from "./types.js";
 import {
+  fails,
   fromJson,
+  fromTyped,
   isClosed,
   isKnown,
   known,
+  MISSING,
+  objectOf,
   textOf,
   textValue,
   toJson,
+  tuple,
   UNKNOWN,
   unknownFrom,
 } from "./value.js";
@@ -81,7 +87,7 @@ function attributeOf(value: Value, name: string, evaluator: Evaluator): Value {
     case "module":
       return evaluator.output(value.at, name);
     case "object":
-      return value.entries.get(name) ?? UNKNOWN;
+      return value.entries.get(name) ?? (value.kind === undefined ? UNKNOWN : MISSING);
     case "some":
       return some(value.of.map((each) => attributeOf(each, name, evaluator)));
     case "unknown":
@@ -91,8 +97,9 @@ function attributeOf(value: Value, name: string, evaluator: Evaluator): Value {
     case "json":
       return some([value]);
     case "list":
-    case "known":
       return unknownFrom([value]);
+    case "known":
+      return MISSING;
   }
 }
 
@@ -117,9 +124,11 @@ function itemOf(value: Value, key: Value, evaluator: Evaluator): Value {
     case "object":
       return text === undefined
         ? chosen(key, [...value.entries.values()])
-        : (value.entries.get(text) ?? UNKNOWN);
+        : attributeOf(value, text, evaluator);
     case "list":
-      return text === undefined ? chosen(key, value.items) : (value.items[Number(text)] ?? UNKNOWN);
+      return text === undefined || value.unordered === true
+        ? chosen(key, value.items)
+        : (value.items[Number(text)] ?? (value.kind === undefined ? UNKNOWN : MISSING));
     case "module":
       return text === undefined ? unknownFrom([value]) : evaluator.output(value.at, text);
     case "some":
@@ -130,7 +139,7 @@ function itemOf(value: Value, key: Value, evaluator: Evaluator): Value {
     case "json":
       return some([value]);
     case "known":
-      return unknownFrom([value, key]);
+      return isKnown(key) ? MISSING : unknownFrom([key]);
   }
 }
 
@@ -165,6 +174,7 @@ const looseText = (json: Json) =>
   );
 
 function binary(operator: string, left: Value, right: Value): Value {
+  if (fails(left) || fails(right)) return MISSING;
   if (operator === "&&" || operator === "||") {
     const decides = operator === "||";
     const values = [truth(left), truth(right)];
@@ -173,7 +183,8 @@ function binary(operator: string, left: Value, right: Value): Value {
   }
   if (operator === "==" || operator === "!=") {
     const [a, b] = [toJson(left), toJson(right)];
-    if (a === undefined || b === undefined) return unknownFrom([left, right]);
+    if (a === undefined || b === undefined || !sameTypes(left, right))
+      return unknownFrom([left, right]);
     const isEqual = JSON.stringify(a) === JSON.stringify(b);
     // `1` and `"1"` differ, but the type of a variable can have made one the other.
     if (!isEqual && looseText(a) === looseText(b)) return unknownFrom([left, right]);
@@ -303,7 +314,7 @@ export class Evaluator {
         [...body.entries].map(([name, value]) => {
           const planned = values[name];
           const own = isKnown(value) || planned === undefined || planned === null;
-          return [name, own || !isClosed(value) ? value : fromJson(planned)];
+          return [name, own || !isClosed(value) ? value : fromTyped(planned)];
         }),
       ),
     };
@@ -342,7 +353,7 @@ export class Evaluator {
         names: new Map(scope.names).set(name, {
           type: "object",
           entries: new Map([
-            ["key", over.type === "list" ? value : key],
+            ["key", key],
             ["value", value],
           ]),
         }),
@@ -381,26 +392,32 @@ export class Evaluator {
   private variable(at: ModuleInstance, name: string): Value {
     return this.memo(at, `var.${name}`, () => {
       const { caller, module, plan } = at;
+      const typed = (value: Value) =>
+        convert(value, module.types.get(name), (expression) =>
+          this.evaluate(expression, { at, names: NO_NAMES }),
+        );
       const fallback = module.defaults.get(name);
       const otherwise = () =>
-        fallback === undefined ? UNKNOWN : this.evaluate(fallback, { at, names: NO_NAMES });
+        fallback === undefined ? UNKNOWN : typed(this.evaluate(fallback, { at, names: NO_NAMES }));
       if (caller === undefined) {
         const value = plan.variables.get(name);
-        return value === undefined ? otherwise() : fromJson(value);
+        return value === undefined ? otherwise() : typed(fromJson(value));
       }
       const { call } = caller;
       const input = call.inputs.get(name);
       if (input === undefined) return otherwise();
       const key = at.keys.at(-1);
-      return this.evaluate(input, {
-        at: caller.at,
-        names: NO_NAMES,
-        each:
-          call.forEach === undefined
-            ? undefined
-            : eachOf(this.evaluate(call.forEach, { at: caller.at, names: NO_NAMES }), key),
-        count: typeof key === "number" ? known(key) : undefined,
-      });
+      return typed(
+        this.evaluate(input, {
+          at: caller.at,
+          names: NO_NAMES,
+          each:
+            call.forEach === undefined
+              ? undefined
+              : eachOf(this.evaluate(call.forEach, { at: caller.at, names: NO_NAMES }), key),
+          count: typeof key === "number" ? known(key) : undefined,
+        }),
+      );
     });
   }
 
@@ -427,8 +444,8 @@ export class Evaluator {
       .map((each) => each.at(-1));
     if (keys.length === 0) return some([valueOf(undefined)]);
     return keys.every((key) => typeof key === "number")
-      ? { type: "list", items: [...keys].sort((a, b) => a - b).map(valueOf) }
-      : { type: "object", entries: new Map(keys.map((key) => [String(key), valueOf(key)])) };
+      ? tuple([...keys].sort((a, b) => a - b).map(valueOf))
+      : objectOf(new Map(keys.map((key) => [String(key), valueOf(key)])));
   }
 
   /** `data.terraform_remote_state.<name>.outputs.<output>` in the root module whose state it reads. */
@@ -497,7 +514,7 @@ export class Evaluator {
       case "splat": {
         const of = this.evaluate(expression.of, scope);
         // `[*]` on what is no collection makes a list of it, and none of null.
-        if (of.type === "known" && of.value === null) return { type: "list", items: [] };
+        if (of.type === "known" && of.value === null) return tuple([]);
         const items = of.type === "object" ? [[UNKNOWN, of] as const] : this.items(of);
         const each = (item: Value) =>
           this.evaluate(expression.each, {
@@ -505,13 +522,19 @@ export class Evaluator {
             names: new Map(scope.names).set(SPLAT_ITEM, item),
           });
         if (items !== undefined)
-          return { type: "list", items: items.map(([, item]) => each(item)) };
+          return of.type === "list"
+            ? {
+                ...of,
+                kind: of.kind === "set" ? "list" : of.kind,
+                items: items.map(([, item]) => each(item)),
+              }
+            : tuple(items.map(([, item]) => each(item)));
         const isOne =
           isKnown(of) ||
           of.type === "text" ||
           (of.type === "ref" &&
             (this.isSingle(of.block) || (of.path.length === 0 && of.key !== undefined)));
-        return isOne ? { type: "list", items: [each(of)] } : each(of);
+        return isOne ? tuple([each(of)]) : each(of);
       }
       case "call":
         return callFunction(
@@ -524,7 +547,7 @@ export class Evaluator {
           (value) => this.items(value),
         );
       case "list":
-        return { type: "list", items: expression.items.map((item) => this.evaluate(item, scope)) };
+        return tuple(expression.items.map((item) => this.evaluate(item, scope)));
       case "object":
         return this.object(
           expression.entries.map(([key, value]) => [
@@ -537,12 +560,10 @@ export class Evaluator {
       case "conditional": {
         const by = this.evaluate(expression.if, scope);
         const condition = truth(by);
-        if (condition !== undefined)
-          return this.evaluate(condition ? expression.yes : expression.no, scope);
-        return chosen(by, [
-          this.evaluate(expression.yes, scope),
-          this.evaluate(expression.no, scope),
-        ]);
+        const both = [this.evaluate(expression.yes, scope), this.evaluate(expression.no, scope)];
+        // Terraform gives both the same type, and evaluates only the one that it takes.
+        const [yes = UNKNOWN, no = UNKNOWN] = both.some(fails) ? both : unify(both);
+        return condition === undefined ? chosen(by, both) : condition ? yes : no;
       }
       case "unary": {
         const of = this.evaluate(expression.of, scope);
@@ -597,7 +618,7 @@ export class Evaluator {
       key === undefined ? [] : [[key, value] as const],
     );
     return keyed.length === named.length
-      ? { type: "object", entries: new Map(keyed) }
+      ? objectOf(new Map(keyed))
       : some(entries.map(([key, value]) => chosen(key, [value])));
   }
 
@@ -620,8 +641,13 @@ export class Evaluator {
         },
       ];
     });
-    if (expression.keyed === undefined)
-      return { type: "list", items: made.map(({ value }) => value) };
+    const inOrder = (values: readonly Value[]): Value => ({
+      type: "list",
+      kind: "tuple",
+      items: values,
+      ...(over.type === "list" && over.unordered === true ? { unordered: true } : {}),
+    });
+    if (expression.keyed === undefined) return inOrder(made.map(({ value }) => value));
     if (!expression.grouped) return this.object(made.map(({ key, value }) => [key, value]));
     const groups = new Map<string, Value[]>();
     for (const { key, value } of made) {
@@ -629,9 +655,6 @@ export class Evaluator {
       if (text === undefined) return some(made.map((each) => chosen(each.key, [each.value])));
       groups.set(text, [...(groups.get(text) ?? []), value]);
     }
-    return {
-      type: "object",
-      entries: new Map([...groups].map(([key, values]) => [key, { type: "list", items: values }])),
-    };
+    return objectOf(new Map([...groups].map(([key, values]) => [key, inOrder(values)])));
   }
 }
