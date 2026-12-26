@@ -1,0 +1,2241 @@
+{
+ "format_version": "1.2",
+ "terraform_version": "1.17.3",
+ "variables": {
+  "domain": {
+   "value": "shop.example.com"
+  }
+ },
+ "planned_values": {
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_acm_certificate.site",
+     "mode": "managed",
+     "type": "aws_acm_certificate",
+     "name": "site",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "certificate_authority_arn": null,
+      "certificate_body": null,
+      "certificate_chain": null,
+      "domain_name": "shop.example.com",
+      "domain_validation_options": [
+       {
+        "domain_name": "shop.example.com"
+       }
+      ],
+      "early_renewal_duration": null,
+      "private_key": null,
+      "private_key_wo": null,
+      "private_key_wo_version": null,
+      "region": "us-east-1",
+      "subject_alternative_names": [
+       "shop.example.com"
+      ],
+      "tags": null,
+      "validation_method": "DNS",
+      "validation_option": []
+     },
+     "sensitive_values": {
+      "domain_validation_options": [
+       {}
+      ],
+      "options": [],
+      "private_key": true,
+      "renewal_summary": [],
+      "subject_alternative_names": [
+       false
+      ],
+      "tags_all": {},
+      "validation_emails": [],
+      "validation_option": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "arn": null
+     }
+    },
+    {
+     "address": "aws_acm_certificate_validation.site",
+     "mode": "managed",
+     "type": "aws_acm_certificate_validation",
+     "name": "site",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "region": "us-east-1",
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "validation_record_fqdns": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "certificate_arn": null
+     }
+    },
+    {
+     "address": "aws_api_gateway_authorizer.customers",
+     "mode": "managed",
+     "type": "aws_api_gateway_authorizer",
+     "name": "customers",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "authorizer_credentials": null,
+      "authorizer_result_ttl_in_seconds": 300,
+      "authorizer_uri": null,
+      "identity_source": "method.request.header.Authorization",
+      "identity_validation_expression": null,
+      "name": "customers",
+      "region": "ap-northeast-1",
+      "type": "COGNITO_USER_POOLS"
+     },
+     "sensitive_values": {
+      "provider_arns": []
+     }
+    },
+    {
+     "address": "aws_api_gateway_deployment.v1",
+     "mode": "managed",
+     "type": "aws_api_gateway_deployment",
+     "name": "v1",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "description": null,
+      "region": "ap-northeast-1",
+      "triggers": null,
+      "variables": null
+     },
+     "sensitive_values": {},
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "id": null,
+      "region": null,
+      "rest_api_id": null
+     }
+    },
+    {
+     "address": "aws_api_gateway_integration.orders",
+     "mode": "managed",
+     "type": "aws_api_gateway_integration",
+     "name": "orders",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "cache_key_parameters": null,
+      "connection_id": null,
+      "connection_type": "INTERNET",
+      "content_handling": null,
+      "credentials": null,
+      "http_method": "GET",
+      "integration_http_method": "POST",
+      "integration_target": null,
+      "region": "ap-northeast-1",
+      "request_parameters": null,
+      "request_templates": null,
+      "timeout_milliseconds": 29000,
+      "tls_config": [],
+      "type": "AWS_PROXY"
+     },
+     "sensitive_values": {
+      "tls_config": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "http_method": null,
+      "region": null,
+      "resource_id": null,
+      "rest_api_id": null
+     }
+    },
+    {
+     "address": "aws_api_gateway_method.orders",
+     "mode": "managed",
+     "type": "aws_api_gateway_method",
+     "name": "orders",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "api_key_required": false,
+      "authorization": "COGNITO_USER_POOLS",
+      "authorization_scopes": null,
+      "http_method": "GET",
+      "operation_name": null,
+      "region": "ap-northeast-1",
+      "request_models": null,
+      "request_parameters": null,
+      "request_validator_id": null
+     },
+     "sensitive_values": {},
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "http_method": null,
+      "region": null,
+      "resource_id": null,
+      "rest_api_id": null
+     }
+    },
+    {
+     "address": "aws_api_gateway_resource.orders",
+     "mode": "managed",
+     "type": "aws_api_gateway_resource",
+     "name": "orders",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "path_part": "orders",
+      "region": "ap-northeast-1"
+     },
+     "sensitive_values": {},
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "id": null,
+      "region": null,
+      "rest_api_id": null
+     }
+    },
+    {
+     "address": "aws_api_gateway_rest_api.api",
+     "mode": "managed",
+     "type": "aws_api_gateway_rest_api",
+     "name": "api",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "body": null,
+      "endpoint_access_mode": null,
+      "fail_on_warnings": null,
+      "name": "site",
+      "parameters": null,
+      "put_rest_api_mode": null,
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "binary_media_types": [],
+      "endpoint_configuration": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "id": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_api_gateway_stage.v1",
+     "mode": "managed",
+     "type": "aws_api_gateway_stage",
+     "name": "v1",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "access_log_settings": [],
+      "cache_cluster_enabled": null,
+      "cache_cluster_size": null,
+      "canary_settings": [],
+      "client_certificate_id": null,
+      "description": null,
+      "documentation_version": null,
+      "region": "ap-northeast-1",
+      "stage_name": "v1",
+      "tags": null,
+      "variables": null,
+      "xray_tracing_enabled": null
+     },
+     "sensitive_values": {
+      "access_log_settings": [],
+      "canary_settings": [],
+      "tags_all": {}
+     }
+    },
+    {
+     "address": "aws_cloudfront_distribution.site",
+     "mode": "managed",
+     "type": "aws_cloudfront_distribution",
+     "name": "site",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "aliases": [
+       "shop.example.com"
+      ],
+      "anycast_ip_list_id": null,
+      "cache_tag_config": [],
+      "comment": null,
+      "connection_function_association": [],
+      "custom_error_response": [],
+      "default_cache_behavior": [
+       {
+        "allowed_methods": [
+         "GET",
+         "HEAD"
+        ],
+        "cache_policy_id": "658327ea-f89d-4fab-a63d-7e88639e58f6",
+        "cached_methods": [
+         "GET",
+         "HEAD"
+        ],
+        "compress": false,
+        "field_level_encryption_id": null,
+        "forwarded_values": [],
+        "function_association": [
+         {
+          "event_type": "viewer-request"
+         }
+        ],
+        "lambda_function_association": [
+         {
+          "event_type": "origin-request",
+          "include_body": false
+         }
+        ],
+        "min_ttl": 0,
+        "origin_request_policy_id": null,
+        "realtime_log_config_arn": null,
+        "response_headers_policy_id": null,
+        "smooth_streaming": null,
+        "target_origin_id": "site",
+        "viewer_protocol_policy": "redirect-to-https"
+       }
+      ],
+      "default_root_object": "index.html",
+      "enabled": true,
+      "http_version": "http2",
+      "is_ipv6_enabled": false,
+      "logging_config": [
+       {
+        "include_cookies": false,
+        "prefix": null
+       }
+      ],
+      "ordered_cache_behavior": [],
+      "origin": [
+       {
+        "connection_attempts": 3,
+        "connection_timeout": 10,
+        "custom_header": [],
+        "custom_origin_config": [
+         {
+          "http_port": 80,
+          "https_port": 443,
+          "ip_address_type": "",
+          "origin_keepalive_timeout": 5,
+          "origin_mtls_config": [],
+          "origin_protocol_policy": "https-only",
+          "origin_read_timeout": 30,
+          "origin_ssl_protocols": [
+           "TLSv1.2"
+          ]
+         }
+        ],
+        "origin_access_control_id": "",
+        "origin_id": "api",
+        "origin_path": "/v1",
+        "origin_shield": [],
+        "s3_origin_config": [],
+        "vpc_origin_config": []
+       },
+       {
+        "connection_attempts": 3,
+        "connection_timeout": 10,
+        "custom_header": [],
+        "custom_origin_config": [],
+        "origin_id": "site",
+        "origin_path": "",
+        "origin_shield": [],
+        "s3_origin_config": [],
+        "vpc_origin_config": []
+       }
+      ],
+      "origin_group": [],
+      "price_class": "PriceClass_All",
+      "restrictions": [
+       {
+        "geo_restriction": [
+         {
+          "restriction_type": "none"
+         }
+        ]
+       }
+      ],
+      "retain_on_delete": false,
+      "staging": false,
+      "tags": null,
+      "viewer_certificate": [
+       {
+        "cloudfront_default_certificate": null,
+        "iam_certificate_id": null,
+        "minimum_protocol_version": "TLSv1",
+        "ssl_support_method": "sni-only"
+       }
+      ],
+      "viewer_mtls_config": [],
+      "wait_for_deployment": true
+     },
+     "sensitive_values": {
+      "aliases": [
+       false
+      ],
+      "cache_tag_config": [],
+      "connection_function_association": [],
+      "custom_error_response": [],
+      "default_cache_behavior": [
+       {
+        "allowed_methods": [
+         false,
+         false
+        ],
+        "cached_methods": [
+         false,
+         false
+        ],
+        "forwarded_values": [],
+        "function_association": [
+         {}
+        ],
+        "grpc_config": [],
+        "lambda_function_association": [
+         {}
+        ],
+        "trusted_key_groups": [],
+        "trusted_signers": []
+       }
+      ],
+      "logging_config": [
+       {}
+      ],
+      "ordered_cache_behavior": [],
+      "origin": [
+       {
+        "custom_header": [],
+        "custom_origin_config": [
+         {
+          "origin_mtls_config": [],
+          "origin_ssl_protocols": [
+           false
+          ]
+         }
+        ],
+        "origin_shield": [],
+        "s3_origin_config": [],
+        "vpc_origin_config": []
+       },
+       {
+        "custom_header": [],
+        "custom_origin_config": [],
+        "origin_shield": [],
+        "s3_origin_config": [],
+        "vpc_origin_config": []
+       }
+      ],
+      "origin_group": [],
+      "restrictions": [
+       {
+        "geo_restriction": [
+         {
+          "locations": []
+         }
+        ]
+       }
+      ],
+      "tags_all": {},
+      "trusted_key_groups": [],
+      "trusted_signers": [],
+      "viewer_certificate": [
+       {}
+      ],
+      "viewer_mtls_config": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "id": null
+     }
+    },
+    {
+     "address": "aws_cloudfront_function.headers",
+     "mode": "managed",
+     "type": "aws_cloudfront_function",
+     "name": "headers",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "code": "function handler(event) { return event.request; }",
+      "comment": null,
+      "key_value_store_associations": null,
+      "name": "headers",
+      "publish": true,
+      "runtime": "cloudfront-js-2.0",
+      "tags": null
+     },
+     "sensitive_values": {
+      "tags_all": {}
+     }
+    },
+    {
+     "address": "aws_cloudfront_origin_access_control.site",
+     "mode": "managed",
+     "type": "aws_cloudfront_origin_access_control",
+     "name": "site",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "description": "Managed by Terraform",
+      "name": "site",
+      "origin_access_control_origin_type": "s3",
+      "signing_behavior": "always",
+      "signing_protocol": "sigv4"
+     },
+     "sensitive_values": {}
+    },
+    {
+     "address": "aws_cognito_user_pool.customers",
+     "mode": "managed",
+     "type": "aws_cognito_user_pool",
+     "name": "customers",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "account_recovery_setting": [],
+      "alias_attributes": null,
+      "auto_verified_attributes": null,
+      "deletion_protection": "INACTIVE",
+      "device_configuration": [],
+      "email_configuration": [],
+      "email_mfa_configuration": [],
+      "lambda_config": [
+       {
+        "create_auth_challenge": null,
+        "custom_email_sender": [],
+        "custom_message": null,
+        "custom_sms_sender": [],
+        "define_auth_challenge": null,
+        "kms_key_id": null,
+        "post_authentication": null,
+        "pre_authentication": null,
+        "pre_sign_up": null,
+        "user_migration": null,
+        "verify_auth_challenge_response": null
+       }
+      ],
+      "mfa_configuration": "OFF",
+      "name": "customers",
+      "region": "ap-northeast-1",
+      "schema": [],
+      "sms_authentication_message": null,
+      "software_token_mfa_configuration": [],
+      "tags": null,
+      "user_attribute_update_settings": [],
+      "user_pool_add_ons": [],
+      "username_attributes": null,
+      "web_authn_configuration": []
+     },
+     "sensitive_values": {
+      "account_recovery_setting": [],
+      "admin_create_user_config": [],
+      "device_configuration": [],
+      "email_configuration": [],
+      "email_mfa_configuration": [],
+      "lambda_config": [
+       {
+        "custom_email_sender": [],
+        "custom_sms_sender": [],
+        "pre_token_generation_config": []
+       }
+      ],
+      "password_policy": [],
+      "schema": [],
+      "sign_in_policy": [],
+      "sms_configuration": [],
+      "software_token_mfa_configuration": [],
+      "tags_all": {},
+      "user_attribute_update_settings": [],
+      "user_pool_add_ons": [],
+      "username_configuration": [],
+      "verification_message_template": [],
+      "web_authn_configuration": []
+     }
+    },
+    {
+     "address": "aws_cognito_user_pool_client.site",
+     "mode": "managed",
+     "type": "aws_cognito_user_pool_client",
+     "name": "site",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "analytics_configuration": [],
+      "generate_secret": null,
+      "name": "site",
+      "refresh_token_rotation": [],
+      "region": "ap-northeast-1",
+      "token_validity_units": []
+     },
+     "sensitive_values": {
+      "allowed_oauth_flows": [],
+      "allowed_oauth_scopes": [],
+      "analytics_configuration": [],
+      "callback_urls": [],
+      "client_secret": true,
+      "explicit_auth_flows": [],
+      "logout_urls": [],
+      "read_attributes": [],
+      "refresh_token_rotation": [],
+      "supported_identity_providers": [],
+      "token_validity_units": [],
+      "write_attributes": []
+     }
+    },
+    {
+     "address": "aws_iam_role.function",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "function",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":[\"lambda.amazonaws.com\",\"edgelambda.amazonaws.com\"]}}],\"Version\":\"2012-10-17\"}",
+      "description": null,
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "site-function",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null
+     }
+    },
+    {
+     "address": "aws_lambda_function.api",
+     "mode": "managed",
+     "type": "aws_lambda_function",
+     "name": "api",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "accelerator_config": [],
+      "capacity_provider_config": [],
+      "code_signing_config_arn": null,
+      "dead_letter_config": [],
+      "description": null,
+      "durable_config": [],
+      "environment": [],
+      "file_system_config": [],
+      "filename": "function.zip",
+      "function_name": "site-api",
+      "handler": "index.handler",
+      "image_config": [],
+      "image_uri": null,
+      "kms_key_arn": null,
+      "layers": null,
+      "memory_size": 128,
+      "package_type": "Zip",
+      "publish": false,
+      "publish_to": null,
+      "region": "ap-northeast-1",
+      "replace_security_groups_on_destroy": null,
+      "replacement_security_group_ids": null,
+      "reserved_concurrent_executions": -1,
+      "runtime": "nodejs24.x",
+      "s3_bucket": null,
+      "s3_key": null,
+      "s3_object_version": null,
+      "skip_destroy": false,
+      "snap_start": [],
+      "source_kms_key_arn": null,
+      "tags": null,
+      "tenancy_config": [],
+      "timeout": 3,
+      "timeouts": null,
+      "use_resource_timeout_for_propagation": null,
+      "vpc_config": []
+     },
+     "sensitive_values": {
+      "accelerator_config": [],
+      "architectures": [],
+      "capacity_provider_config": [],
+      "dead_letter_config": [],
+      "durable_config": [],
+      "environment": [],
+      "ephemeral_storage": [],
+      "file_system_config": [],
+      "image_config": [],
+      "logging_config": [],
+      "snap_start": [],
+      "tags_all": {},
+      "tenancy_config": [],
+      "tracing_config": [],
+      "vpc_config": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "function_name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_lambda_function.edge",
+     "mode": "managed",
+     "type": "aws_lambda_function",
+     "name": "edge",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "accelerator_config": [],
+      "capacity_provider_config": [],
+      "code_signing_config_arn": null,
+      "dead_letter_config": [],
+      "description": null,
+      "durable_config": [],
+      "environment": [],
+      "file_system_config": [],
+      "filename": "function.zip",
+      "function_name": "site-edge",
+      "handler": "index.handler",
+      "image_config": [],
+      "image_uri": null,
+      "kms_key_arn": null,
+      "layers": null,
+      "memory_size": 128,
+      "package_type": "Zip",
+      "publish": true,
+      "publish_to": null,
+      "region": "us-east-1",
+      "replace_security_groups_on_destroy": null,
+      "replacement_security_group_ids": null,
+      "reserved_concurrent_executions": -1,
+      "runtime": "nodejs24.x",
+      "s3_bucket": null,
+      "s3_key": null,
+      "s3_object_version": null,
+      "skip_destroy": false,
+      "snap_start": [],
+      "source_kms_key_arn": null,
+      "tags": null,
+      "tenancy_config": [],
+      "timeout": 3,
+      "timeouts": null,
+      "use_resource_timeout_for_propagation": null,
+      "vpc_config": []
+     },
+     "sensitive_values": {
+      "accelerator_config": [],
+      "architectures": [],
+      "capacity_provider_config": [],
+      "dead_letter_config": [],
+      "durable_config": [],
+      "environment": [],
+      "ephemeral_storage": [],
+      "file_system_config": [],
+      "image_config": [],
+      "logging_config": [],
+      "snap_start": [],
+      "tags_all": {},
+      "tenancy_config": [],
+      "tracing_config": [],
+      "vpc_config": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "function_name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_route53_record.site[\"A\"]",
+     "mode": "managed",
+     "type": "aws_route53_record",
+     "name": "site",
+     "index": "A",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 2,
+     "values": {
+      "alias": [
+       {
+        "evaluate_target_health": false
+       }
+      ],
+      "cidr_routing_policy": [],
+      "failover_routing_policy": [],
+      "geolocation_routing_policy": [],
+      "geoproximity_routing_policy": [],
+      "health_check_id": null,
+      "latency_routing_policy": [],
+      "multivalue_answer_routing_policy": null,
+      "name": "shop.example.com",
+      "records": null,
+      "set_identifier": null,
+      "timeouts": null,
+      "ttl": null,
+      "type": "A",
+      "weighted_routing_policy": []
+     },
+     "sensitive_values": {
+      "alias": [
+       {}
+      ],
+      "cidr_routing_policy": [],
+      "failover_routing_policy": [],
+      "geolocation_routing_policy": [],
+      "geoproximity_routing_policy": [],
+      "latency_routing_policy": [],
+      "weighted_routing_policy": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "set_identifier": null,
+      "type": null,
+      "zone_id": null
+     }
+    },
+    {
+     "address": "aws_route53_record.site[\"AAAA\"]",
+     "mode": "managed",
+     "type": "aws_route53_record",
+     "name": "site",
+     "index": "AAAA",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 2,
+     "values": {
+      "alias": [
+       {
+        "evaluate_target_health": false
+       }
+      ],
+      "cidr_routing_policy": [],
+      "failover_routing_policy": [],
+      "geolocation_routing_policy": [],
+      "geoproximity_routing_policy": [],
+      "health_check_id": null,
+      "latency_routing_policy": [],
+      "multivalue_answer_routing_policy": null,
+      "name": "shop.example.com",
+      "records": null,
+      "set_identifier": null,
+      "timeouts": null,
+      "ttl": null,
+      "type": "AAAA",
+      "weighted_routing_policy": []
+     },
+     "sensitive_values": {
+      "alias": [
+       {}
+      ],
+      "cidr_routing_policy": [],
+      "failover_routing_policy": [],
+      "geolocation_routing_policy": [],
+      "geoproximity_routing_policy": [],
+      "latency_routing_policy": [],
+      "weighted_routing_policy": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "set_identifier": null,
+      "type": null,
+      "zone_id": null
+     }
+    },
+    {
+     "address": "aws_route53_record.validation",
+     "mode": "managed",
+     "type": "aws_route53_record",
+     "name": "validation",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 2,
+     "values": {
+      "alias": [],
+      "cidr_routing_policy": [],
+      "failover_routing_policy": [],
+      "geolocation_routing_policy": [],
+      "geoproximity_routing_policy": [],
+      "health_check_id": null,
+      "latency_routing_policy": [],
+      "multivalue_answer_routing_policy": null,
+      "set_identifier": null,
+      "timeouts": null,
+      "ttl": 60,
+      "weighted_routing_policy": []
+     },
+     "sensitive_values": {
+      "alias": [],
+      "cidr_routing_policy": [],
+      "failover_routing_policy": [],
+      "geolocation_routing_policy": [],
+      "geoproximity_routing_policy": [],
+      "latency_routing_policy": [],
+      "records": [],
+      "weighted_routing_policy": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "set_identifier": null,
+      "type": null,
+      "zone_id": null
+     }
+    },
+    {
+     "address": "aws_route53_zone.this",
+     "mode": "managed",
+     "type": "aws_route53_zone",
+     "name": "this",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "comment": "Managed by Terraform",
+      "delegation_set_id": null,
+      "force_destroy": false,
+      "name": "shop.example.com",
+      "tags": null,
+      "timeouts": null,
+      "vpc": []
+     },
+     "sensitive_values": {
+      "name_servers": [],
+      "tags_all": {},
+      "vpc": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "zone_id": null
+     }
+    },
+    {
+     "address": "aws_s3_bucket.logs",
+     "mode": "managed",
+     "type": "aws_s3_bucket",
+     "name": "logs",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "bucket_prefix": "site-logs-",
+      "force_destroy": false,
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "cors_rule": [],
+      "grant": [],
+      "lifecycle_rule": [],
+      "logging": [],
+      "object_lock_configuration": [],
+      "replication_configuration": [],
+      "server_side_encryption_configuration": [],
+      "tags_all": {},
+      "versioning": [],
+      "website": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "bucket": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_s3_bucket.site",
+     "mode": "managed",
+     "type": "aws_s3_bucket",
+     "name": "site",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "bucket_prefix": "site-",
+      "force_destroy": false,
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "cors_rule": [],
+      "grant": [],
+      "lifecycle_rule": [],
+      "logging": [],
+      "object_lock_configuration": [],
+      "replication_configuration": [],
+      "server_side_encryption_configuration": [],
+      "tags_all": {},
+      "versioning": [],
+      "website": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "bucket": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_s3_bucket_policy.site",
+     "mode": "managed",
+     "type": "aws_s3_bucket_policy",
+     "name": "site",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "region": "ap-northeast-1"
+     },
+     "sensitive_values": {},
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "bucket": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_wafv2_ip_set.blocked",
+     "mode": "managed",
+     "type": "aws_wafv2_ip_set",
+     "name": "blocked",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "addresses": [
+       "192.0.2.0/24"
+      ],
+      "description": null,
+      "ip_address_version": "IPV4",
+      "name": "blocked",
+      "region": "us-east-1",
+      "scope": "CLOUDFRONT",
+      "tags": null
+     },
+     "sensitive_values": {
+      "addresses": [
+       false
+      ],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "id": null,
+      "name": null,
+      "region": null,
+      "scope": null
+     }
+    },
+    {
+     "address": "aws_wafv2_web_acl.site",
+     "mode": "managed",
+     "type": "aws_wafv2_web_acl",
+     "name": "site",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "association_config": [],
+      "captcha_config": [],
+      "challenge_config": [],
+      "custom_response_body": [],
+      "data_protection_config": [],
+      "default_action": [
+       {
+        "allow": [
+         {
+          "custom_request_handling": []
+         }
+        ],
+        "block": []
+       }
+      ],
+      "description": null,
+      "monetization_config": [],
+      "name": "site",
+      "region": "us-east-1",
+      "rule": [
+       {
+        "action": [
+         {
+          "allow": [],
+          "block": [
+           {
+            "custom_response": []
+           }
+          ],
+          "captcha": [],
+          "challenge": [],
+          "count": [],
+          "monetize": []
+         }
+        ],
+        "captcha_config": [],
+        "challenge_config": [],
+        "name": "blocked",
+        "override_action": [],
+        "priority": 1,
+        "rule_label": [],
+        "statement": [
+         {
+          "and_statement": [],
+          "asn_match_statement": [],
+          "byte_match_statement": [],
+          "geo_match_statement": [],
+          "ip_set_reference_statement": [
+           {
+            "ip_set_forwarded_ip_config": []
+           }
+          ],
+          "label_match_statement": [],
+          "managed_rule_group_statement": [],
+          "not_statement": [],
+          "or_statement": [],
+          "rate_based_statement": [],
+          "regex_match_statement": [],
+          "regex_pattern_set_reference_statement": [],
+          "rule_group_reference_statement": [],
+          "size_constraint_statement": [],
+          "sqli_match_statement": [],
+          "xss_match_statement": []
+         }
+        ],
+        "visibility_config": [
+         {
+          "cloudwatch_metrics_enabled": false,
+          "metric_name": "blocked",
+          "sampled_requests_enabled": false
+         }
+        ]
+       }
+      ],
+      "rule_json": null,
+      "scope": "CLOUDFRONT",
+      "tags": null,
+      "token_domains": null,
+      "visibility_config": [
+       {
+        "cloudwatch_metrics_enabled": false,
+        "metric_name": "site",
+        "sampled_requests_enabled": false
+       }
+      ]
+     },
+     "sensitive_values": {
+      "association_config": [],
+      "captcha_config": [],
+      "challenge_config": [],
+      "custom_response_body": [],
+      "data_protection_config": [],
+      "default_action": [
+       {
+        "allow": [
+         {
+          "custom_request_handling": []
+         }
+        ],
+        "block": []
+       }
+      ],
+      "monetization_config": [],
+      "rule": [
+       {
+        "action": [
+         {
+          "allow": [],
+          "block": [
+           {
+            "custom_response": []
+           }
+          ],
+          "captcha": [],
+          "challenge": [],
+          "count": [],
+          "monetize": []
+         }
+        ],
+        "captcha_config": [],
+        "challenge_config": [],
+        "override_action": [],
+        "rule_label": [],
+        "statement": [
+         {
+          "and_statement": [],
+          "asn_match_statement": [],
+          "byte_match_statement": [],
+          "geo_match_statement": [],
+          "ip_set_reference_statement": [
+           {
+            "ip_set_forwarded_ip_config": []
+           }
+          ],
+          "label_match_statement": [],
+          "managed_rule_group_statement": [],
+          "not_statement": [],
+          "or_statement": [],
+          "rate_based_statement": [],
+          "regex_match_statement": [],
+          "regex_pattern_set_reference_statement": [],
+          "rule_group_reference_statement": [],
+          "size_constraint_statement": [],
+          "sqli_match_statement": [],
+          "xss_match_statement": []
+         }
+        ],
+        "visibility_config": [
+         {}
+        ]
+       }
+      ],
+      "tags_all": {},
+      "visibility_config": [
+       {}
+      ]
+     }
+    },
+    {
+     "address": "data.aws_iam_policy_document.site",
+     "mode": "data",
+     "type": "aws_iam_policy_document",
+     "name": "site",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "override_json": null,
+      "override_policy_documents": null,
+      "policy_id": null,
+      "source_json": null,
+      "source_policy_documents": null,
+      "statement": [
+       {
+        "actions": [
+         "s3:GetObject"
+        ],
+        "condition": [
+         {
+          "test": "StringEquals",
+          "values": [
+           null
+          ],
+          "variable": "aws:SourceArn"
+         }
+        ],
+        "effect": null,
+        "not_actions": null,
+        "not_principals": [],
+        "not_resources": null,
+        "principals": [
+         {
+          "identifiers": [
+           "cloudfront.amazonaws.com"
+          ],
+          "type": "Service"
+         }
+        ],
+        "resources": [
+         null
+        ],
+        "sid": null
+       }
+      ],
+      "version": null
+     },
+     "sensitive_values": {
+      "statement": [
+       {
+        "actions": [
+         false
+        ],
+        "condition": [
+         {
+          "values": [
+           false
+          ]
+         }
+        ],
+        "not_principals": [],
+        "principals": [
+         {
+          "identifiers": [
+           false
+          ]
+         }
+        ],
+        "resources": [
+         false
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "name": "aws",
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "version_constraint": "6.75.0",
+    "expressions": {
+     "access_key": {
+      "constant_value": "offline"
+     },
+     "region": {
+      "constant_value": "ap-northeast-1"
+     },
+     "secret_key": {
+      "constant_value": "offline"
+     },
+     "skip_credentials_validation": {
+      "constant_value": true
+     },
+     "skip_metadata_api_check": {
+      "constant_value": true
+     },
+     "skip_requesting_account_id": {
+      "constant_value": true
+     }
+    }
+   },
+   "aws.global": {
+    "name": "aws",
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "alias": "global",
+    "version_constraint": "6.75.0",
+    "expressions": {
+     "access_key": {
+      "constant_value": "offline"
+     },
+     "region": {
+      "constant_value": "us-east-1"
+     },
+     "secret_key": {
+      "constant_value": "offline"
+     },
+     "skip_credentials_validation": {
+      "constant_value": true
+     },
+     "skip_metadata_api_check": {
+      "constant_value": true
+     },
+     "skip_requesting_account_id": {
+      "constant_value": true
+     }
+    }
+   }
+  },
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_acm_certificate.site",
+     "mode": "managed",
+     "type": "aws_acm_certificate",
+     "name": "site",
+     "provider_config_key": "aws.global",
+     "expressions": {
+      "domain_name": {
+       "references": [
+        "var.domain"
+       ]
+      },
+      "validation_method": {
+       "constant_value": "DNS"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_acm_certificate_validation.site",
+     "mode": "managed",
+     "type": "aws_acm_certificate_validation",
+     "name": "site",
+     "provider_config_key": "aws.global",
+     "expressions": {
+      "certificate_arn": {
+       "references": [
+        "aws_acm_certificate.site.arn",
+        "aws_acm_certificate.site"
+       ]
+      },
+      "validation_record_fqdns": {
+       "references": [
+        "aws_route53_record.validation.fqdn",
+        "aws_route53_record.validation"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_api_gateway_authorizer.customers",
+     "mode": "managed",
+     "type": "aws_api_gateway_authorizer",
+     "name": "customers",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "customers"
+      },
+      "provider_arns": {
+       "references": [
+        "aws_cognito_user_pool.customers.arn",
+        "aws_cognito_user_pool.customers"
+       ]
+      },
+      "rest_api_id": {
+       "references": [
+        "aws_api_gateway_rest_api.api.id",
+        "aws_api_gateway_rest_api.api"
+       ]
+      },
+      "type": {
+       "constant_value": "COGNITO_USER_POOLS"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_api_gateway_deployment.v1",
+     "mode": "managed",
+     "type": "aws_api_gateway_deployment",
+     "name": "v1",
+     "provider_config_key": "aws",
+     "expressions": {
+      "rest_api_id": {
+       "references": [
+        "aws_api_gateway_rest_api.api.id",
+        "aws_api_gateway_rest_api.api"
+       ]
+      }
+     },
+     "schema_version": 0,
+     "depends_on": [
+      "aws_api_gateway_integration.orders"
+     ]
+    },
+    {
+     "address": "aws_api_gateway_integration.orders",
+     "mode": "managed",
+     "type": "aws_api_gateway_integration",
+     "name": "orders",
+     "provider_config_key": "aws",
+     "expressions": {
+      "http_method": {
+       "references": [
+        "aws_api_gateway_method.orders.http_method",
+        "aws_api_gateway_method.orders"
+       ]
+      },
+      "integration_http_method": {
+       "constant_value": "POST"
+      },
+      "resource_id": {
+       "references": [
+        "aws_api_gateway_resource.orders.id",
+        "aws_api_gateway_resource.orders"
+       ]
+      },
+      "rest_api_id": {
+       "references": [
+        "aws_api_gateway_rest_api.api.id",
+        "aws_api_gateway_rest_api.api"
+       ]
+      },
+      "type": {
+       "constant_value": "AWS_PROXY"
+      },
+      "uri": {
+       "references": [
+        "aws_lambda_function.api.invoke_arn",
+        "aws_lambda_function.api"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_api_gateway_method.orders",
+     "mode": "managed",
+     "type": "aws_api_gateway_method",
+     "name": "orders",
+     "provider_config_key": "aws",
+     "expressions": {
+      "authorization": {
+       "constant_value": "COGNITO_USER_POOLS"
+      },
+      "authorizer_id": {
+       "references": [
+        "aws_api_gateway_authorizer.customers.id",
+        "aws_api_gateway_authorizer.customers"
+       ]
+      },
+      "http_method": {
+       "constant_value": "GET"
+      },
+      "resource_id": {
+       "references": [
+        "aws_api_gateway_resource.orders.id",
+        "aws_api_gateway_resource.orders"
+       ]
+      },
+      "rest_api_id": {
+       "references": [
+        "aws_api_gateway_rest_api.api.id",
+        "aws_api_gateway_rest_api.api"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_api_gateway_resource.orders",
+     "mode": "managed",
+     "type": "aws_api_gateway_resource",
+     "name": "orders",
+     "provider_config_key": "aws",
+     "expressions": {
+      "parent_id": {
+       "references": [
+        "aws_api_gateway_rest_api.api.root_resource_id",
+        "aws_api_gateway_rest_api.api"
+       ]
+      },
+      "path_part": {
+       "constant_value": "orders"
+      },
+      "rest_api_id": {
+       "references": [
+        "aws_api_gateway_rest_api.api.id",
+        "aws_api_gateway_rest_api.api"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_api_gateway_rest_api.api",
+     "mode": "managed",
+     "type": "aws_api_gateway_rest_api",
+     "name": "api",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "site"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_api_gateway_stage.v1",
+     "mode": "managed",
+     "type": "aws_api_gateway_stage",
+     "name": "v1",
+     "provider_config_key": "aws",
+     "expressions": {
+      "deployment_id": {
+       "references": [
+        "aws_api_gateway_deployment.v1.id",
+        "aws_api_gateway_deployment.v1"
+       ]
+      },
+      "rest_api_id": {
+       "references": [
+        "aws_api_gateway_rest_api.api.id",
+        "aws_api_gateway_rest_api.api"
+       ]
+      },
+      "stage_name": {
+       "constant_value": "v1"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_cloudfront_distribution.site",
+     "mode": "managed",
+     "type": "aws_cloudfront_distribution",
+     "name": "site",
+     "provider_config_key": "aws",
+     "expressions": {
+      "aliases": {
+       "references": [
+        "var.domain"
+       ]
+      },
+      "default_cache_behavior": [
+       {
+        "allowed_methods": {
+         "constant_value": [
+          "GET",
+          "HEAD"
+         ]
+        },
+        "cache_policy_id": {
+         "constant_value": "658327ea-f89d-4fab-a63d-7e88639e58f6"
+        },
+        "cached_methods": {
+         "constant_value": [
+          "GET",
+          "HEAD"
+         ]
+        },
+        "function_association": [
+         {
+          "event_type": {
+           "constant_value": "viewer-request"
+          },
+          "function_arn": {
+           "references": [
+            "aws_cloudfront_function.headers.arn",
+            "aws_cloudfront_function.headers"
+           ]
+          }
+         }
+        ],
+        "lambda_function_association": [
+         {
+          "event_type": {
+           "constant_value": "origin-request"
+          },
+          "lambda_arn": {
+           "references": [
+            "aws_lambda_function.edge.qualified_arn",
+            "aws_lambda_function.edge"
+           ]
+          }
+         }
+        ],
+        "target_origin_id": {
+         "constant_value": "site"
+        },
+        "viewer_protocol_policy": {
+         "constant_value": "redirect-to-https"
+        }
+       }
+      ],
+      "default_root_object": {
+       "constant_value": "index.html"
+      },
+      "enabled": {
+       "constant_value": true
+      },
+      "logging_config": [
+       {
+        "bucket": {
+         "references": [
+          "aws_s3_bucket.logs.bucket_domain_name",
+          "aws_s3_bucket.logs"
+         ]
+        }
+       }
+      ],
+      "origin": [
+       {
+        "domain_name": {
+         "references": [
+          "aws_s3_bucket.site.bucket_regional_domain_name",
+          "aws_s3_bucket.site"
+         ]
+        },
+        "origin_access_control_id": {
+         "references": [
+          "aws_cloudfront_origin_access_control.site.id",
+          "aws_cloudfront_origin_access_control.site"
+         ]
+        },
+        "origin_id": {
+         "constant_value": "site"
+        }
+       },
+       {
+        "custom_origin_config": [
+         {
+          "http_port": {
+           "constant_value": 80
+          },
+          "https_port": {
+           "constant_value": 443
+          },
+          "origin_protocol_policy": {
+           "constant_value": "https-only"
+          },
+          "origin_ssl_protocols": {
+           "constant_value": [
+            "TLSv1.2"
+           ]
+          }
+         }
+        ],
+        "domain_name": {
+         "references": [
+          "aws_api_gateway_rest_api.api.id",
+          "aws_api_gateway_rest_api.api"
+         ]
+        },
+        "origin_id": {
+         "constant_value": "api"
+        },
+        "origin_path": {
+         "constant_value": "/v1"
+        }
+       }
+      ],
+      "restrictions": [
+       {
+        "geo_restriction": [
+         {
+          "restriction_type": {
+           "constant_value": "none"
+          }
+         }
+        ]
+       }
+      ],
+      "viewer_certificate": [
+       {
+        "acm_certificate_arn": {
+         "references": [
+          "aws_acm_certificate_validation.site.certificate_arn",
+          "aws_acm_certificate_validation.site"
+         ]
+        },
+        "ssl_support_method": {
+         "constant_value": "sni-only"
+        }
+       }
+      ],
+      "web_acl_id": {
+       "references": [
+        "aws_wafv2_web_acl.site.arn",
+        "aws_wafv2_web_acl.site"
+       ]
+      }
+     },
+     "schema_version": 1
+    },
+    {
+     "address": "aws_cloudfront_function.headers",
+     "mode": "managed",
+     "type": "aws_cloudfront_function",
+     "name": "headers",
+     "provider_config_key": "aws",
+     "expressions": {
+      "code": {
+       "constant_value": "function handler(event) { return event.request; }"
+      },
+      "name": {
+       "constant_value": "headers"
+      },
+      "runtime": {
+       "constant_value": "cloudfront-js-2.0"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_cloudfront_origin_access_control.site",
+     "mode": "managed",
+     "type": "aws_cloudfront_origin_access_control",
+     "name": "site",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "site"
+      },
+      "origin_access_control_origin_type": {
+       "constant_value": "s3"
+      },
+      "signing_behavior": {
+       "constant_value": "always"
+      },
+      "signing_protocol": {
+       "constant_value": "sigv4"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_cognito_user_pool.customers",
+     "mode": "managed",
+     "type": "aws_cognito_user_pool",
+     "name": "customers",
+     "provider_config_key": "aws",
+     "expressions": {
+      "lambda_config": [
+       {
+        "post_confirmation": {
+         "references": [
+          "aws_lambda_function.api.arn",
+          "aws_lambda_function.api"
+         ]
+        }
+       }
+      ],
+      "name": {
+       "constant_value": "customers"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_cognito_user_pool_client.site",
+     "mode": "managed",
+     "type": "aws_cognito_user_pool_client",
+     "name": "site",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "site"
+      },
+      "user_pool_id": {
+       "references": [
+        "aws_cognito_user_pool.customers.id",
+        "aws_cognito_user_pool.customers"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_iam_role.function",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "function",
+     "provider_config_key": "aws",
+     "expressions": {
+      "assume_role_policy": {
+       "references": [
+        "data.aws_iam_policy_document.assume_lambda.json",
+        "data.aws_iam_policy_document.assume_lambda"
+       ]
+      },
+      "name": {
+       "constant_value": "site-function"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_lambda_function.api",
+     "mode": "managed",
+     "type": "aws_lambda_function",
+     "name": "api",
+     "provider_config_key": "aws",
+     "expressions": {
+      "filename": {
+       "constant_value": "function.zip"
+      },
+      "function_name": {
+       "constant_value": "site-api"
+      },
+      "handler": {
+       "constant_value": "index.handler"
+      },
+      "role": {
+       "references": [
+        "aws_iam_role.function.arn",
+        "aws_iam_role.function"
+       ]
+      },
+      "runtime": {
+       "constant_value": "nodejs24.x"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_lambda_function.edge",
+     "mode": "managed",
+     "type": "aws_lambda_function",
+     "name": "edge",
+     "provider_config_key": "aws.global",
+     "expressions": {
+      "filename": {
+       "constant_value": "function.zip"
+      },
+      "function_name": {
+       "constant_value": "site-edge"
+      },
+      "handler": {
+       "constant_value": "index.handler"
+      },
+      "publish": {
+       "constant_value": true
+      },
+      "role": {
+       "references": [
+        "aws_iam_role.function.arn",
+        "aws_iam_role.function"
+       ]
+      },
+      "runtime": {
+       "constant_value": "nodejs24.x"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_route53_record.site",
+     "mode": "managed",
+     "type": "aws_route53_record",
+     "name": "site",
+     "provider_config_key": "aws",
+     "expressions": {
+      "alias": [
+       {
+        "evaluate_target_health": {
+         "constant_value": false
+        },
+        "name": {
+         "references": [
+          "aws_cloudfront_distribution.site.domain_name",
+          "aws_cloudfront_distribution.site"
+         ]
+        },
+        "zone_id": {
+         "references": [
+          "aws_cloudfront_distribution.site.hosted_zone_id",
+          "aws_cloudfront_distribution.site"
+         ]
+        }
+       }
+      ],
+      "name": {
+       "references": [
+        "var.domain"
+       ]
+      },
+      "type": {
+       "references": [
+        "each.key"
+       ]
+      },
+      "zone_id": {
+       "references": [
+        "aws_route53_zone.this.zone_id",
+        "aws_route53_zone.this"
+       ]
+      }
+     },
+     "schema_version": 2
+    },
+    {
+     "address": "aws_route53_record.validation",
+     "mode": "managed",
+     "type": "aws_route53_record",
+     "name": "validation",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "references": [
+        "aws_acm_certificate.site.domain_validation_options",
+        "aws_acm_certificate.site"
+       ]
+      },
+      "records": {
+       "references": [
+        "aws_acm_certificate.site.domain_validation_options",
+        "aws_acm_certificate.site"
+       ]
+      },
+      "ttl": {
+       "constant_value": 60
+      },
+      "type": {
+       "references": [
+        "aws_acm_certificate.site.domain_validation_options",
+        "aws_acm_certificate.site"
+       ]
+      },
+      "zone_id": {
+       "references": [
+        "aws_route53_zone.this.zone_id",
+        "aws_route53_zone.this"
+       ]
+      }
+     },
+     "schema_version": 2
+    },
+    {
+     "address": "aws_route53_zone.this",
+     "mode": "managed",
+     "type": "aws_route53_zone",
+     "name": "this",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "references": [
+        "var.domain"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_s3_bucket.logs",
+     "mode": "managed",
+     "type": "aws_s3_bucket",
+     "name": "logs",
+     "provider_config_key": "aws",
+     "expressions": {
+      "bucket_prefix": {
+       "constant_value": "site-logs-"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_s3_bucket.site",
+     "mode": "managed",
+     "type": "aws_s3_bucket",
+     "name": "site",
+     "provider_config_key": "aws",
+     "expressions": {
+      "bucket_prefix": {
+       "constant_value": "site-"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_s3_bucket_policy.site",
+     "mode": "managed",
+     "type": "aws_s3_bucket_policy",
+     "name": "site",
+     "provider_config_key": "aws",
+     "expressions": {
+      "bucket": {
+       "references": [
+        "aws_s3_bucket.site.id",
+        "aws_s3_bucket.site"
+       ]
+      },
+      "policy": {
+       "references": [
+        "data.aws_iam_policy_document.site.json",
+        "data.aws_iam_policy_document.site"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_wafv2_ip_set.blocked",
+     "mode": "managed",
+     "type": "aws_wafv2_ip_set",
+     "name": "blocked",
+     "provider_config_key": "aws.global",
+     "expressions": {
+      "addresses": {
+       "constant_value": [
+        "192.0.2.0/24"
+       ]
+      },
+      "ip_address_version": {
+       "constant_value": "IPV4"
+      },
+      "name": {
+       "constant_value": "blocked"
+      },
+      "scope": {
+       "constant_value": "CLOUDFRONT"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_wafv2_web_acl.site",
+     "mode": "managed",
+     "type": "aws_wafv2_web_acl",
+     "name": "site",
+     "provider_config_key": "aws.global",
+     "expressions": {
+      "default_action": [
+       {
+        "allow": [
+         {}
+        ]
+       }
+      ],
+      "name": {
+       "constant_value": "site"
+      },
+      "rule": [
+       {
+        "action": [
+         {
+          "block": [
+           {}
+          ]
+         }
+        ],
+        "name": {
+         "constant_value": "blocked"
+        },
+        "priority": {
+         "constant_value": 1
+        },
+        "statement": [
+         {
+          "ip_set_reference_statement": [
+           {
+            "arn": {
+             "references": [
+              "aws_wafv2_ip_set.blocked.arn",
+              "aws_wafv2_ip_set.blocked"
+             ]
+            }
+           }
+          ]
+         }
+        ],
+        "visibility_config": [
+         {
+          "cloudwatch_metrics_enabled": {
+           "constant_value": false
+          },
+          "metric_name": {
+           "constant_value": "blocked"
+          },
+          "sampled_requests_enabled": {
+           "constant_value": false
+          }
+         }
+        ]
+       }
+      ],
+      "scope": {
+       "constant_value": "CLOUDFRONT"
+      },
+      "visibility_config": [
+       {
+        "cloudwatch_metrics_enabled": {
+         "constant_value": false
+        },
+        "metric_name": {
+         "constant_value": "site"
+        },
+        "sampled_requests_enabled": {
+         "constant_value": false
+        }
+       }
+      ]
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "data.aws_iam_policy_document.assume_lambda",
+     "mode": "data",
+     "type": "aws_iam_policy_document",
+     "name": "assume_lambda",
+     "provider_config_key": "aws",
+     "expressions": {
+      "statement": [
+       {
+        "actions": {
+         "constant_value": [
+          "sts:AssumeRole"
+         ]
+        },
+        "principals": [
+         {
+          "identifiers": {
+           "constant_value": [
+            "lambda.amazonaws.com",
+            "edgelambda.amazonaws.com"
+           ]
+          },
+          "type": {
+           "constant_value": "Service"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "data.aws_iam_policy_document.site",
+     "mode": "data",
+     "type": "aws_iam_policy_document",
+     "name": "site",
+     "provider_config_key": "aws",
+     "expressions": {
+      "statement": [
+       {
+        "actions": {
+         "constant_value": [
+          "s3:GetObject"
+         ]
+        },
+        "condition": [
+         {
+          "test": {
+           "constant_value": "StringEquals"
+          },
+          "values": {
+           "references": [
+            "aws_cloudfront_distribution.site.arn",
+            "aws_cloudfront_distribution.site"
+           ]
+          },
+          "variable": {
+           "constant_value": "aws:SourceArn"
+          }
+         }
+        ],
+        "principals": [
+         {
+          "identifiers": {
+           "constant_value": [
+            "cloudfront.amazonaws.com"
+           ]
+          },
+          "type": {
+           "constant_value": "Service"
+          }
+         }
+        ],
+        "resources": {
+         "references": [
+          "aws_s3_bucket.site.arn",
+          "aws_s3_bucket.site"
+         ]
+        }
+       }
+      ]
+     },
+     "schema_version": 0
+    }
+   ],
+   "variables": {
+    "domain": {
+     "default": "shop.example.com"
+    }
+   }
+  }
+ },
+ "applyable": true,
+ "complete": true,
+ "errored": false
+}

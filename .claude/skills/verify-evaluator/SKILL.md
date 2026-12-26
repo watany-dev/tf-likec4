@@ -1,0 +1,47 @@
+---
+name: verify-evaluator
+description: Terraform の式の評価（src/core/evaluate.ts、functions.ts、value.ts）や HCL の構文解析（hcl.ts）、plan の式の読み取り（plan.ts、source.ts）を変えたとき、本物の terraform console との差分テストと PBT で、違う値を答えないことを確かめる。
+---
+
+# 式の評価を本物の Terraform と突き合わせる
+
+## 何を守るか
+
+- 性質: 評価器は、分からなければ不明と答えてよいが、Terraform と違う値を答えてはならない。構文解析は、Terraform が読む式を同じ意味で読む（INV-25）。
+- 害: 違う値は、違うリソースへの矢印、環境によって出たり消えたりする箱になる。不明なら、確度が下がるか警告が出るだけで済む。
+
+手で考えた期待値では、書いた人の誤解も一緒にテストになる。答えは本物の Terraform に聞く。
+
+## このスキルを使うとき
+
+`src/core/` の `hcl.ts`・`evaluate.ts`・`functions.ts`・`value.ts` を変えるとき。`plan.ts`・`source.ts` は、plan と `.tf` のどちらの式を使うかを変えるときだけ。
+
+## 実行
+
+```sh
+npx vp test run tests/evaluate.test.ts tests/values.test.ts tests/hcl.test.ts tests/hcl.pbt.test.ts   # Terraform なし
+npm run terraform-values:check -- 3000   # 要 Terraform 1.17.3。約5秒。FC_SEED で種を固定できる
+```
+
+- 固定した式は `tests/expressions.ts`。足したら `npm run terraform-values:update` で答えを `tests/terraform-values.json` に書き、差分を読む。答えを手で書かない。
+- ランダムな式は `tests/random-expressions.ts` が作る。関数や構文を足したら、ここにも足す。
+
+## 結果の読み方
+
+`seed ...: 2330 the same, 8 left open, 0 different, 36 that Terraform cannot evaluate`
+
+| 項目            | 意味                     | 見るところ                                                       |
+| --------------- | ------------------------ | ---------------------------------------------------------------- |
+| the same        | 同じ値                   | 大半がここに入る。急に減ったら評価器か式の作り方が弱くなっている |
+| left open       | 評価器が不明と答えた     | 許す。増えたら、実装していない書き方が増えていないか見る         |
+| different       | 違う値                   | 1つでも失敗。短い順に10件、両方の値を出す                        |
+| cannot evaluate | Terraform がエラーにした | 許す。その式を評価器が何と答えるかは問わない                     |
+
+different が出たら、式を `tests/expressions.ts` に足して再現し、評価器を直す。Terraform の答えのほうを正とし、式の作り方からその形を外して通さない。
+すぐに正しく実装できない書き方は、不明を返すように直す。
+
+## 範囲と上限
+
+- リソースの属性や、適用してから分かる値を含む式は `terraform console` では比べられない。`tests/values.test.ts`・`tests/graph.test.ts` と INV-12 が見る。
+- ランダムな式は標本で、全部ではない。CI は毎回同じ種で3,000個を回す。評価器を大きく変えたら、種を変えて何度か回す。
+- plan の JSON の形は、Terraform の版を上げたときに変わり得る。`npm run plan:check` が見る。

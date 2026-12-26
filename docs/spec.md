@@ -1,0 +1,128 @@
+# tf-likec4 仕様
+
+Terraform の plan から LikeC4 のモデルを生成し、インフラの変更と図を同じ PR で同期させる CLI。
+[cdk-likec4](https://github.com/watany-dev/cdk-likec4) の Terraform 版で、図の見た目・CLI の形・品質の基準を揃える。
+守る性質は [不変条件](invariants.md)、使い方は [README](../README.md)。
+
+## 1. ゴールと非ゴール
+
+- 図のモデル部分の正本は Terraform。人が書くのはビュー・説明文・外部システムと利用者だけ。
+- 図を直し忘れた PR を CI が落とす。
+- 矢印は根拠を示せるものだけ出す。分からないことは、確度を下げるか、出さずに知らせる。
+
+非ゴール: AWS 以外の provider の描画、Terraform の実行、state の読み取り（値の漏れと認証を避けるため）、アプリのコードの解析、公開サービスへの図の publish。
+
+## 2. 全体構成
+
+処理は一方向で、I/O は最初と最後だけにある。
+
+| 段     | ファイル                                                   | 役割                                                                                       |
+| ------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 読む   | `src/cli/load.ts`、`discover.ts`、`load-config.ts`         | plan の JSON、`.tf`、設定ファイルを読む                                                    |
+| plan   | `src/core/plan.ts`                                         | plan の書式の検査、module・ブロック・インスタンスの取り出し                                |
+| `.tf`  | `src/core/hcl.ts`、`source.ts`                             | HCL の構文解析、plan と食い違わない部分だけを式の出どころにする                            |
+| 評価   | `src/core/evaluate.ts`、`functions.ts`、`value.ts`         | 変数・`locals`・出力・`for_each`・関数をインスタンスごとに解き、値か、参照先を持つ値にする |
+| グラフ | `src/core/graph.ts`、`names.ts`                            | 値が指すリソースを、参照・ARN・名前から探す。`terraform_remote_state` をまたぐ             |
+| 箱     | `src/core/registry.ts`、`boxes.ts`、`fold.ts`              | どのリソースが箱になり、どれがどの箱に入るか                                               |
+| 推論   | `src/core/infer-*.ts`、`relation-rules.ts`、`relations.ts` | 関係と根拠、向きごとに1本にまとめる                                                        |
+| 出力   | `src/core/naming.ts`、`placement.ts`、`rows.ts`、`emit.ts` | ID・タイトル、VPC の枠、`model.c4` の文字列                                                |
+| 書く   | `src/cli/write.ts`、`validate-workspace.ts`、`main.ts`     | `gen`・`check`・`explain`                                                                  |
+
+## 3. 入力
+
+### plan の JSON
+
+`terraform show -json <plan file>` の出力（書式 1.x）。使うのは `configuration`（式と module）、`planned_values`（インスタンスと、決まった値）、`variables`（変数の値）だけ。
+
+- `prior_state`・`resource_changes`・`output_changes` は読まない。適用の前後で図が変わる元になるため（INV-7）。
+- `planned_values` の値は、式から答えが出ないときの補いにだけ使う。適用してから分かる値は使わず、同じ構成なら同じ出力になるようにする。
+- 失敗した run の plan（`errored`）、plan の書式でない JSON、plan ファイルそのもの（zip）は、直し方を示して終了コード2で止める。
+- 消えるリソース（`planned_values` にないもの）と、`count = 0` のブロックは描かない。
+
+### `.tf` ファイル
+
+plan の JSON は次を落とすので、`.tf` を読んで補う。
+
+| 書き方                              | JSON に残るもの          | `.tf` がないとき                 |
+| ----------------------------------- | ------------------------ | -------------------------------- |
+| `locals` を通る参照                 | `local.x` という名前だけ | 参照を解けない。警告する         |
+| `jsonencode` の中                   | 参照先の一覧だけ         | `uses`（medium）で描き、警告する |
+| `dynamic` ブロックの中              | ない                     | 気づけない                       |
+| `for_each` のどのキーがどれを指すか | `for_each` 全体の参照    | どれか1つと見て medium           |
+
+`.tf` は plan と食い違わないときだけ使う（INV-16）。ブロックの一覧、属性の名前、式が指すものを比べ、違えばその module かブロックを plan だけで読み、`terraform plan` のやり直しを促す。
+`module` の `source` がローカルのパスならその先を、そうでなければ `.terraform/modules/modules.json` の指す先を読む。`*.tf.json` と override ファイルのある module は plan だけで読む。
+
+### 式の評価
+
+Terraform の言語の部分集合を、値が分かる範囲で評価する。結果は、リテラル、リソースの属性への参照、module の出力、リスト、オブジェクト、いくつかの候補、不明、のどれか。
+分からなければ不明にし、違う値を答えない。本物の Terraform と比べる差分テストがこれを検査する（[docs/ci.md](ci.md) の terraform job）。
+
+## 4. 箱
+
+`resource` ブロック1つを1つの箱の候補とし、`count`・`for_each` のインスタンスは分けない（INV-8）。型ごとの扱いは `src/core/registry.ts` の表が正本。
+
+- **描く**: どの表にもない AWS の型も含めて箱になる。kind とアイコンは `KIND_RULES` の最初の行。
+- **付属**（`ATTACH_RULES`）: 名前で指した持ち主の箱に入る。`aws_s3_bucket_policy`、`aws_lambda_permission`、`aws_apigatewayv2_route`、`aws_subnet` など。持ち主がどの plan にもなければ描かず、件数だけ知らせる。
+- **共有**（`SHARED_RULES`）: セキュリティグループ、ターゲットグループ、タスク定義など。使う箱が1つだけで、その箱が持ってよいものなら入り、そうでなければ自分の箱になって使う側から `uses` を引く（INV-17）。Blue/Green で入れ替わるターゲットグループは、いつも自分の箱。
+- **隠す**（`HIDDEN`）: IAM のロールとポリシー（関係になる）、ロググループ（書く側と読む側の関係になる）、アカウント全体の設定など。
+
+ID は module 呼び出し・型・名前から作る（`module.api.aws_lambda_function.this` → `apiLambdaFunctionThis`）。英数字だけにし、LikeC4 の予約語と先頭の数字を避け、衝突は `InputError` にする（INV-3）。
+タイトルは名前で、`this`・`main`・`default` のように何も言わない名前なら module か型の名前にする。
+
+## 5. 関係
+
+| via              | 元になるもの                                                                                                             | 確度                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| `event-source`   | イベントソースマッピング、SNS の購読、EventBridge のターゲット・Scheduler・Pipes、S3 の通知、`event_pattern` など        | high。`event_pattern` は medium                   |
+| `integration`    | API Gateway・AppSync・CloudFront・ALB/NLB・Route 53・RDS Proxy などの振り分け先                                          | high                                              |
+| `pipeline`       | CodePipeline のアクション                                                                                                | high。対象が1つに決まらなければ medium            |
+| `iam`            | ロールを使う箱から、ポリシーの文が指す箱へ。アクションから read・write・readwrite・publish・invoke・trigger などを決める | high。アクションが分からなければ `uses` の medium |
+| `ref`            | 属性が指すもの（DLQ、ログの出力先、証明書、イメージ、KMS の鍵など）                                                      | 表による                                          |
+| `metric`         | ロググループのメトリクスフィルタの指標を見るアラーム                                                                     | medium                                            |
+| `env`            | 環境変数の値にある名前・ARN・エンドポイント                                                                              | medium                                            |
+| `security-group` | 通信を許す規則                                                                                                           | medium                                            |
+
+- 参照先が1つに決まらない（`each.value` の一部しか分からないなど）ときは medium。
+- 同じ2つの箱の同じ向きの関係は1本にする。確度の高いものを選び、同じなら `src/core/index.ts` の `inferRelations` の順（イベント・統合、IAM、参照、鍵、セキュリティグループ）で最初のものを選ぶ。kind と via が同じ関係の根拠は足し合わせる。
+- `Resource: "*"` と、`NotAction`・`NotResource` の文は、対象を特定しないので関係にしない。件数を知らせ、`--verbose` で1件ずつ出す。`Deny` は関係にしない。条件（`Condition`）は見ない。
+- イベントソースのポーリングのための IAM 許可は、逆向きの矢印にしない。
+- `relations.minConfidence`（既定 `medium`）より低い関係は出さない。
+
+## 6. 複数の root module と環境
+
+- plan に `<環境>/<root module>` の名前を付ける。名前が1つもなければ root module は `terraform`、環境は `default`。
+- root module ごとに LikeC4 の module を作る。`terraform_remote_state` は、backend の種類と場所（`.tf` の `backend` ブロック）が一致する root module の出力に解く（INV-13）。
+- ほかの root module のリソースを名前・ARN で指す設定も、同じ環境の中で解く。
+- 論理モデルは環境の和集合、デプロイモデルは環境 → リージョン → root module の入れ子に `instanceOf` を置く（INV-14）。
+
+## 7. 出力
+
+`model.c4` 1ファイル。`specification`・`model`・`deployment`・`views` を持ち、要素には `tfAddress` と `tfTypes`、関係には via・confidence・evidence の metadata を付ける。
+
+- ビュー: `index`（全体）、root module が複数ならそれぞれの図、`alarms`、`encryption`、環境ごとのデプロイ図。アラームと KMS の鍵は、線が多く図の主題を隠すので既定の図から外す。
+- 枠: `module` の呼び出し（箱が2つ以上のとき）、VPC、サブネットの段。段はデフォルトルートの行き先で public（IGW）・private（NAT など）・isolated（なし）に分ける。
+- 出してよいのは、アドレス、属性名、IAM アクション、リージョン、型、設定の `title`・`describe`。plan にある値は出さない（INV-6）。12桁続く数字は `*` で隠す（INV-4）。
+
+## 8. CLI と設定
+
+コマンドとオプションは README の「使い方」。終了コードは成功0、`check` の差分と LikeC4 のエラー1、入力と使い方の誤り2。内部エラーは握りつぶさず stack trace を出して落ちる。
+設定ファイルは `tf-likec4.config.ts`（Node の型の除去で読む）。未知のキーと、何も指さないキーは、近い候補を示してエラーにする。
+npm の公開 API は `defineConfig` と設定の型だけで、生成器の関数は公開しない。
+
+## 9. 非機能要件
+
+- Node.js 24.11 以上。実行時の依存なし。`check` だけが peerDependency の likec4（`^1.61.1`）を使う。
+- 1,000 リソースの plan の `gen` が5秒以内で、大きさに対してほぼ線形（`npm run perf`）。
+- Linux・macOS・Windows で同じバイト列。
+
+## 10. ロードマップ
+
+- **v0.1**: この文書の範囲。
+- 次の候補: npm への公開、他の provider の箱（関係なし）、`aws_cloudformation_stack` の中身、GitHub Action。どれも未着手で、順番も決めていない。
+
+## 11. 知られている限界
+
+- 関係の表と型の表は手で保守する。AWS provider の新しい型は、表になければアイコンのない箱として出る。スキーマは `npm run aws-schema:update` で更新し、表にある名前が消えればテストが落ちる。
+- サンプルはこのリポジトリのために書いた構成なので、実際の環境での精度の証拠としては弱い。
+- `.tf` を読めない module（レジストリの module で `terraform init` をしていないなど）では、`locals` と `dynamic` の中の関係が落ちる。

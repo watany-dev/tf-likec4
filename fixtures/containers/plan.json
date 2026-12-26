@@ -1,0 +1,2722 @@
+{
+ "format_version": "1.2",
+ "terraform_version": "1.17.3",
+ "planned_values": {
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_appautoscaling_policy.web",
+     "mode": "managed",
+     "type": "aws_appautoscaling_policy",
+     "name": "web",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "name": "cpu",
+      "policy_type": "TargetTrackingScaling",
+      "predictive_scaling_policy_configuration": [],
+      "region": "ap-northeast-1",
+      "resource_id": "service/main/web",
+      "scalable_dimension": "ecs:service:DesiredCount",
+      "service_namespace": "ecs",
+      "step_scaling_policy_configuration": [],
+      "target_tracking_scaling_policy_configuration": [
+       {
+        "customized_metric_specification": [],
+        "disable_scale_in": false,
+        "predefined_metric_specification": [
+         {
+          "predefined_metric_type": "ECSServiceAverageCPUUtilization",
+          "resource_label": null
+         }
+        ],
+        "scale_in_cooldown": null,
+        "scale_out_cooldown": null,
+        "target_value": 60
+       }
+      ]
+     },
+     "sensitive_values": {
+      "alarm_arns": [],
+      "predictive_scaling_policy_configuration": [],
+      "step_scaling_policy_configuration": [],
+      "target_tracking_scaling_policy_configuration": [
+       {
+        "customized_metric_specification": [],
+        "predefined_metric_specification": [
+         {}
+        ]
+       }
+      ]
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "region": null,
+      "resource_id": null,
+      "scalable_dimension": null,
+      "service_namespace": null
+     }
+    },
+    {
+     "address": "aws_appautoscaling_target.web",
+     "mode": "managed",
+     "type": "aws_appautoscaling_target",
+     "name": "web",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "max_capacity": 10,
+      "min_capacity": 2,
+      "region": "ap-northeast-1",
+      "resource_id": "service/main/web",
+      "scalable_dimension": "ecs:service:DesiredCount",
+      "service_namespace": "ecs",
+      "tags": null
+     },
+     "sensitive_values": {
+      "suspended_state": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "region": null,
+      "resource_id": null,
+      "scalable_dimension": null,
+      "service_namespace": null
+     }
+    },
+    {
+     "address": "aws_apprunner_service.admin",
+     "mode": "managed",
+     "type": "aws_apprunner_service",
+     "name": "admin",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "encryption_configuration": [],
+      "observability_configuration": [],
+      "region": "ap-northeast-1",
+      "service_name": "admin",
+      "source_configuration": [
+       {
+        "authentication_configuration": [
+         {
+          "connection_arn": null
+         }
+        ],
+        "auto_deployments_enabled": true,
+        "code_repository": [],
+        "image_repository": [
+         {
+          "image_configuration": [],
+          "image_repository_type": "ECR"
+         }
+        ]
+       }
+      ],
+      "tags": null
+     },
+     "sensitive_values": {
+      "encryption_configuration": [],
+      "health_check_configuration": [],
+      "instance_configuration": [],
+      "network_configuration": [],
+      "observability_configuration": [],
+      "source_configuration": [
+       {
+        "authentication_configuration": [
+         {}
+        ],
+        "code_repository": [],
+        "image_repository": [
+         {
+          "image_configuration": []
+         }
+        ]
+       }
+      ],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "arn": null
+     }
+    },
+    {
+     "address": "aws_batch_compute_environment.jobs",
+     "mode": "managed",
+     "type": "aws_batch_compute_environment",
+     "name": "jobs",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "compute_resources": [
+       {
+        "allocation_strategy": null,
+        "bid_percentage": null,
+        "ec2_key_pair": null,
+        "image_id": null,
+        "instance_role": null,
+        "instance_type": null,
+        "launch_template": [],
+        "max_vcpus": 16,
+        "min_vcpus": null,
+        "placement_group": null,
+        "spot_iam_fleet_role": null,
+        "tags": null,
+        "type": "FARGATE"
+       }
+      ],
+      "eks_configuration": [],
+      "name": "jobs",
+      "region": "ap-northeast-1",
+      "state": "ENABLED",
+      "tags": null,
+      "type": "MANAGED"
+     },
+     "sensitive_values": {
+      "compute_resources": [
+       {
+        "ec2_configuration": [],
+        "launch_template": [],
+        "security_group_ids": [],
+        "subnets": []
+       }
+      ],
+      "eks_configuration": [],
+      "tags_all": {},
+      "update_policy": []
+     }
+    },
+    {
+     "address": "aws_batch_job_queue.jobs",
+     "mode": "managed",
+     "type": "aws_batch_job_queue",
+     "name": "jobs",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 2,
+     "values": {
+      "compute_environment_order": [
+       {
+        "order": 1
+       }
+      ],
+      "job_state_time_limit_action": [],
+      "name": "jobs",
+      "priority": 1,
+      "region": "ap-northeast-1",
+      "scheduling_policy_arn": null,
+      "state": "ENABLED",
+      "tags": null,
+      "tags_all": {},
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "compute_environment_order": [
+       {}
+      ],
+      "job_state_time_limit_action": [],
+      "tags_all": {}
+     }
+    },
+    {
+     "address": "aws_cloudwatch_event_rule.report",
+     "mode": "managed",
+     "type": "aws_cloudwatch_event_rule",
+     "name": "report",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "description": null,
+      "event_bus_name": "default",
+      "event_pattern": null,
+      "force_destroy": false,
+      "is_enabled": null,
+      "name": "report",
+      "region": "ap-northeast-1",
+      "role_arn": null,
+      "schedule_expression": "cron(0 18 * * ? *)",
+      "state": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_cloudwatch_event_target.report",
+     "mode": "managed",
+     "type": "aws_cloudwatch_event_target",
+     "name": "report",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "appsync_target": [],
+      "batch_target": [],
+      "dead_letter_config": [],
+      "ecs_target": [
+       {
+        "capacity_provider_strategy": [],
+        "enable_ecs_managed_tags": false,
+        "enable_execute_command": false,
+        "group": null,
+        "launch_type": "FARGATE",
+        "network_configuration": [
+         {
+          "assign_public_ip": false,
+          "security_groups": null
+         }
+        ],
+        "ordered_placement_strategy": [],
+        "placement_constraint": [],
+        "platform_version": null,
+        "propagate_tags": null,
+        "tags": null,
+        "task_count": 1
+       }
+      ],
+      "event_bus_name": "default",
+      "force_destroy": false,
+      "http_target": [],
+      "input": null,
+      "input_path": null,
+      "input_transformer": [],
+      "kinesis_target": [],
+      "redshift_target": [],
+      "region": "ap-northeast-1",
+      "retry_policy": [],
+      "rule": "report",
+      "run_command_targets": [],
+      "sagemaker_pipeline_target": [],
+      "sqs_target": []
+     },
+     "sensitive_values": {
+      "appsync_target": [],
+      "batch_target": [],
+      "dead_letter_config": [],
+      "ecs_target": [
+       {
+        "capacity_provider_strategy": [],
+        "network_configuration": [
+         {
+          "subnets": []
+         }
+        ],
+        "ordered_placement_strategy": [],
+        "placement_constraint": []
+       }
+      ],
+      "http_target": [],
+      "input_transformer": [],
+      "kinesis_target": [],
+      "redshift_target": [],
+      "retry_policy": [],
+      "run_command_targets": [],
+      "sagemaker_pipeline_target": [],
+      "sqs_target": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "event_bus_name": null,
+      "region": null,
+      "rule": null,
+      "target_id": null
+     }
+    },
+    {
+     "address": "aws_codedeploy_app.web",
+     "mode": "managed",
+     "type": "aws_codedeploy_app",
+     "name": "web",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "compute_platform": "ECS",
+      "name": "web",
+      "region": "ap-northeast-1",
+      "tags": null
+     },
+     "sensitive_values": {
+      "tags_all": {}
+     }
+    },
+    {
+     "address": "aws_codedeploy_deployment_group.web",
+     "mode": "managed",
+     "type": "aws_codedeploy_deployment_group",
+     "name": "web",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "alarm_configuration": [],
+      "app_name": "web",
+      "auto_rollback_configuration": [],
+      "autoscaling_groups": null,
+      "blue_green_deployment_config": [
+       {
+        "deployment_ready_option": [
+         {
+          "action_on_timeout": "CONTINUE_DEPLOYMENT",
+          "wait_time_in_minutes": null
+         }
+        ],
+        "terminate_blue_instances_on_deployment_success": [
+         {
+          "action": "TERMINATE",
+          "termination_wait_time_in_minutes": null
+         }
+        ]
+       }
+      ],
+      "deployment_config_name": "CodeDeployDefault.ECSAllAtOnce",
+      "deployment_group_name": "web",
+      "deployment_style": [
+       {
+        "deployment_option": "WITH_TRAFFIC_CONTROL",
+        "deployment_type": "BLUE_GREEN"
+       }
+      ],
+      "ec2_tag_filter": [],
+      "ec2_tag_set": [],
+      "ecs_service": [
+       {
+        "cluster_name": "main",
+        "service_name": "web"
+       }
+      ],
+      "load_balancer_info": [
+       {
+        "elb_info": [],
+        "target_group_info": [],
+        "target_group_pair_info": [
+         {
+          "prod_traffic_route": [
+           {}
+          ],
+          "target_group": [
+           {
+            "name": "web-blue"
+           },
+           {
+            "name": "web-green"
+           }
+          ],
+          "test_traffic_route": []
+         }
+        ]
+       }
+      ],
+      "on_premises_instance_tag_filter": [],
+      "outdated_instances_strategy": "UPDATE",
+      "region": "ap-northeast-1",
+      "tags": null,
+      "termination_hook_enabled": false,
+      "trigger_configuration": []
+     },
+     "sensitive_values": {
+      "alarm_configuration": [],
+      "auto_rollback_configuration": [],
+      "blue_green_deployment_config": [
+       {
+        "deployment_ready_option": [
+         {}
+        ],
+        "green_fleet_provisioning_option": [],
+        "terminate_blue_instances_on_deployment_success": [
+         {}
+        ]
+       }
+      ],
+      "deployment_style": [
+       {}
+      ],
+      "ec2_tag_filter": [],
+      "ec2_tag_set": [],
+      "ecs_service": [
+       {}
+      ],
+      "load_balancer_info": [
+       {
+        "elb_info": [],
+        "target_group_info": [],
+        "target_group_pair_info": [
+         {
+          "prod_traffic_route": [
+           {
+            "listener_arns": []
+           }
+          ],
+          "target_group": [
+           {},
+           {}
+          ],
+          "test_traffic_route": []
+         }
+        ]
+       }
+      ],
+      "on_premises_instance_tag_filter": [],
+      "tags_all": {},
+      "trigger_configuration": []
+     }
+    },
+    {
+     "address": "aws_ecr_lifecycle_policy.app",
+     "mode": "managed",
+     "type": "aws_ecr_lifecycle_policy",
+     "name": "app",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "policy": "{\"rules\":[]}",
+      "region": "ap-northeast-1",
+      "repository": "app"
+     },
+     "sensitive_values": {},
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "region": null,
+      "repository": null
+     }
+    },
+    {
+     "address": "aws_ecr_repository.app",
+     "mode": "managed",
+     "type": "aws_ecr_repository",
+     "name": "app",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "encryption_configuration": [],
+      "force_delete": null,
+      "image_scanning_configuration": [],
+      "image_tag_mutability": "MUTABLE",
+      "image_tag_mutability_exclusion_filter": [],
+      "name": "app",
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "encryption_configuration": [],
+      "image_scanning_configuration": [],
+      "image_tag_mutability_exclusion_filter": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_ecs_cluster.main",
+     "mode": "managed",
+     "type": "aws_ecs_cluster",
+     "name": "main",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "configuration": [],
+      "name": "main",
+      "region": "ap-northeast-1",
+      "service_connect_defaults": [],
+      "tags": null
+     },
+     "sensitive_values": {
+      "configuration": [],
+      "service_connect_defaults": [],
+      "setting": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_ecs_cluster_capacity_providers.main",
+     "mode": "managed",
+     "type": "aws_ecs_cluster_capacity_providers",
+     "name": "main",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "capacity_providers": [
+       "FARGATE",
+       "FARGATE_SPOT"
+      ],
+      "cluster_name": "main",
+      "default_capacity_provider_strategy": [],
+      "region": "ap-northeast-1"
+     },
+     "sensitive_values": {
+      "capacity_providers": [
+       false,
+       false
+      ],
+      "default_capacity_provider_strategy": []
+     }
+    },
+    {
+     "address": "aws_ecs_service.web",
+     "mode": "managed",
+     "type": "aws_ecs_service",
+     "name": "web",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "alarms": [],
+      "capacity_provider_strategy": [],
+      "deployment_circuit_breaker": [],
+      "deployment_controller": [
+       {
+        "type": "CODE_DEPLOY"
+       }
+      ],
+      "deployment_maximum_percent": 200,
+      "deployment_minimum_healthy_percent": 100,
+      "desired_count": 2,
+      "enable_ecs_managed_tags": false,
+      "enable_execute_command": false,
+      "force_delete": null,
+      "force_new_deployment": null,
+      "health_check_grace_period_seconds": null,
+      "launch_type": "FARGATE",
+      "load_balancer": [
+       {
+        "advanced_configuration": [],
+        "container_name": "web",
+        "container_port": 8080,
+        "elb_name": ""
+       }
+      ],
+      "name": "web",
+      "network_configuration": [
+       {
+        "assign_public_ip": false
+       }
+      ],
+      "ordered_placement_strategy": [],
+      "placement_constraints": [],
+      "propagate_tags": null,
+      "region": "ap-northeast-1",
+      "scheduling_strategy": "REPLICA",
+      "service_connect_configuration": [],
+      "service_registries": [],
+      "sigint_rollback": null,
+      "tags": null,
+      "timeouts": null,
+      "volume_configuration": [],
+      "vpc_lattice_configurations": [],
+      "wait_for_steady_state": false
+     },
+     "sensitive_values": {
+      "alarms": [],
+      "capacity_provider_strategy": [],
+      "deployment_circuit_breaker": [],
+      "deployment_configuration": [],
+      "deployment_controller": [
+       {}
+      ],
+      "load_balancer": [
+       {
+        "advanced_configuration": []
+       }
+      ],
+      "network_configuration": [
+       {
+        "security_groups": [],
+        "subnets": []
+       }
+      ],
+      "ordered_placement_strategy": [],
+      "placement_constraints": [],
+      "service_connect_configuration": [],
+      "service_registries": [],
+      "tags_all": {},
+      "triggers": {},
+      "volume_configuration": [],
+      "vpc_lattice_configurations": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "cluster": null,
+      "name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_ecs_task_definition.report",
+     "mode": "managed",
+     "type": "aws_ecs_task_definition",
+     "name": "report",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "container_definitions": "[{\"image\":\"public.ecr.aws/docker/library/busybox:stable\",\"name\":\"report\"}]",
+      "cpu": "256",
+      "ephemeral_storage": [],
+      "family": "report",
+      "ipc_mode": null,
+      "memory": "512",
+      "network_mode": "awsvpc",
+      "pid_mode": null,
+      "placement_constraints": [],
+      "proxy_configuration": [],
+      "region": "ap-northeast-1",
+      "requires_compatibilities": [
+       "FARGATE"
+      ],
+      "runtime_platform": [],
+      "skip_destroy": false,
+      "tags": null,
+      "track_latest": false,
+      "volume": []
+     },
+     "sensitive_values": {
+      "ephemeral_storage": [],
+      "placement_constraints": [],
+      "proxy_configuration": [],
+      "requires_compatibilities": [
+       false
+      ],
+      "runtime_platform": [],
+      "tags_all": {},
+      "volume": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "family": null,
+      "region": null,
+      "revision": null
+     }
+    },
+    {
+     "address": "aws_ecs_task_definition.web",
+     "mode": "managed",
+     "type": "aws_ecs_task_definition",
+     "name": "web",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "cpu": "256",
+      "ephemeral_storage": [],
+      "family": "web",
+      "ipc_mode": null,
+      "memory": "512",
+      "network_mode": "awsvpc",
+      "pid_mode": null,
+      "placement_constraints": [],
+      "proxy_configuration": [],
+      "region": "ap-northeast-1",
+      "requires_compatibilities": [
+       "FARGATE"
+      ],
+      "runtime_platform": [],
+      "skip_destroy": false,
+      "tags": null,
+      "track_latest": false,
+      "volume": [
+       {
+        "docker_volume_configuration": [],
+        "efs_volume_configuration": [
+         {
+          "authorization_config": [],
+          "root_directory": "/",
+          "transit_encryption": "",
+          "transit_encryption_port": 0
+         }
+        ],
+        "fsx_windows_file_server_volume_configuration": [],
+        "host_path": "",
+        "name": "content",
+        "s3files_volume_configuration": []
+       }
+      ]
+     },
+     "sensitive_values": {
+      "ephemeral_storage": [],
+      "placement_constraints": [],
+      "proxy_configuration": [],
+      "requires_compatibilities": [
+       false
+      ],
+      "runtime_platform": [],
+      "tags_all": {},
+      "volume": [
+       {
+        "docker_volume_configuration": [],
+        "efs_volume_configuration": [
+         {
+          "authorization_config": []
+         }
+        ],
+        "fsx_windows_file_server_volume_configuration": [],
+        "s3files_volume_configuration": []
+       }
+      ]
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "family": null,
+      "region": null,
+      "revision": null
+     }
+    },
+    {
+     "address": "aws_efs_file_system.content",
+     "mode": "managed",
+     "type": "aws_efs_file_system",
+     "name": "content",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "lifecycle_policy": [],
+      "provisioned_throughput_in_mibps": null,
+      "region": "ap-northeast-1",
+      "tags": null,
+      "throughput_mode": "bursting"
+     },
+     "sensitive_values": {
+      "lifecycle_policy": [],
+      "protection": [],
+      "size_in_bytes": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "id": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_eks_addon.coredns",
+     "mode": "managed",
+     "type": "aws_eks_addon",
+     "name": "coredns",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "addon_name": "coredns",
+      "cluster_name": "platform",
+      "pod_identity_association": [],
+      "preserve": null,
+      "region": "ap-northeast-1",
+      "resolve_conflicts_on_create": null,
+      "resolve_conflicts_on_update": null,
+      "service_account_role_arn": null,
+      "tags": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "namespace_config": [],
+      "pod_identity_association": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "addon_name": null,
+      "cluster_name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_eks_cluster.platform",
+     "mode": "managed",
+     "type": "aws_eks_cluster",
+     "name": "platform",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "bootstrap_self_managed_addons": true,
+      "enabled_cluster_log_types": null,
+      "encryption_config": [],
+      "force_update_version": null,
+      "name": "platform",
+      "outpost_config": [],
+      "region": "ap-northeast-1",
+      "remote_network_config": [],
+      "tags": null,
+      "timeouts": null,
+      "vpc_config": [
+       {
+        "endpoint_private_access": false,
+        "endpoint_public_access": true,
+        "security_group_ids": null
+       }
+      ],
+      "zonal_shift_config": []
+     },
+     "sensitive_values": {
+      "access_config": [],
+      "certificate_authority": [],
+      "compute_config": [],
+      "control_plane_scaling_config": [],
+      "encryption_config": [],
+      "identity": [],
+      "kube_api_server_config": [],
+      "kube_controller_manager_config": [],
+      "kube_scheduler_config": [],
+      "kubernetes_network_config": [],
+      "outpost_config": [],
+      "remote_network_config": [],
+      "storage_config": [],
+      "tags_all": {},
+      "upgrade_policy": [],
+      "vpc_config": [
+       {
+        "public_access_cidrs": [],
+        "subnet_ids": []
+       }
+      ],
+      "zonal_shift_config": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_eks_node_group.platform",
+     "mode": "managed",
+     "type": "aws_eks_node_group",
+     "name": "platform",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "cluster_name": "platform",
+      "force_update_version": null,
+      "labels": null,
+      "launch_template": [],
+      "node_group_name": "default",
+      "region": "ap-northeast-1",
+      "remote_access": [],
+      "scaling_config": [
+       {
+        "desired_size": 2,
+        "max_size": 3,
+        "min_size": 1
+       }
+      ],
+      "tags": null,
+      "taint": [],
+      "timeouts": null,
+      "warm_pool_config": []
+     },
+     "sensitive_values": {
+      "instance_types": [],
+      "launch_template": [],
+      "node_repair_config": [],
+      "remote_access": [],
+      "resources": [],
+      "scaling_config": [
+       {}
+      ],
+      "subnet_ids": [],
+      "tags_all": {},
+      "taint": [],
+      "update_config": [],
+      "warm_pool_config": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "cluster_name": null,
+      "node_group_name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_iam_role.apprunner",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "apprunner",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"build.apprunner.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+      "description": null,
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "apprunner",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null
+     }
+    },
+    {
+     "address": "aws_iam_role.batch",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "batch",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"batch.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+      "description": null,
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "batch",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null
+     }
+    },
+    {
+     "address": "aws_iam_role.codedeploy",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "codedeploy",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"codedeploy.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+      "description": null,
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "codedeploy",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null
+     }
+    },
+    {
+     "address": "aws_iam_role.eks",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "eks",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"eks.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+      "description": null,
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "eks",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null
+     }
+    },
+    {
+     "address": "aws_iam_role.events",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "events",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"events.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+      "description": null,
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "events",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null
+     }
+    },
+    {
+     "address": "aws_iam_role.execution",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "execution",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ecs-tasks.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+      "description": null,
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "execution",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null
+     }
+    },
+    {
+     "address": "aws_iam_role.task[\"report\"]",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "task",
+     "index": "report",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ecs-tasks.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+      "description": null,
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "task-report",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null
+     }
+    },
+    {
+     "address": "aws_iam_role.task[\"web\"]",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "task",
+     "index": "web",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ecs-tasks.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+      "description": null,
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "task-web",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null
+     }
+    },
+    {
+     "address": "aws_iam_role_policy.report",
+     "mode": "managed",
+     "type": "aws_iam_role_policy",
+     "name": "report",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "role": "task-report"
+     },
+     "sensitive_values": {},
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "role": null
+     }
+    },
+    {
+     "address": "aws_iam_role_policy.web",
+     "mode": "managed",
+     "type": "aws_iam_role_policy",
+     "name": "web",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "role": "task-web"
+     },
+     "sensitive_values": {},
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "role": null
+     }
+    },
+    {
+     "address": "aws_lb.web",
+     "mode": "managed",
+     "type": "aws_lb",
+     "name": "web",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "access_logs": [],
+      "client_keep_alive": 3600,
+      "connection_logs": [],
+      "customer_owned_ipv4_pool": null,
+      "desync_mitigation_mode": "defensive",
+      "dns_record_client_routing_policy": null,
+      "drop_invalid_header_fields": false,
+      "enable_cross_zone_load_balancing": null,
+      "enable_deletion_protection": false,
+      "enable_http2": true,
+      "enable_tls_version_and_cipher_suite_headers": false,
+      "enable_waf_fail_open": false,
+      "enable_xff_client_port": false,
+      "enable_zonal_shift": false,
+      "health_check_logs": [],
+      "idle_timeout": 60,
+      "ipam_pools": [],
+      "load_balancer_type": "application",
+      "minimum_load_balancer_capacity": [],
+      "name": "web",
+      "preserve_host_header": false,
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null,
+      "xff_header_processing_mode": "append"
+     },
+     "sensitive_values": {
+      "access_logs": [],
+      "connection_logs": [],
+      "health_check_logs": [],
+      "ipam_pools": [],
+      "minimum_load_balancer_capacity": [],
+      "security_groups": [],
+      "subnet_mapping": [],
+      "subnets": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "arn": null
+     }
+    },
+    {
+     "address": "aws_lb_listener.web",
+     "mode": "managed",
+     "type": "aws_lb_listener",
+     "name": "web",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "alpn_policy": null,
+      "certificate_arn": null,
+      "default_action": [
+       {
+        "authenticate_cognito": [],
+        "authenticate_oidc": [],
+        "fixed_response": [],
+        "forward": [],
+        "jwt_validation": [],
+        "redirect": [],
+        "type": "forward"
+       }
+      ],
+      "port": 80,
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "default_action": [
+       {
+        "authenticate_cognito": [],
+        "authenticate_oidc": [],
+        "fixed_response": [],
+        "forward": [],
+        "jwt_validation": [],
+        "redirect": []
+       }
+      ],
+      "mutual_authentication": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "arn": null
+     }
+    },
+    {
+     "address": "aws_lb_target_group.web[\"blue\"]",
+     "mode": "managed",
+     "type": "aws_lb_target_group",
+     "name": "web",
+     "index": "blue",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "deregistration_delay": "300",
+      "lambda_multi_value_headers_enabled": false,
+      "name": "web-blue",
+      "port": 8080,
+      "protocol": "HTTP",
+      "proxy_protocol_v2": false,
+      "region": "ap-northeast-1",
+      "slow_start": 0,
+      "tags": null,
+      "target_control_port": null,
+      "target_type": "ip"
+     },
+     "sensitive_values": {
+      "health_check": [],
+      "load_balancer_arns": [],
+      "stickiness": [],
+      "tags_all": {},
+      "target_failover": [],
+      "target_group_health": [],
+      "target_health_state": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "arn": null
+     }
+    },
+    {
+     "address": "aws_lb_target_group.web[\"green\"]",
+     "mode": "managed",
+     "type": "aws_lb_target_group",
+     "name": "web",
+     "index": "green",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "deregistration_delay": "300",
+      "lambda_multi_value_headers_enabled": false,
+      "name": "web-green",
+      "port": 8080,
+      "protocol": "HTTP",
+      "proxy_protocol_v2": false,
+      "region": "ap-northeast-1",
+      "slow_start": 0,
+      "tags": null,
+      "target_control_port": null,
+      "target_type": "ip"
+     },
+     "sensitive_values": {
+      "health_check": [],
+      "load_balancer_arns": [],
+      "stickiness": [],
+      "tags_all": {},
+      "target_failover": [],
+      "target_group_health": [],
+      "target_health_state": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "arn": null
+     }
+    },
+    {
+     "address": "aws_security_group.tasks",
+     "mode": "managed",
+     "type": "aws_security_group",
+     "name": "tasks",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "description": "Managed by Terraform",
+      "region": "ap-northeast-1",
+      "revoke_rules_on_delete": false,
+      "tags": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "egress": [],
+      "ingress": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "id": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_sqs_queue.reports",
+     "mode": "managed",
+     "type": "aws_sqs_queue",
+     "name": "reports",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "content_based_deduplication": false,
+      "delay_seconds": 0,
+      "fifo_queue": false,
+      "kms_master_key_id": null,
+      "max_message_size": 262144,
+      "message_retention_seconds": 345600,
+      "name": "reports",
+      "receive_wait_time_seconds": 0,
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null,
+      "visibility_timeout_seconds": 30
+     },
+     "sensitive_values": {
+      "tags_all": {}
+     },
+     "identity_schema_version": 1,
+     "identity": {
+      "url": null
+     }
+    },
+    {
+     "address": "aws_ssm_parameter.api_key",
+     "mode": "managed",
+     "type": "aws_ssm_parameter",
+     "name": "api_key",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "allowed_pattern": null,
+      "description": null,
+      "name": "/web/api-key",
+      "overwrite": null,
+      "region": "ap-northeast-1",
+      "tags": null,
+      "type": "SecureString",
+      "value": "SECRET-VALUE-IN-THE-PLAN",
+      "value_wo": null,
+      "value_wo_version": null
+     },
+     "sensitive_values": {
+      "tags_all": {},
+      "value": true,
+      "value_wo": true
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_subnet.tasks[0]",
+     "mode": "managed",
+     "type": "aws_subnet",
+     "name": "tasks",
+     "index": 0,
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "assign_ipv6_address_on_creation": false,
+      "cidr_block": "10.3.0.0/24",
+      "customer_owned_ipv4_pool": null,
+      "enable_dns64": false,
+      "enable_lni_at_device_index": null,
+      "enable_resource_name_dns_a_record_on_launch": false,
+      "enable_resource_name_dns_aaaa_record_on_launch": false,
+      "ipv4_ipam_pool_id": null,
+      "ipv4_netmask_length": null,
+      "ipv6_ipam_pool_id": null,
+      "ipv6_native": false,
+      "ipv6_netmask_length": null,
+      "map_customer_owned_ip_on_launch": null,
+      "map_public_ip_on_launch": false,
+      "outpost_arn": null,
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "id": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_subnet.tasks[1]",
+     "mode": "managed",
+     "type": "aws_subnet",
+     "name": "tasks",
+     "index": 1,
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "assign_ipv6_address_on_creation": false,
+      "cidr_block": "10.3.1.0/24",
+      "customer_owned_ipv4_pool": null,
+      "enable_dns64": false,
+      "enable_lni_at_device_index": null,
+      "enable_resource_name_dns_a_record_on_launch": false,
+      "enable_resource_name_dns_aaaa_record_on_launch": false,
+      "ipv4_ipam_pool_id": null,
+      "ipv4_netmask_length": null,
+      "ipv6_ipam_pool_id": null,
+      "ipv6_native": false,
+      "ipv6_netmask_length": null,
+      "map_customer_owned_ip_on_launch": null,
+      "map_public_ip_on_launch": false,
+      "outpost_arn": null,
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "id": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_vpc.main",
+     "mode": "managed",
+     "type": "aws_vpc",
+     "name": "main",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "assign_generated_ipv6_cidr_block": null,
+      "cidr_block": "10.3.0.0/16",
+      "enable_dns_support": true,
+      "instance_tenancy": "default",
+      "ipv4_ipam_pool_id": null,
+      "ipv4_netmask_length": null,
+      "ipv6_ipam_pool_id": null,
+      "ipv6_netmask_length": null,
+      "region": "ap-northeast-1",
+      "tags": null
+     },
+     "sensitive_values": {
+      "network_firewall_association": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "id": null,
+      "region": null
+     }
+    }
+   ]
+  }
+ },
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "name": "aws",
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "version_constraint": "6.75.0",
+    "expressions": {
+     "access_key": {
+      "constant_value": "offline"
+     },
+     "region": {
+      "constant_value": "ap-northeast-1"
+     },
+     "secret_key": {
+      "constant_value": "offline"
+     },
+     "skip_credentials_validation": {
+      "constant_value": true
+     },
+     "skip_metadata_api_check": {
+      "constant_value": true
+     },
+     "skip_requesting_account_id": {
+      "constant_value": true
+     }
+    }
+   }
+  },
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_appautoscaling_policy.web",
+     "mode": "managed",
+     "type": "aws_appautoscaling_policy",
+     "name": "web",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "cpu"
+      },
+      "policy_type": {
+       "constant_value": "TargetTrackingScaling"
+      },
+      "resource_id": {
+       "references": [
+        "aws_appautoscaling_target.web.resource_id",
+        "aws_appautoscaling_target.web"
+       ]
+      },
+      "scalable_dimension": {
+       "references": [
+        "aws_appautoscaling_target.web.scalable_dimension",
+        "aws_appautoscaling_target.web"
+       ]
+      },
+      "service_namespace": {
+       "references": [
+        "aws_appautoscaling_target.web.service_namespace",
+        "aws_appautoscaling_target.web"
+       ]
+      },
+      "target_tracking_scaling_policy_configuration": [
+       {
+        "predefined_metric_specification": [
+         {
+          "predefined_metric_type": {
+           "constant_value": "ECSServiceAverageCPUUtilization"
+          }
+         }
+        ],
+        "target_value": {
+         "constant_value": 60
+        }
+       }
+      ]
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_appautoscaling_target.web",
+     "mode": "managed",
+     "type": "aws_appautoscaling_target",
+     "name": "web",
+     "provider_config_key": "aws",
+     "expressions": {
+      "max_capacity": {
+       "constant_value": 10
+      },
+      "min_capacity": {
+       "constant_value": 2
+      },
+      "resource_id": {
+       "references": [
+        "aws_ecs_cluster.main.name",
+        "aws_ecs_cluster.main",
+        "aws_ecs_service.web.name",
+        "aws_ecs_service.web"
+       ]
+      },
+      "scalable_dimension": {
+       "constant_value": "ecs:service:DesiredCount"
+      },
+      "service_namespace": {
+       "constant_value": "ecs"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_apprunner_service.admin",
+     "mode": "managed",
+     "type": "aws_apprunner_service",
+     "name": "admin",
+     "provider_config_key": "aws",
+     "expressions": {
+      "service_name": {
+       "constant_value": "admin"
+      },
+      "source_configuration": [
+       {
+        "authentication_configuration": [
+         {
+          "access_role_arn": {
+           "references": [
+            "aws_iam_role.apprunner.arn",
+            "aws_iam_role.apprunner"
+           ]
+          }
+         }
+        ],
+        "image_repository": [
+         {
+          "image_identifier": {
+           "references": [
+            "aws_ecr_repository.app.repository_url",
+            "aws_ecr_repository.app"
+           ]
+          },
+          "image_repository_type": {
+           "constant_value": "ECR"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_batch_compute_environment.jobs",
+     "mode": "managed",
+     "type": "aws_batch_compute_environment",
+     "name": "jobs",
+     "provider_config_key": "aws",
+     "expressions": {
+      "compute_resources": [
+       {
+        "max_vcpus": {
+         "constant_value": 16
+        },
+        "security_group_ids": {
+         "references": [
+          "aws_security_group.tasks.id",
+          "aws_security_group.tasks"
+         ]
+        },
+        "subnets": {
+         "references": [
+          "aws_subnet.tasks"
+         ]
+        },
+        "type": {
+         "constant_value": "FARGATE"
+        }
+       }
+      ],
+      "name": {
+       "constant_value": "jobs"
+      },
+      "service_role": {
+       "references": [
+        "aws_iam_role.batch.arn",
+        "aws_iam_role.batch"
+       ]
+      },
+      "type": {
+       "constant_value": "MANAGED"
+      }
+     },
+     "schema_version": 1
+    },
+    {
+     "address": "aws_batch_job_queue.jobs",
+     "mode": "managed",
+     "type": "aws_batch_job_queue",
+     "name": "jobs",
+     "provider_config_key": "aws",
+     "expressions": {
+      "compute_environment_order": [
+       {
+        "compute_environment": {
+         "references": [
+          "aws_batch_compute_environment.jobs.arn",
+          "aws_batch_compute_environment.jobs"
+         ]
+        },
+        "order": {
+         "constant_value": 1
+        }
+       }
+      ],
+      "name": {
+       "constant_value": "jobs"
+      },
+      "priority": {
+       "constant_value": 1
+      },
+      "state": {
+       "constant_value": "ENABLED"
+      }
+     },
+     "schema_version": 2
+    },
+    {
+     "address": "aws_cloudwatch_event_rule.report",
+     "mode": "managed",
+     "type": "aws_cloudwatch_event_rule",
+     "name": "report",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "report"
+      },
+      "schedule_expression": {
+       "constant_value": "cron(0 18 * * ? *)"
+      }
+     },
+     "schema_version": 1
+    },
+    {
+     "address": "aws_cloudwatch_event_target.report",
+     "mode": "managed",
+     "type": "aws_cloudwatch_event_target",
+     "name": "report",
+     "provider_config_key": "aws",
+     "expressions": {
+      "arn": {
+       "references": [
+        "aws_ecs_cluster.main.arn",
+        "aws_ecs_cluster.main"
+       ]
+      },
+      "ecs_target": [
+       {
+        "launch_type": {
+         "constant_value": "FARGATE"
+        },
+        "network_configuration": [
+         {
+          "subnets": {
+           "references": [
+            "aws_subnet.tasks"
+           ]
+          }
+         }
+        ],
+        "task_definition_arn": {
+         "references": [
+          "aws_ecs_task_definition.report.arn",
+          "aws_ecs_task_definition.report"
+         ]
+        }
+       }
+      ],
+      "role_arn": {
+       "references": [
+        "aws_iam_role.events.arn",
+        "aws_iam_role.events"
+       ]
+      },
+      "rule": {
+       "references": [
+        "aws_cloudwatch_event_rule.report.name",
+        "aws_cloudwatch_event_rule.report"
+       ]
+      }
+     },
+     "schema_version": 1
+    },
+    {
+     "address": "aws_codedeploy_app.web",
+     "mode": "managed",
+     "type": "aws_codedeploy_app",
+     "name": "web",
+     "provider_config_key": "aws",
+     "expressions": {
+      "compute_platform": {
+       "constant_value": "ECS"
+      },
+      "name": {
+       "constant_value": "web"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_codedeploy_deployment_group.web",
+     "mode": "managed",
+     "type": "aws_codedeploy_deployment_group",
+     "name": "web",
+     "provider_config_key": "aws",
+     "expressions": {
+      "app_name": {
+       "references": [
+        "aws_codedeploy_app.web.name",
+        "aws_codedeploy_app.web"
+       ]
+      },
+      "blue_green_deployment_config": [
+       {
+        "deployment_ready_option": [
+         {
+          "action_on_timeout": {
+           "constant_value": "CONTINUE_DEPLOYMENT"
+          }
+         }
+        ],
+        "terminate_blue_instances_on_deployment_success": [
+         {
+          "action": {
+           "constant_value": "TERMINATE"
+          }
+         }
+        ]
+       }
+      ],
+      "deployment_config_name": {
+       "constant_value": "CodeDeployDefault.ECSAllAtOnce"
+      },
+      "deployment_group_name": {
+       "constant_value": "web"
+      },
+      "deployment_style": [
+       {
+        "deployment_option": {
+         "constant_value": "WITH_TRAFFIC_CONTROL"
+        },
+        "deployment_type": {
+         "constant_value": "BLUE_GREEN"
+        }
+       }
+      ],
+      "ecs_service": [
+       {
+        "cluster_name": {
+         "references": [
+          "aws_ecs_cluster.main.name",
+          "aws_ecs_cluster.main"
+         ]
+        },
+        "service_name": {
+         "references": [
+          "aws_ecs_service.web.name",
+          "aws_ecs_service.web"
+         ]
+        }
+       }
+      ],
+      "load_balancer_info": [
+       {
+        "target_group_pair_info": [
+         {
+          "prod_traffic_route": [
+           {
+            "listener_arns": {
+             "references": [
+              "aws_lb_listener.web.arn",
+              "aws_lb_listener.web"
+             ]
+            }
+           }
+          ],
+          "target_group": [
+           {
+            "name": {
+             "references": [
+              "aws_lb_target_group.web[\"blue\"].name",
+              "aws_lb_target_group.web[\"blue\"]",
+              "aws_lb_target_group.web"
+             ]
+            }
+           },
+           {
+            "name": {
+             "references": [
+              "aws_lb_target_group.web[\"green\"].name",
+              "aws_lb_target_group.web[\"green\"]",
+              "aws_lb_target_group.web"
+             ]
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ],
+      "service_role_arn": {
+       "references": [
+        "aws_iam_role.codedeploy.arn",
+        "aws_iam_role.codedeploy"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_ecr_lifecycle_policy.app",
+     "mode": "managed",
+     "type": "aws_ecr_lifecycle_policy",
+     "name": "app",
+     "provider_config_key": "aws",
+     "expressions": {
+      "policy": {},
+      "repository": {
+       "references": [
+        "aws_ecr_repository.app.name",
+        "aws_ecr_repository.app"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_ecr_repository.app",
+     "mode": "managed",
+     "type": "aws_ecr_repository",
+     "name": "app",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "app"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_ecs_cluster.main",
+     "mode": "managed",
+     "type": "aws_ecs_cluster",
+     "name": "main",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "main"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_ecs_cluster_capacity_providers.main",
+     "mode": "managed",
+     "type": "aws_ecs_cluster_capacity_providers",
+     "name": "main",
+     "provider_config_key": "aws",
+     "expressions": {
+      "capacity_providers": {
+       "constant_value": [
+        "FARGATE",
+        "FARGATE_SPOT"
+       ]
+      },
+      "cluster_name": {
+       "references": [
+        "aws_ecs_cluster.main.name",
+        "aws_ecs_cluster.main"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_ecs_service.web",
+     "mode": "managed",
+     "type": "aws_ecs_service",
+     "name": "web",
+     "provider_config_key": "aws",
+     "expressions": {
+      "cluster": {
+       "references": [
+        "aws_ecs_cluster.main.id",
+        "aws_ecs_cluster.main"
+       ]
+      },
+      "deployment_controller": [
+       {
+        "type": {
+         "constant_value": "CODE_DEPLOY"
+        }
+       }
+      ],
+      "desired_count": {
+       "constant_value": 2
+      },
+      "launch_type": {
+       "constant_value": "FARGATE"
+      },
+      "load_balancer": [
+       {
+        "container_name": {
+         "constant_value": "web"
+        },
+        "container_port": {
+         "constant_value": 8080
+        },
+        "target_group_arn": {
+         "references": [
+          "aws_lb_target_group.web[\"blue\"].arn",
+          "aws_lb_target_group.web[\"blue\"]",
+          "aws_lb_target_group.web"
+         ]
+        }
+       }
+      ],
+      "name": {
+       "constant_value": "web"
+      },
+      "network_configuration": [
+       {
+        "security_groups": {
+         "references": [
+          "aws_security_group.tasks.id",
+          "aws_security_group.tasks"
+         ]
+        },
+        "subnets": {
+         "references": [
+          "aws_subnet.tasks"
+         ]
+        }
+       }
+      ],
+      "task_definition": {
+       "references": [
+        "aws_ecs_task_definition.web.arn",
+        "aws_ecs_task_definition.web"
+       ]
+      }
+     },
+     "schema_version": 1
+    },
+    {
+     "address": "aws_ecs_task_definition.report",
+     "mode": "managed",
+     "type": "aws_ecs_task_definition",
+     "name": "report",
+     "provider_config_key": "aws",
+     "expressions": {
+      "container_definitions": {},
+      "cpu": {
+       "constant_value": 256
+      },
+      "execution_role_arn": {
+       "references": [
+        "aws_iam_role.execution.arn",
+        "aws_iam_role.execution"
+       ]
+      },
+      "family": {
+       "constant_value": "report"
+      },
+      "memory": {
+       "constant_value": 512
+      },
+      "network_mode": {
+       "constant_value": "awsvpc"
+      },
+      "requires_compatibilities": {
+       "constant_value": [
+        "FARGATE"
+       ]
+      },
+      "task_role_arn": {
+       "references": [
+        "aws_iam_role.task[\"report\"].arn",
+        "aws_iam_role.task[\"report\"]",
+        "aws_iam_role.task"
+       ]
+      }
+     },
+     "schema_version": 1
+    },
+    {
+     "address": "aws_ecs_task_definition.web",
+     "mode": "managed",
+     "type": "aws_ecs_task_definition",
+     "name": "web",
+     "provider_config_key": "aws",
+     "expressions": {
+      "container_definitions": {
+       "references": [
+        "aws_ecr_repository.app.repository_url",
+        "aws_ecr_repository.app",
+        "aws_sqs_queue.reports.url",
+        "aws_sqs_queue.reports",
+        "aws_ssm_parameter.api_key.arn",
+        "aws_ssm_parameter.api_key"
+       ]
+      },
+      "cpu": {
+       "constant_value": 256
+      },
+      "execution_role_arn": {
+       "references": [
+        "aws_iam_role.execution.arn",
+        "aws_iam_role.execution"
+       ]
+      },
+      "family": {
+       "constant_value": "web"
+      },
+      "memory": {
+       "constant_value": 512
+      },
+      "network_mode": {
+       "constant_value": "awsvpc"
+      },
+      "requires_compatibilities": {
+       "constant_value": [
+        "FARGATE"
+       ]
+      },
+      "task_role_arn": {
+       "references": [
+        "aws_iam_role.task[\"web\"].arn",
+        "aws_iam_role.task[\"web\"]",
+        "aws_iam_role.task"
+       ]
+      },
+      "volume": [
+       {
+        "efs_volume_configuration": [
+         {
+          "file_system_id": {
+           "references": [
+            "aws_efs_file_system.content.id",
+            "aws_efs_file_system.content"
+           ]
+          }
+         }
+        ],
+        "name": {
+         "constant_value": "content"
+        }
+       }
+      ]
+     },
+     "schema_version": 1
+    },
+    {
+     "address": "aws_efs_file_system.content",
+     "mode": "managed",
+     "type": "aws_efs_file_system",
+     "name": "content",
+     "provider_config_key": "aws",
+     "schema_version": 0
+    },
+    {
+     "address": "aws_eks_addon.coredns",
+     "mode": "managed",
+     "type": "aws_eks_addon",
+     "name": "coredns",
+     "provider_config_key": "aws",
+     "expressions": {
+      "addon_name": {
+       "constant_value": "coredns"
+      },
+      "cluster_name": {
+       "references": [
+        "aws_eks_cluster.platform.name",
+        "aws_eks_cluster.platform"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_eks_cluster.platform",
+     "mode": "managed",
+     "type": "aws_eks_cluster",
+     "name": "platform",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "platform"
+      },
+      "role_arn": {
+       "references": [
+        "aws_iam_role.eks.arn",
+        "aws_iam_role.eks"
+       ]
+      },
+      "vpc_config": [
+       {
+        "subnet_ids": {
+         "references": [
+          "aws_subnet.tasks"
+         ]
+        }
+       }
+      ]
+     },
+     "schema_version": 1
+    },
+    {
+     "address": "aws_eks_node_group.platform",
+     "mode": "managed",
+     "type": "aws_eks_node_group",
+     "name": "platform",
+     "provider_config_key": "aws",
+     "expressions": {
+      "cluster_name": {
+       "references": [
+        "aws_eks_cluster.platform.name",
+        "aws_eks_cluster.platform"
+       ]
+      },
+      "node_group_name": {
+       "constant_value": "default"
+      },
+      "node_role_arn": {
+       "references": [
+        "aws_iam_role.eks.arn",
+        "aws_iam_role.eks"
+       ]
+      },
+      "scaling_config": [
+       {
+        "desired_size": {
+         "constant_value": 2
+        },
+        "max_size": {
+         "constant_value": 3
+        },
+        "min_size": {
+         "constant_value": 1
+        }
+       }
+      ],
+      "subnet_ids": {
+       "references": [
+        "aws_subnet.tasks"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_iam_role.apprunner",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "apprunner",
+     "provider_config_key": "aws",
+     "expressions": {
+      "assume_role_policy": {
+       "references": [
+        "data.aws_iam_policy_document.assume[\"build.apprunner\"].json",
+        "data.aws_iam_policy_document.assume[\"build.apprunner\"]",
+        "data.aws_iam_policy_document.assume"
+       ]
+      },
+      "name": {
+       "constant_value": "apprunner"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_iam_role.batch",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "batch",
+     "provider_config_key": "aws",
+     "expressions": {
+      "assume_role_policy": {
+       "references": [
+        "data.aws_iam_policy_document.assume[\"batch\"].json",
+        "data.aws_iam_policy_document.assume[\"batch\"]",
+        "data.aws_iam_policy_document.assume"
+       ]
+      },
+      "name": {
+       "constant_value": "batch"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_iam_role.codedeploy",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "codedeploy",
+     "provider_config_key": "aws",
+     "expressions": {
+      "assume_role_policy": {
+       "references": [
+        "data.aws_iam_policy_document.assume[\"codedeploy\"].json",
+        "data.aws_iam_policy_document.assume[\"codedeploy\"]",
+        "data.aws_iam_policy_document.assume"
+       ]
+      },
+      "name": {
+       "constant_value": "codedeploy"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_iam_role.eks",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "eks",
+     "provider_config_key": "aws",
+     "expressions": {
+      "assume_role_policy": {
+       "references": [
+        "data.aws_iam_policy_document.assume[\"eks\"].json",
+        "data.aws_iam_policy_document.assume[\"eks\"]",
+        "data.aws_iam_policy_document.assume"
+       ]
+      },
+      "name": {
+       "constant_value": "eks"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_iam_role.events",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "events",
+     "provider_config_key": "aws",
+     "expressions": {
+      "assume_role_policy": {
+       "references": [
+        "data.aws_iam_policy_document.assume[\"events\"].json",
+        "data.aws_iam_policy_document.assume[\"events\"]",
+        "data.aws_iam_policy_document.assume"
+       ]
+      },
+      "name": {
+       "constant_value": "events"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_iam_role.execution",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "execution",
+     "provider_config_key": "aws",
+     "expressions": {
+      "assume_role_policy": {
+       "references": [
+        "data.aws_iam_policy_document.assume[\"ecs-tasks\"].json",
+        "data.aws_iam_policy_document.assume[\"ecs-tasks\"]",
+        "data.aws_iam_policy_document.assume"
+       ]
+      },
+      "name": {
+       "constant_value": "execution"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_iam_role.task",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "task",
+     "provider_config_key": "aws",
+     "expressions": {
+      "assume_role_policy": {
+       "references": [
+        "data.aws_iam_policy_document.assume[\"ecs-tasks\"].json",
+        "data.aws_iam_policy_document.assume[\"ecs-tasks\"]",
+        "data.aws_iam_policy_document.assume"
+       ]
+      },
+      "name": {
+       "references": [
+        "each.key"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_iam_role_policy.report",
+     "mode": "managed",
+     "type": "aws_iam_role_policy",
+     "name": "report",
+     "provider_config_key": "aws",
+     "expressions": {
+      "policy": {
+       "references": [
+        "aws_sqs_queue.reports.arn",
+        "aws_sqs_queue.reports"
+       ]
+      },
+      "role": {
+       "references": [
+        "aws_iam_role.task[\"report\"].name",
+        "aws_iam_role.task[\"report\"]",
+        "aws_iam_role.task"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_iam_role_policy.web",
+     "mode": "managed",
+     "type": "aws_iam_role_policy",
+     "name": "web",
+     "provider_config_key": "aws",
+     "expressions": {
+      "policy": {
+       "references": [
+        "aws_sqs_queue.reports.arn",
+        "aws_sqs_queue.reports"
+       ]
+      },
+      "role": {
+       "references": [
+        "aws_iam_role.task[\"web\"].name",
+        "aws_iam_role.task[\"web\"]",
+        "aws_iam_role.task"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_lb.web",
+     "mode": "managed",
+     "type": "aws_lb",
+     "name": "web",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "web"
+      },
+      "subnets": {
+       "references": [
+        "aws_subnet.tasks"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_lb_listener.web",
+     "mode": "managed",
+     "type": "aws_lb_listener",
+     "name": "web",
+     "provider_config_key": "aws",
+     "expressions": {
+      "default_action": [
+       {
+        "target_group_arn": {
+         "references": [
+          "aws_lb_target_group.web[\"blue\"].arn",
+          "aws_lb_target_group.web[\"blue\"]",
+          "aws_lb_target_group.web"
+         ]
+        },
+        "type": {
+         "constant_value": "forward"
+        }
+       }
+      ],
+      "load_balancer_arn": {
+       "references": [
+        "aws_lb.web.arn",
+        "aws_lb.web"
+       ]
+      },
+      "port": {
+       "constant_value": 80
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_lb_target_group.web",
+     "mode": "managed",
+     "type": "aws_lb_target_group",
+     "name": "web",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "references": [
+        "each.key"
+       ]
+      },
+      "port": {
+       "constant_value": 8080
+      },
+      "protocol": {
+       "constant_value": "HTTP"
+      },
+      "target_type": {
+       "constant_value": "ip"
+      },
+      "vpc_id": {
+       "references": [
+        "aws_vpc.main.id",
+        "aws_vpc.main"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_security_group.tasks",
+     "mode": "managed",
+     "type": "aws_security_group",
+     "name": "tasks",
+     "provider_config_key": "aws",
+     "expressions": {
+      "vpc_id": {
+       "references": [
+        "aws_vpc.main.id",
+        "aws_vpc.main"
+       ]
+      }
+     },
+     "schema_version": 1
+    },
+    {
+     "address": "aws_sqs_queue.reports",
+     "mode": "managed",
+     "type": "aws_sqs_queue",
+     "name": "reports",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "reports"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_ssm_parameter.api_key",
+     "mode": "managed",
+     "type": "aws_ssm_parameter",
+     "name": "api_key",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "/web/api-key"
+      },
+      "type": {
+       "constant_value": "SecureString"
+      },
+      "value": {
+       "constant_value": "SECRET-VALUE-IN-THE-PLAN"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_subnet.tasks",
+     "mode": "managed",
+     "type": "aws_subnet",
+     "name": "tasks",
+     "provider_config_key": "aws",
+     "expressions": {
+      "cidr_block": {
+       "references": [
+        "aws_vpc.main.cidr_block",
+        "aws_vpc.main",
+        "count.index"
+       ]
+      },
+      "vpc_id": {
+       "references": [
+        "aws_vpc.main.id",
+        "aws_vpc.main"
+       ]
+      }
+     },
+     "schema_version": 1,
+     "count_expression": {
+      "constant_value": 2
+     }
+    },
+    {
+     "address": "aws_vpc.main",
+     "mode": "managed",
+     "type": "aws_vpc",
+     "name": "main",
+     "provider_config_key": "aws",
+     "expressions": {
+      "cidr_block": {
+       "constant_value": "10.3.0.0/16"
+      }
+     },
+     "schema_version": 1
+    },
+    {
+     "address": "data.aws_iam_policy_document.assume",
+     "mode": "data",
+     "type": "aws_iam_policy_document",
+     "name": "assume",
+     "provider_config_key": "aws",
+     "expressions": {
+      "statement": [
+       {
+        "actions": {
+         "constant_value": [
+          "sts:AssumeRole"
+         ]
+        },
+        "principals": [
+         {
+          "identifiers": {
+           "references": [
+            "each.key"
+           ]
+          },
+          "type": {
+           "constant_value": "Service"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "schema_version": 0
+    }
+   ]
+  }
+ },
+ "applyable": true,
+ "complete": true,
+ "errored": false
+}

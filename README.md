@@ -1,0 +1,177 @@
+# tf-likec4
+
+Terraform の plan（`terraform show -json` の出力）から [LikeC4](https://likec4.dev/) のモデル（`model.c4`）を生成する CLI です。
+図のモデル部分を Terraform から作るので、インフラの変更と図の更新を同じ PR でレビューできます。
+
+- **読むのは plan の JSON と `.tf` ファイルだけ**です。Terraform の実行、AWS 認証、ネットワークアクセスは使いません。
+- **出力は決定的**です。同じ plan からはバイト単位で同じ `model.c4` ができ、`apply` の前と後でも変わりません。
+- **矢印には根拠があります**。リソース間の関係は IAM ポリシー、イベントソース、統合設定、属性の参照、セキュリティグループの規則から推論し、根拠（evidence）と確度を metadata に残します。
+- **値は出しません**。plan の JSON には変数やパスワードが平文で入ることがありますが、`model.c4` に書くのはアドレス・属性名・IAM アクション・リージョンだけです。
+- 人が書くのはビューや説明文、外部システムなどだけです。手書きのファイルは生成した要素を ID で参照します。
+
+対象は AWS provider（`hashicorp/aws`）のリソースです。CDK 版の [cdk-likec4](https://github.com/watany-dev/cdk-likec4) と同じ考え方で、同じ見た目の図を作ります。
+
+> **v1.0 までは開発中の版です。** 出力する `model.c4` の形や要素の ID が変わることがあります。
+
+## 導入
+
+Node.js 24（24.11 以上）と npm が必要です。Linux・macOS・Windows で動きます。
+
+> v0.1.0 はまだ npm に公開していません。公開するまでは、このリポジトリを clone して `npm ci && npm pack` で作った tarball を入れてください（`npm i -D ./tf-likec4-0.1.0.tgz`）。
+
+`check` が手書きのファイルを読むのに使う [likec4](https://www.npmjs.com/package/likec4)（`^1.61.1`）は peerDependency で、npm 7 以降は一緒に入ります。
+入れなかった場合も `gen` は動き、`check` は `npm i -D likec4` を促して終了コード 2 で止まります。tf-likec4 自身は実行時の依存を持ちません。
+
+```sh
+terraform plan -out=tfplan
+terraform show -json tfplan > plan.json
+npx tf-likec4 gen     # plan.json → architecture/generated/model.c4
+npx tf-likec4 check   # CI 向け。差分か LikeC4 のエラーがあれば終了コード 1
+```
+
+`plan.json` には秘密の値が入ることがあるので、コミットせず `.gitignore` に足してください。コミットするのは `model.c4` だけです。
+`model.c4` の改行はどの OS でも LF です。改行を変えて checkout する設定の Git では、`.gitattributes` に `*.c4 text eol=lf` を足してください。
+
+## 使い方
+
+```text
+tf-likec4 <gen|check> [--plan [[<env>/]<root>=]<file>]... [--source [<root>=]<dir>]...
+                      [--out <dir>] [--config <file>] [--verbose]
+tf-likec4 <gen|check> --root <dir> [--out <dir>] [--verbose]
+tf-likec4 explain <id> [<to>] [--plan ...] [--source ...] [--config <file>]
+tf-likec4 explain <id> [<to>] --root <dir>
+
+  --plan <file>     terraform show -json の出力（既定: 設定ファイルの plans、なければ plan.json）
+  --source <dir>    root module の .tf のあるディレクトリ（既定: plan の隣にあればそれ）
+  -r, --root <dir>  <dir> の下の plan.json をすべて見つけ、フォルダごとに gen・check する
+  --out <dir>       model.c4 を置くディレクトリ（既定: architecture/generated）
+  --config <file>   読み込む設定ファイル（既定: tf-likec4.config.ts があればそれ）
+  --verbose         まとめの行が数えた警告も 1 件ずつ出す
+```
+
+終了コードは、成功が 0、`check` の差分と LikeC4 のエラーが 1、入力や使い方の誤りが 2 です。
+エラーには `Fix:` の行が付き、`check` の差分ではそのまま実行できる `gen` のコマンドを出します。
+
+### `gen`: 図のモデルを生成する
+
+`--out` に `model.c4` を書きます。再生成のたびに上書きするので、このファイルは手で編集しないでください。
+ビューや外部システムは `--out` の外に書き、生成した要素を ID で参照します。
+
+```text
+architecture/
+  generated/
+    model.c4      gen が生成する。編集しない
+  views.c4        手書き: チームのビューなど
+```
+
+LikeC4 の CLI で描画できます（例: `npx likec4 start architecture`）。
+
+### `check`: 図が Terraform と揃っているか確かめる
+
+1. `gen` と同じ生成を行い、コミット済みの `model.c4` とバイト単位で比べます。違えば最初に違う行と、直すための `gen` のコマンドを示して失敗します。
+2. 一致したら、`--out` の親ディレクトリを LikeC4 のワークスペースとして読みます。手書きのファイルが Terraform から消えた要素を参照していれば、ファイルと行を示して失敗します。
+
+```text
+tf-likec4: architecture/generated/model.c4 is out of date (first difference at line 32).
+Fix: Run `tf-likec4 gen` and commit the result.
+```
+
+### `explain`: 矢印や要素が出た根拠を見る
+
+LikeC4 の ID か Terraform のアドレスを渡します。2 つ渡すと、その間の関係を出します。
+
+```text
+$ tf-likec4 explain terraform.apiLambdaFunctionApi terraform.dynamodbTableOrders
+relation terraform.apiLambdaFunctionApi -[read]-> terraform.dynamodbTableOrders
+  via: iam
+  confidence: high
+  evidence:
+    - module.api.aws_iam_role_policy.api: dynamodb:GetItem, dynamodb:Query
+```
+
+図に出ていないリソースを渡すと、どの要素に入ったか、なぜ描かないかを出します。
+
+### `.tf` ファイルが要る理由
+
+plan の JSON は、`locals` の中身、`dynamic` ブロック、適用前の `jsonencode` のポリシーの中身、`for_each` のどのインスタンスがどれを指すかを落とします。
+tf-likec4 は plan の隣の `.tf`（module の `source` がローカルのパスなら、その先も）を読んで補います。補わないと決まらない関係は、確度を下げるか、出さずに警告します。
+
+- `.tf` が plan と食い違う module は、古い `.tf` と見て使わず、plan だけで読みます。食い違いは警告します。
+- レジストリや Git の module は、`terraform init` が `.terraform/modules` に置いたものを読みます。
+- `*.tf.json` と override ファイルのある module は plan だけで読みます。
+
+### 複数の root module と環境
+
+root module ごと、環境ごとの plan をまとめて 1 つの図にできます。
+
+```sh
+tf-likec4 gen --plan prod/network=network.json --plan prod/app=app.json
+```
+
+- root module ごとに LikeC4 の module が 1 つでき、`terraform_remote_state` をたどって module をまたぐ関係を引きます。
+- 環境が複数あると、論理モデルはどれかの環境にあるものの和集合になり、環境ごとのデプロイ図に、その環境にある要素だけがリージョンの下に並びます。
+
+### `--root`: 複数のディレクトリを一度に回す
+
+`plan.json` か `tf-likec4.config.ts` のあるフォルダを `<dir>` の下から探し、それぞれで `gen`・`check` を実行したのと同じ結果にします。
+`node_modules`、`.` で始まるディレクトリ、シンボリックリンクの下は探しません。
+
+## 設定ファイル
+
+`tf-likec4.config.ts` を置くと自動で読みます。すべて省略できます。
+
+```ts
+import { defineConfig } from "tf-likec4";
+
+export default defineConfig({
+  // コマンドラインに --plan がないときに読む plan。1 つなら文字列でもよい
+  plans: {
+    "prod/network": { plan: "plans/prod/network.json", source: "network" },
+    "prod/app": { plan: "plans/prod/app.json", source: "app" },
+  },
+  // Terraform のアドレス（root module が複数なら <root>/ を前に付ける）→ 新しい ID
+  rename: { "app/module.api.aws_lambda_function.this": "app.api" },
+  // rename の後の ID → タイトル、説明文
+  title: { "app.api": "Public API" },
+  describe: { "app.api": "注文を受け付ける" },
+  // これより低い確度の関係を出さない。既定は "medium"
+  relations: { minConfidence: "high" },
+});
+```
+
+## 図の読み方
+
+- **箱**は `resource` ブロック 1 つにつき 1 つです。`count`・`for_each` のインスタンスは分けません。
+- **付属のリソース**（S3 のバケットポリシー、API Gateway のルート、サブネットなど）は持ち主の箱に入り、IAM のロールとポリシーは箱にせず矢印にします。
+  セキュリティグループ、ターゲットグループ、タスク定義のように共有できるものは、使う箱が 1 つならその箱に入り、2 つ以上なら自分の箱になります。
+- **枠**は `module` の呼び出しと、VPC・サブネットの段（public・private・isolated）です。
+- **ビュー**は、全体（`index`）、複数の root module があればそれぞれの図、アラーム（`alarms`）、KMS の鍵（`encryption`）、環境ごとのデプロイ図です。
+- **確度**は、参照が 1 つに決まるものが high、`each.value` の一部しか分からない、環境変数に名前があるだけ、セキュリティグループで通れるだけ、などが medium です。
+
+どの型がどう描かれるか、どの属性がどの矢印になるかは [仕様](docs/spec.md) にあります。
+
+## CI での使い方
+
+plan は PR のブランチから作ります。資格情報の要る `terraform plan` は、いまの workflow の手順をそのまま使ってください。
+
+```yaml
+- run: terraform plan -out=tfplan
+- run: terraform show -json tfplan > plan.json
+- run: npx tf-likec4 check
+```
+
+`plan.json` を artifact に上げると秘密の値も上がります。同じ job の中で使い切ってください。
+
+## 制限
+
+- AWS provider のリソースだけを描きます。ほかの provider は警告なしで省き、`explain` で分かります。
+- plan の書式は 1.x（Terraform 1.x）に対応します。Terraform 1.17.3 と AWS provider 6.75.0 で確かめています。
+- 図に出るのは設定から読める関係だけです。アプリのコードの中だけにある呼び出しは出ません。
+
+## 開発
+
+[AGENTS.md](AGENTS.md) を参照してください。守っている性質は [不変条件](docs/invariants.md)、CI は [docs/ci.md](docs/ci.md) にあります。
+
+## ライセンス
+
+[MIT](LICENSE)

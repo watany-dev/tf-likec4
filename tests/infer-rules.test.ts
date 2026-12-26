@@ -1,0 +1,331 @@
+import { describe, expect, it } from "vite-plus/test";
+import { resources, tell } from "./relate.js";
+
+/** The relations of blocks by `<type>.<name>`, each with its arguments. */
+const relationsOf = (blocks: Readonly<Record<string, string>>) => tell(resources(blocks)).relations;
+
+describe("rules that name both ends in one block", () => {
+  it.each<[string, Readonly<Record<string, string>>, readonly string[]]>([
+    [
+      "an SNS topic with a queue and a dead-letter queue",
+      {
+        "sns_topic.a": "",
+        "sqs_queue.b": "",
+        "sqs_queue.dead": "",
+        "sns_topic_subscription.s": `topic_arn = aws_sns_topic.a.arn
+  endpoint = aws_sqs_queue.b.arn
+  redrive_policy = jsonencode({ deadLetterTargetArn = aws_sqs_queue.dead.arn })`,
+      },
+      [
+        "snsTopicA trigger sqsQueueB (event-source, high)",
+        "snsTopicA write sqsQueueDead (ref, high)",
+      ],
+    ],
+    [
+      "a rule on a bus with two targets",
+      {
+        "cloudwatch_event_bus.bus": 'name = "bus"',
+        "cloudwatch_event_rule.r": "event_bus_name = aws_cloudwatch_event_bus.bus.name",
+        "lambda_function.f": "",
+        "sfn_state_machine.m": "",
+        "cloudwatch_event_target.f": `rule = aws_cloudwatch_event_rule.r.name
+  arn = aws_lambda_function.f.arn`,
+        "cloudwatch_event_target.m": `rule = aws_cloudwatch_event_rule.r.name
+  arn = aws_sfn_state_machine.m.arn`,
+      },
+      [
+        "cloudwatchEventBusBus trigger cloudwatchEventRuleR (event-source, high)",
+        "cloudwatchEventRuleR trigger lambdaFunctionF (event-source, high)",
+        "cloudwatchEventRuleR trigger sfnStateMachineM (event-source, high)",
+      ],
+    ],
+    [
+      "a rule that runs a task in a cluster",
+      {
+        "cloudwatch_event_rule.r": "",
+        "ecs_cluster.c": 'name = "c"',
+        "ecs_task_definition.t": "",
+        "ecs_service.s": "task_definition = aws_ecs_task_definition.t.arn",
+        "cloudwatch_event_target.t": `rule = aws_cloudwatch_event_rule.r.name
+  arn = aws_ecs_cluster.c.arn
+  ecs_target {
+    task_definition_arn = aws_ecs_task_definition.t.arn
+  }`,
+      },
+      [
+        "cloudwatchEventRuleR trigger ecsTaskDefinitionT (event-source, high)",
+        "ecsClusterC hosts ecsTaskDefinitionT (ref, high)",
+        "ecsServiceS uses ecsTaskDefinitionT (ref, high)",
+      ],
+    ],
+    [
+      "a bucket's notifications",
+      {
+        "s3_bucket.b": "",
+        "lambda_function.f": "",
+        "sqs_queue.q": "",
+        "s3_bucket_notification.n": `bucket = aws_s3_bucket.b.id
+  lambda_function {
+    lambda_function_arn = aws_lambda_function.f.arn
+  }
+  queue {
+    queue_arn = aws_sqs_queue.q.arn
+  }`,
+      },
+      [
+        "s3BucketB trigger lambdaFunctionF (event-source, high)",
+        "s3BucketB trigger sqsQueueQ (event-source, high)",
+      ],
+    ],
+    [
+      "a load balancer, its target group and an instance",
+      {
+        "lb.a": "",
+        "lb_target_group.g": "",
+        "instance.i": "",
+        "lb_listener.l": `load_balancer_arn = aws_lb.a.arn
+  default_action {
+    type = "forward"
+    target_group_arn = aws_lb_target_group.g.arn
+  }`,
+        "lb_target_group_attachment.i": `target_group_arn = aws_lb_target_group.g.arn
+  target_id = aws_instance.i.id`,
+      },
+      ["lbA route instanceI (integration, high)"],
+    ],
+    [
+      "an HTTP API with a function and its authorizer",
+      {
+        "apigatewayv2_api.a": "",
+        "lambda_function.f": "",
+        "lambda_function.auth": "",
+        "apigatewayv2_integration.f": `api_id = aws_apigatewayv2_api.a.id
+  integration_uri = aws_lambda_function.f.invoke_arn`,
+        "apigatewayv2_authorizer.x": `api_id = aws_apigatewayv2_api.a.id
+  authorizer_uri = aws_lambda_function.auth.invoke_arn`,
+      },
+      [
+        "apigatewayv2ApiA invoke lambdaFunctionAuth (ref, high)",
+        "apigatewayv2ApiA route lambdaFunctionF (integration, high)",
+      ],
+    ],
+    [
+      "an alarm, what it is on and what it tells",
+      {
+        "sqs_queue.dead": 'name = "dead"',
+        "sns_topic.t": "",
+        "cloudwatch_metric_alarm.a": `alarm_actions = [aws_sns_topic.t.arn]
+  dimensions = { QueueName = aws_sqs_queue.dead.name }`,
+      },
+      [
+        "cloudwatchMetricAlarmA trigger snsTopicT (ref, high)",
+        "cloudwatchMetricAlarmA monitor sqsQueueDead (ref, high)",
+      ],
+    ],
+    [
+      "a function with an environment, a dead-letter queue and a file system",
+      {
+        "dynamodb_table.t": "",
+        "sqs_queue.dead": "",
+        "efs_file_system.fs": "",
+        "efs_access_point.p": "file_system_id = aws_efs_file_system.fs.id",
+        "lambda_function.f": `environment {
+    variables = { TABLE = aws_dynamodb_table.t.name }
+  }
+  dead_letter_config {
+    target_arn = aws_sqs_queue.dead.arn
+  }
+  file_system_config {
+    arn = aws_efs_access_point.p.arn
+  }`,
+      },
+      [
+        "lambdaFunctionF uses dynamodbTableT (env, medium)",
+        "lambdaFunctionF uses efsFileSystemFs (ref, high)",
+        "lambdaFunctionF write sqsQueueDead (ref, high)",
+      ],
+    ],
+    [
+      "a state machine by its definition",
+      {
+        "lambda_function.f": "",
+        "sns_topic.t": "",
+        "sfn_state_machine.m": `definition = jsonencode({ States = {
+    A = { Resource = aws_lambda_function.f.arn }
+    B = { Resource = "arn:aws:states:::sns:publish", Parameters = { TopicArn = aws_sns_topic.t.arn } }
+  } })`,
+      },
+      [
+        "sfnStateMachineM invoke lambdaFunctionF (ref, high)",
+        "sfnStateMachineM uses snsTopicT (ref, medium)",
+      ],
+    ],
+    [
+      "a distribution with a bucket, a certificate and a firewall",
+      {
+        "s3_bucket.site": "",
+        "acm_certificate.c": "",
+        "wafv2_web_acl.w": "",
+        "cloudfront_distribution.d": `web_acl_id = aws_wafv2_web_acl.w.arn
+  origin {
+    domain_name = aws_s3_bucket.site.bucket_regional_domain_name
+  }
+  viewer_certificate {
+    acm_certificate_arn = aws_acm_certificate.c.arn
+  }`,
+      },
+      [
+        "cloudfrontDistributionD uses acmCertificateC (ref, high)",
+        "cloudfrontDistributionD route s3BucketSite (integration, high)",
+        "cloudfrontDistributionD uses wafv2WebAclW (ref, high)",
+      ],
+    ],
+  ])("%s", (_, blocks, relations) => {
+    expect(relationsOf(blocks)).toEqual(relations);
+  });
+});
+
+describe("keys", () => {
+  it("are used by what they encrypt, by any attribute for one, through an alias too", () => {
+    const { relations, evidence } = tell(
+      resources({
+        "kms_key.k": "",
+        "kms_alias.k": 'name = "alias/k"\n target_key_id = aws_kms_key.k.id',
+        "sns_topic.a": "kms_master_key_id = aws_kms_key.k.id",
+        "sqs_queue.b": "kms_master_key_id = aws_kms_alias.k.name",
+        "sqs_queue.c": 'kms_master_key_id = "alias/k"',
+        "lambda_function.d": "environment {\n variables = { kms_key_arn = aws_kms_key.k.arn }\n }",
+      }),
+    );
+    expect(relations).toEqual([
+      "lambdaFunctionD uses kmsKeyK (env, medium)",
+      "snsTopicA uses kmsKeyK (ref, high)",
+      "sqsQueueB uses kmsKeyK (ref, high)",
+      "sqsQueueC uses kmsKeyK (ref, medium)",
+    ]);
+    expect(evidence[1]).toEqual(["aws_sns_topic.a: kms_master_key_id"]);
+  });
+});
+
+describe("security groups", () => {
+  const TWO = {
+    "instance.web": "vpc_security_group_ids = [aws_security_group.web.id]",
+    "instance.web2": "vpc_security_group_ids = [aws_security_group.web.id]",
+    "db_instance.db": "vpc_security_group_ids = [aws_security_group.db.id]",
+    "security_group.web": "",
+  };
+  it.each<[string, Readonly<Record<string, string>>, string]>([
+    [
+      "ingress in the group",
+      { "security_group.db": "ingress {\n security_groups = [aws_security_group.web.id]\n }" },
+      "securityGroupWeb connect dbInstanceDb",
+    ],
+    [
+      "an ingress rule",
+      {
+        "security_group.db": "",
+        "vpc_security_group_ingress_rule.r": `security_group_id = aws_security_group.db.id
+  referenced_security_group_id = aws_security_group.web.id`,
+      },
+      "securityGroupWeb connect dbInstanceDb",
+    ],
+    [
+      "an egress rule",
+      {
+        "security_group.db": "",
+        "vpc_security_group_egress_rule.r": `security_group_id = aws_security_group.web.id
+  referenced_security_group_id = aws_security_group.db.id`,
+      },
+      "securityGroupWeb connect dbInstanceDb",
+    ],
+    [
+      "a rule of the older type, in",
+      {
+        "security_group.db": "",
+        "security_group_rule.r": `type = "ingress"
+  security_group_id = aws_security_group.db.id
+  source_security_group_id = aws_security_group.web.id`,
+      },
+      "securityGroupWeb connect dbInstanceDb",
+    ],
+    [
+      "a rule of the older type, out",
+      {
+        "security_group.db": "",
+        "security_group_rule.r": `type = "egress"
+  security_group_id = aws_security_group.db.id
+  source_security_group_id = aws_security_group.web.id`,
+      },
+      "dbInstanceDb connect securityGroupWeb",
+    ],
+  ])("%s", (_, blocks, relation) => {
+    expect(relationsOf({ ...TWO, ...blocks })).toEqual(
+      [
+        `${relation} (security-group, medium)`,
+        "instanceWeb uses securityGroupWeb (ref, high)",
+        "instanceWeb2 uses securityGroupWeb (ref, high)",
+      ].sort(),
+    );
+  });
+});
+
+describe("what a rule leaves out", () => {
+  it("is a target that is in no plan, counted when the plan names it", () => {
+    const { relations, unlisted } = tell(
+      resources({
+        "sns_topic.a": "",
+        "sns_topic_subscription.s": `topic_arn = aws_sns_topic.a.arn
+  endpoint = "arn:aws:sqs:eu-west-1:123456789012:elsewhere"`,
+      }),
+    );
+    expect(relations).toEqual([]);
+    expect(unlisted).toEqual([
+      "aws_sns_topic_subscription.s: endpoint names a resource that is in no plan.",
+    ]);
+  });
+
+  it("is a relation of a box with itself", () => {
+    expect(
+      relationsOf({
+        "sqs_queue.a": "redrive_policy = jsonencode({ deadLetterTargetArn = aws_sqs_queue.a.arn })",
+      }),
+    ).toEqual([]);
+  });
+
+  it("is a pair that the plan alone does not tell", () => {
+    const text = `
+locals {
+  topics = { a = { topic = aws_sns_topic.a.arn, queue = aws_sqs_queue.a.arn }, b = { topic = aws_sns_topic.b.arn, queue = aws_sqs_queue.b.arn } }
+}
+resource "aws_sns_topic" "a" {}
+resource "aws_sns_topic" "b" {}
+resource "aws_sqs_queue" "a" {}
+resource "aws_sqs_queue" "b" {}
+module "subscribe" {
+  source = "./subscribe"
+  topics = [aws_sns_topic.a.arn, aws_sns_topic.b.arn]
+  queues = [aws_sqs_queue.a.arn, aws_sqs_queue.b.arn]
+}
+`;
+    const module = `
+variable "topics" {}
+variable "queues" {}
+resource "aws_sns_topic_subscription" "all" {
+  count     = 2
+  topic_arn = var.topics[count.index]
+  endpoint  = var.queues[count.index]
+}
+`;
+    const modules = { "": text, subscribe: module };
+    expect(tell({ modules }).relations).toEqual([
+      "snsTopicA trigger sqsQueueA (event-source, high)",
+      "snsTopicB trigger sqsQueueB (event-source, high)",
+    ]);
+    const { relations, warnings } = tell({ modules, planOnly: true });
+    expect(relations).toEqual([]);
+    expect(warnings).toEqual([
+      "module.subscribe.aws_sns_topic_subscription.all: the plan does not tell which topic_arn goes " +
+        "with which endpoint; no relation inferred. Pass the directory of the .tf files with --source.",
+    ]);
+  });
+});

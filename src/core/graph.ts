@@ -1,0 +1,193 @@
+import { compare } from "./compare.js";
+import { Evaluator } from "./evaluate.js";
+import type { BlockInstance } from "./evaluate.js";
+import type { ResourcePath } from "./ir.js";
+import { resourcePath } from "./ir.js";
+import { NameLookup } from "./names.js";
+import type { Notes } from "./notes.js";
+import type { ConfigBlock, Plan } from "./plan.js";
+import { matchesAny, roleOf } from "./registry.js";
+import type { Mention, Value } from "./value.js";
+import { attributesOf, isKnown, mentionsOf, textOf, UNKNOWN, valuesAt } from "./value.js";
+
+/** What an attribute of an instance names. */
+export interface Target {
+  readonly instance: BlockInstance;
+  /** Whether the attribute certainly names it, and not by a name that could be another's. */
+  readonly certain: boolean;
+  /** The attribute, by its dotted path. */
+  readonly attribute: string;
+}
+
+export const pathOf = ({ root, module, type, name }: ConfigBlock): ResourcePath =>
+  resourcePath([root, ...module.path, `${type}.${name}`].join("/"));
+
+const isAws = ({ type }: ConfigBlock) => type.startsWith("aws_");
+
+/** Providers whose resources are values for others, and nothing that runs. */
+const HELPERS =
+  /^(?:random|null|time|tls|local|archive|terraform|external|http|cloudinit|template)_/;
+
+const sum = (count: Map<string, number>, key: string) => count.set(key, (count.get(key) ?? 0) + 1);
+
+/** The resources that the plans of one environment have, and what the attributes of each name. */
+export class Graph {
+  readonly evaluator: Evaluator;
+  /** Every planned instance of the AWS provider, in address order of its block. */
+  readonly instances: readonly BlockInstance[];
+  private readonly names: NameLookup;
+  private readonly byBlock = new Map<ConfigBlock, readonly BlockInstance[]>();
+  private readonly owned = new Map<BlockInstance, ReadonlyMap<ResourcePath, BlockInstance>>();
+  private readonly notes: Notes;
+  private readonly plans: ReadonlyMap<string, Plan>;
+
+  constructor(plans: readonly Plan[], notes: Notes) {
+    this.notes = notes;
+    this.plans = new Map(plans.map((plan) => [plan.root, plan]));
+    this.evaluator = new Evaluator(plans);
+    const others = new Map<string, number>();
+    for (const { planned } of plans)
+      for (const block of planned.keys())
+        if (isAws(block)) this.byBlock.set(block, this.evaluator.instances(block));
+        else if (!HELPERS.test(block.type)) sum(others, block.type);
+    this.instances = [...this.byBlock.values()].flat();
+    this.names = new NameLookup(
+      this.instances.map((instance) => ({ instance, region: this.regionOf(instance) })),
+      (instance) => this.body(instance),
+    );
+    if (others.size > 0)
+      notes.warn(
+        `Resources of providers other than aws are not drawn: ${[...others]
+          .sort(([a], [b]) => compare(a, b))
+          .map(([type, count]) => `${type} (${count})`)
+          .join(", ")}.`,
+      );
+  }
+
+  instancesOfBlock(block: ConfigBlock): readonly BlockInstance[] {
+    return this.byBlock.get(block) ?? [];
+  }
+
+  body({ block, at, key }: BlockInstance): Value {
+    return this.evaluator.body(block, at, key);
+  }
+
+  ofType(...patterns: readonly string[]): readonly BlockInstance[] {
+    return this.instances.filter(({ block }) => matchesAny(patterns, block.type));
+  }
+
+  /** The region of an instance: its own argument, or else its provider's. */
+  regionOf(instance: BlockInstance): string | undefined {
+    const [own] = valuesAt(this.body(instance), "region");
+    const text = own === undefined ? undefined : textOf(own);
+    if (text !== undefined) return text;
+    const plan = this.plans.get(instance.block.root);
+    const provider = plan?.regions.get(instance.block.providerKey ?? "");
+    return plan === undefined || provider === undefined
+      ? undefined
+      : textOf(this.evaluator.inRoot(plan, provider));
+  }
+
+  /** The planned instances that a reference names. */
+  private instancesOf({ ref, certain }: Mention): readonly Omit<Target, "attribute">[] {
+    const { block, at, key } = ref;
+    if (block.data) {
+      const data = { block, at, key, keys: [], values: {} };
+      return this.names
+        .behind(data, this.body(data))
+        .map((instance) => ({ instance, certain: false }));
+    }
+    const found = (this.byBlock.get(block) ?? []).filter((each) => each.at === at);
+    return found
+      .filter((each) => key === undefined || each.key === key)
+      .map((instance) => ({ instance, certain }));
+  }
+
+  /** The instances that a value names, by reference or by a literal ARN or name. */
+  targets(value: Value, attribute: string): readonly Target[] {
+    const targets = mentionsOf(value).refs.flatMap((mention) => this.instancesOf(mention));
+    const byName = targets.length > 0 ? [] : this.named(value, attribute);
+    return [...targets, ...byName.map((instance) => ({ instance, certain: false }))].map(
+      (target) => ({ ...target, attribute }),
+    );
+  }
+
+  private named(value: Value, attribute: string): readonly BlockInstance[] {
+    if (value.type === "list" || value.type === "some")
+      return (value.type === "list" ? value.items : value.of).flatMap((each) =>
+        this.named(each, attribute),
+      );
+    if (value.type === "json") return this.named(value.of, attribute);
+    if (value.type === "object")
+      return [...value.entries.values()].flatMap((each) => this.named(each, attribute));
+    return this.names.lookup(value, attribute);
+  }
+
+  /** What the attributes of an instance name, and a warning for each local that they go through. */
+  at(instance: BlockInstance, attributes: readonly string[]): readonly Target[] {
+    return attributes.flatMap((attribute) =>
+      valuesAt(this.body(instance), attribute).flatMap((value) => {
+        this.warnOfLocals(instance.block, attribute, value);
+        return this.targets(value, attribute);
+      }),
+    );
+  }
+
+  warnOfLocals(block: ConfigBlock, attribute: string, value: Value): void {
+    const { locals } = mentionsOf(value);
+    if (locals.size > 0)
+      this.notes.warn(
+        `${block.address}: ${attribute} refers to ${[...locals].sort(compare).join(", ")}, which ` +
+          "the plan does not describe; relations through it are missing. Pass the directory of " +
+          "the .tf files with --source.",
+      );
+  }
+
+  /** What the attributes of an instance whose path matches name. */
+  matching(instance: BlockInstance, path: RegExp): readonly Target[] {
+    return [...attributesOf(this.body(instance))]
+      .filter(([attribute]) => path.test(attribute))
+      .flatMap(([attribute, value]) => this.targets(value, attribute));
+  }
+
+  /**
+   * The blocks that an instance is a box of, or a setting in the box of, before shared settings fold:
+   * itself, what a setting belongs to, or none.
+   */
+  owners(instance: BlockInstance): ReadonlyMap<ResourcePath, BlockInstance> {
+    const known = this.owned.get(instance);
+    if (known !== undefined) return known;
+    // A setting that belongs to itself through others belongs to nothing.
+    this.owned.set(instance, new Map());
+    const role = roleOf(instance.block.type);
+    const owners = new Map<ResourcePath, BlockInstance>();
+    if (role.role === "draw" || role.role === "share") owners.set(pathOf(instance.block), instance);
+    else if (role.role === "attach") {
+      const { to, owners: allowed = ["*"] } = role.rule;
+      for (const attribute of to) {
+        for (const target of this.at(instance, [attribute]))
+          for (const [path, owner] of this.owners(target.instance))
+            if (target.instance !== instance && matchesAny(allowed, owner.block.type))
+              owners.set(path, owner);
+        if (owners.size > 0) break;
+      }
+      if (owners.size === 0)
+        this.notes.unlist(
+          "unowned",
+          `${instance.block.address}: what it belongs to is in no plan.`,
+        );
+    }
+    this.owned.set(instance, owners);
+    return owners;
+  }
+
+  /** The first value at an attribute. */
+  value(instance: BlockInstance, attribute: string): Value {
+    return valuesAt(this.body(instance), attribute)[0] ?? UNKNOWN;
+  }
+
+  text(instance: BlockInstance, attribute: string): string | undefined {
+    const value = this.value(instance, attribute);
+    return isKnown(value) ? textOf(value) : undefined;
+  }
+}

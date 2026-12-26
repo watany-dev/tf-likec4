@@ -1,0 +1,290 @@
+import type { ModuleInstance } from "./evaluate.js";
+import type { ConfigBlock, Key } from "./plan.js";
+import { compare } from "./compare.js";
+import type { Json } from "./ir.js";
+import { isJsonObject, jsonOf } from "./ir.js";
+
+export type Scalar = string | number | boolean | null;
+
+/**
+ * What an expression evaluates to before anything is applied: the attributes that only AWS knows stay
+ * references to the block that has them.
+ */
+export type Value =
+  | { readonly type: "known"; readonly value: Scalar }
+  /**
+   * An attribute of a block, or with no `path` the block. `at` and `key` are the instance that the
+   * expression names; no `key` for a block with several, when it names them all or does not tell.
+   */
+  | {
+      readonly type: "ref";
+      readonly block: ConfigBlock;
+      readonly at: ModuleInstance;
+      readonly key: Key;
+      readonly path: readonly string[];
+    }
+  /** A module, whose outputs are its attributes. */
+  | { readonly type: "module"; readonly at: ModuleInstance }
+  /** Text that has every part in it, in order. */
+  | { readonly type: "text"; readonly parts: readonly Value[] }
+  | { readonly type: "list"; readonly items: readonly Value[] }
+  | { readonly type: "object"; readonly entries: ReadonlyMap<string, Value> }
+  /** The JSON text of a value: `jsonencode(of)`. */
+  | { readonly type: "json"; readonly of: Value }
+  /** Made from some of these, which ones only the plan's own evaluation knew. */
+  | { readonly type: "some"; readonly of: readonly Value[] }
+  /**
+   * Nothing is known of it. `local` is a local that the plan JSON names and does not describe;
+   * `depends` is whether what it was made from has something in it that only AWS knows.
+   */
+  | { readonly type: "unknown"; readonly local?: string; readonly depends?: true };
+
+export const UNKNOWN: Value = { type: "unknown" };
+
+export const known = (value: Scalar): Value => ({ type: "known", value });
+
+export function fromJson(json: Json): Value {
+  if (Array.isArray(json)) return { type: "list", items: json.map(fromJson) };
+  if (isJsonObject(json))
+    return {
+      type: "object",
+      entries: new Map(Object.entries(json).map(([key, value]) => [key, fromJson(value)])),
+    };
+  return known(json);
+}
+
+/** The parts of a value, one level down. */
+export function partsOf(value: Value): readonly Value[] {
+  switch (value.type) {
+    case "text":
+      return value.parts;
+    case "list":
+      return value.items;
+    case "object":
+      return [...value.entries.values()];
+    case "json":
+      return [value.of];
+    case "some":
+      return value.of;
+    case "known":
+    case "ref":
+    case "module":
+    case "unknown":
+      return [];
+  }
+}
+
+/** The items of a list and of the lists in it, or the value alone. */
+export const itemsOf = (value: Value): readonly Value[] =>
+  value.type === "list" ? value.items.flatMap(itemsOf) : [value];
+
+/** Whether nothing in the value is left for AWS or for another evaluation to tell. */
+export const isKnown = (value: Value): boolean =>
+  value.type !== "ref" &&
+  value.type !== "module" &&
+  value.type !== "some" &&
+  value.type !== "unknown" &&
+  partsOf(value).every(isKnown);
+
+/** Whether nothing in the value, or in what it was made from, refers to a resource or could. */
+export const isClosed = (value: Value): boolean =>
+  value.type !== "ref" &&
+  value.type !== "module" &&
+  !(value.type === "unknown" && (value.local !== undefined || value.depends === true)) &&
+  partsOf(value).every(isClosed);
+
+/** What is made from `values` in a way that tells nothing of the result. */
+export const unknownFrom = (values: readonly Value[]): Value =>
+  values.every(isClosed) ? UNKNOWN : { type: "unknown", depends: true };
+
+/** A known value as JSON, or undefined when a part of it is not known. */
+export function toJson(value: Value): Json | undefined {
+  switch (value.type) {
+    case "known":
+      return value.value;
+    case "list": {
+      const items = value.items.map(toJson);
+      return items.every((item) => item !== undefined) ? items : undefined;
+    }
+    case "object": {
+      const entries: (readonly [string, Json])[] = [];
+      for (const [key, each] of value.entries) {
+        const json = toJson(each);
+        if (json === undefined) return undefined;
+        entries.push([key, json]);
+      }
+      return Object.fromEntries(entries);
+    }
+    case "text":
+    case "json":
+      return textOf(value);
+    case "ref":
+    case "module":
+    case "some":
+    case "unknown":
+      return undefined;
+  }
+}
+
+/** The text of a JSON value as Terraform writes it: keys in order, and what is special in HTML escaped. */
+function jsonencode(json: Json): string {
+  if (Array.isArray(json)) return `[${json.map(jsonencode).join(",")}]`;
+  if (isJsonObject(json))
+    return `{${Object.entries(json)
+      .sort(([a], [b]) => compare(a, b))
+      .map(([key, each]) => `${jsonencode(key)}:${jsonencode(each)}`)
+      .join(",")}}`;
+  return JSON.stringify(json).replaceAll(
+    /[<>&\u2028\u2029]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
+
+/** The text of a known value where Terraform puts it in a string, or undefined. */
+export function textOf(value: Value): string | undefined {
+  switch (value.type) {
+    case "known":
+      return value.value === null ? undefined : String(value.value);
+    case "text": {
+      const parts = value.parts.map(textOf);
+      return parts.every((part) => part !== undefined) ? parts.join("") : undefined;
+    }
+    case "json": {
+      const json = toJson(value.of);
+      return json === undefined ? undefined : jsonencode(json);
+    }
+    case "ref":
+    case "module":
+    case "list":
+    case "object":
+    case "some":
+    case "unknown":
+      return undefined;
+  }
+}
+
+/** Text of `parts`, joined into one known string when all of them are known. */
+export function textValue(parts: readonly Value[]): Value {
+  const text = textOf({ type: "text", parts });
+  return text === undefined
+    ? { type: "text", parts: parts.filter((part) => textOf(part) !== "") }
+    : known(text);
+}
+
+export type Ref = Extract<Value, { type: "ref" }>;
+
+export interface Mention {
+  readonly ref: Ref;
+  /**
+   * Whether the value certainly has it: not one of several that an expression chooses from in a way
+   * that the plan does not tell.
+   */
+  readonly certain: boolean;
+}
+
+/** What a value refers to. */
+export interface Mentions {
+  /** One for each instance of a block, in the order of the value. */
+  readonly refs: readonly Mention[];
+  /** Locals that the plan JSON names and does not describe. */
+  readonly locals: ReadonlySet<string>;
+}
+
+const sameTarget = (a: Ref, b: Ref) => a.block === b.block && a.at === b.at && a.key === b.key;
+
+export function mentionsOf(value: Value): Mentions {
+  const refs: Mention[] = [];
+  const locals = new Set<string>();
+  const add = (mention: Mention) => {
+    const index = refs.findIndex(({ ref }) => sameTarget(ref, mention.ref));
+    if (index < 0) refs.push(mention);
+    else if (mention.certain) refs[index] = mention;
+  };
+  const visit = (each: Value) => {
+    if (each.type === "ref") add({ ref: each, certain: true });
+    else if (each.type === "unknown") {
+      if (each.local !== undefined) locals.add(each.local);
+    } else if (each.type === "some") {
+      const inner = each.of.map(mentionsOf);
+      const of = inner.flatMap((mentions) => mentions.refs);
+      const sole = new Set(of.map(({ ref }) => ref.block)).size === 1;
+      for (const { ref, certain } of of) add({ ref, certain: certain && sole });
+      for (const mentions of inner) for (const local of mentions.locals) locals.add(local);
+    } else for (const part of partsOf(each)) visit(part);
+  };
+  visit(value);
+  return { refs, locals };
+}
+
+// Private use characters, which no configuration has a reason to hold, around the index of a part.
+const [OPEN, CLOSE] = ["\uE000", "\uE001"];
+const HOLE = new RegExp(`${OPEN}(\\d+)${CLOSE}`);
+
+/** The value that a JSON text says, each part of the text that is not known in the place it has there. */
+export function parsedJson(value: Value): Value | undefined {
+  if (value.type === "json") return value.of;
+  if (value.type === "some") {
+    const of = value.of.map((each) => parsedJson(each) ?? each);
+    return { type: "some", of };
+  }
+  if (value.type !== "text" && value.type !== "known") return undefined;
+  const parts = value.type === "text" ? value.parts : [value];
+  const holes: Value[] = [];
+  const text = parts
+    .map((part) => textOf(part) ?? `${OPEN}${holes.push(part) - 1}${CLOSE}`)
+    .join("");
+  const filled = (json: Json): Value => {
+    if (Array.isArray(json)) return { type: "list", items: json.map(filled) };
+    if (isJsonObject(json))
+      return {
+        type: "object",
+        entries: new Map(Object.entries(json).map(([key, each]) => [key, filled(each)])),
+      };
+    if (typeof json !== "string") return known(json);
+    const pieces = json
+      .split(HOLE)
+      .map((piece, index) => (index % 2 === 0 ? known(piece) : (holes[Number(piece)] ?? UNKNOWN)))
+      .filter((piece) => textOf(piece) !== "");
+    const [only] = pieces;
+    return only !== undefined && pieces.length === 1 ? only : textValue(pieces);
+  };
+  try {
+    const json = jsonOf(text);
+    return typeof json === "object" && json !== null ? filled(json) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The attribute at a dotted path of a value, in every item of the lists on the way, and in the JSON
+ * that a text on the way holds.
+ */
+export function valuesAt(value: Value, path: string): readonly Value[] {
+  const dig = (at: Value, keys: readonly string[]): readonly Value[] => {
+    const [key, ...rest] = keys;
+    if (key === undefined) return [at];
+    if (at.type === "list") return at.items.flatMap((item) => dig(item, keys));
+    if (at.type === "object") {
+      const next = at.entries.get(key);
+      return next === undefined ? [] : dig(next, rest);
+    }
+    if (at.type === "some") {
+      const of = at.of.flatMap((each) => dig(each, keys));
+      return of.length === 0 ? [] : [{ type: "some", of }];
+    }
+    const json = parsedJson(at);
+    return json === undefined ? [] : dig(json, keys);
+  };
+  return dig(value, path.split("."));
+}
+
+/** Every attribute at any depth that is no nested block, by its dotted path. */
+export function* attributesOf(value: Value, path = ""): Generator<readonly [string, Value]> {
+  if (value.type === "object")
+    for (const [key, each] of value.entries)
+      yield* attributesOf(each, path === "" ? key : `${path}.${key}`);
+  else if (value.type === "list" && value.items.some(({ type }) => type === "object"))
+    for (const item of value.items) yield* attributesOf(item, path);
+  else yield [path, value];
+}
