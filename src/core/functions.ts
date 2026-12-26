@@ -69,10 +69,12 @@ const isUnordered = (value: Value): boolean =>
 const madeFrom = (args: readonly Value[]): Value =>
   args.length === 0 ? UNKNOWN : { type: "some", of: args };
 
-/** Runs `apply` on the texts of the arguments when all of them are known. */
+/** Runs `apply` on the texts of the arguments, one for each of its own, when all of them are known. */
 const onTexts =
   (apply: (...texts: string[]) => Scalar | undefined) =>
   (args: readonly Value[]): Value => {
+    // Terraform fails without an argument, or with one too many.
+    if (args.length !== apply.length) return MISSING;
     const texts = args.map(textOf);
     if (!texts.every((text) => text !== undefined))
       return textValue(args.filter((arg) => !isKnown(arg)));
@@ -224,7 +226,7 @@ type Fn = (args: readonly Value[], itemsOf: ItemsOf) => Value;
 const eachLetter = (text: string, change: (letter: string) => string) =>
   Array.from(text, change).join("");
 
-function uppercase(text = ""): string | undefined {
+function uppercase(text: string): string | undefined {
   // JavaScript has two letters for these, and not the one that Unicode has too.
   if (/[\u1f80-\u1fff]/.test(text)) return undefined;
   return eachLetter(text, (letter) => {
@@ -456,37 +458,39 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
   // Terraform maps each letter alone to one: İ to i, and ß to itself.
   [
     "lower",
-    onTexts((text = "") => eachLetter(text, (each) => each.toLowerCase().replace("i\u0307", "i"))),
+    onTexts((text: string) =>
+      eachLetter(text, (each) => each.toLowerCase().replace("i\u0307", "i")),
+    ),
   ],
   ["upper", onTexts(uppercase)],
-  ["startswith", onTexts((text = "", prefix = "") => text.startsWith(prefix))],
-  ["endswith", onTexts((text = "", suffix = "") => text.endsWith(suffix))],
+  ["startswith", onTexts((text: string, prefix: string) => text.startsWith(prefix))],
+  ["endswith", onTexts((text: string, suffix: string) => text.endsWith(suffix))],
   [
     "substr",
-    onTexts((text = "", offset = "", length = "") => {
+    onTexts((text: string, offset: string, length: string) => {
       const letters = lettersOf(text);
       const start = Number(offset) < 0 ? letters.length + Number(offset) : Number(offset);
       const end = Number(length) < 0 ? letters.length : start + Number(length);
       return letters.slice(start, end).join("");
     }),
   ],
-  ["trimspace", onTexts((text = "") => text.trim())],
+  ["trimspace", onTexts((text: string) => text.trim())],
   [
     "trimprefix",
-    onTexts((text = "", prefix = "") =>
+    onTexts((text: string, prefix: string) =>
       text.startsWith(prefix) ? text.slice(prefix.length) : text,
     ),
   ],
   [
     "trimsuffix",
-    onTexts((text = "", suffix = "") =>
+    onTexts((text: string, suffix: string) =>
       suffix !== "" && text.endsWith(suffix) ? text.slice(0, -suffix.length) : text,
     ),
   ],
   [
     "replace",
     // A pattern between slashes is a regular expression of Go, which is not one of JavaScript.
-    onTexts((text = "", from = "", to = "") =>
+    onTexts((text: string, from: string, to: string) =>
       /^\/.*\/$/s.test(from) ? undefined : text.replaceAll(from, () => to),
     ),
   ],
