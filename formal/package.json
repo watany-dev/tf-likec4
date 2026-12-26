@@ -1,0 +1,20 @@
+{
+  "name": "tf-likec4-formal",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "check": "tla src/deployment.ts",
+    "test": "npm run typecheck && npm run check && node scripts/negative-control.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "tla-ts": "0.0.21",
+    "typescript": "7.0.2"
+  },
+  "engines": {
+    "node": ">=24.11.0 <25"
+  }
+}

@@ -1,0 +1,21 @@
+node_modules/
+dist/
+lib/
+coverage/
+reports/
+diagrams/
+.cache/
+.stryker-tmp/
+formal/src/*.tla
+formal/src/*.cfg
+formal/states/
+formal/.negative-*/
+.env
+.env.*
+*.tsbuildinfo
+.terraform/
+*.tfplan
+*.tfstate
+*.tfstate.*
+# multi-root の fixture が terraform_remote_state で読む state（値は架空）
+!fixtures/multi-root/states/**/*.tfstate
