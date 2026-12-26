@@ -44,6 +44,7 @@ const OPEN: ReadonlySet<string> = new Set([
   'try(true ? [1, 2] : [local.tags.cost, ["x"]], "no")',
   'try(true ? var.service : tomap({}), "no")',
   'try(format("%d", "1.0"), "no")',
+  'jsonencode(tolist([merge(tomap({ a = 1, b = 2 }), tomap({})), { a = "x", b = 3 }]))',
   "jsonencode(false ? local.tags.cost : 1)",
   'try(true ? 1 : ["a"], "no")',
   'try(true ? local.tags : local.sizes, "no")',

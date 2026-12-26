@@ -207,6 +207,8 @@ describe("what the evaluator leaves of an expression", () => {
     ['format("%05d", "1.0")', 'text(some("1.0"))'],
     ['format("%-05d", 7)', "text(some(7))"],
     ['replace("hello", "/l+/", "L")', "?"],
+    ['startswith("a")', "?"],
+    ['upper("a", "b")', "?"],
     ["tomap(aws_sqs_queue.a.tags)", "aws_sqs_queue.a.tags"],
     ['lookup(tomap({ a = aws_sqs_queue.a.arn }), "b", 1)', "?!"],
     ['formatlist("%s", "a")', 'some("%s", "a")'],
