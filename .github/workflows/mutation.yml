@@ -8,12 +8,13 @@ concurrency:
   group: mutation-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  # src 全体の --force は11122 mutant あり、1 job では時間がかかりすぎる。
+  # src 全体の --force は11519 mutant あり、1 job では時間がかかりすぎる。
   # scripts/mutation-shards.ts の表で src を mutant 数がほぼ均等な12に分け、shard ごとに測る。
   stryker:
     name: stryker (shard ${{ matrix.shard }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    # registry.ts（shard 0）は1410 mutant がほぼすべて static で、mutant ごとに全テストを回すため2時間を超える。
+    timeout-minutes: 240
     permissions:
       contents: read
     strategy:

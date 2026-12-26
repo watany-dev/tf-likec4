@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // mutation.yml の report job が npm ci なしの `node` で直接実行するので、import は Node の組み込みだけにする。
-// mutation.yml の matrix で src を分ける表。mutant 数（2026-12-26 時点、計11122）がほぼ均等になるように並べる。
+// mutation.yml の matrix で src を分ける表。mutant 数（2026-12-26 時点、計11519）がほぼ均等になるように並べる。
 // 表にないファイルは最後の shard に入るので、src にファイルを足しても測り漏れない。
 // shard を足し引きしたら mutation.yml の matrix.shard も揃える（merge が数の違いを検出する）。
 export const SHARDS: readonly (readonly string[])[] = [
