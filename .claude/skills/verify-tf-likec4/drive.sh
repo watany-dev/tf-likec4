@@ -5,7 +5,7 @@ set -u
 repo=$(cd "$(dirname "$0")/../../.." && pwd)
 cli=$repo/lib/bin/tf-likec4.js
 evidence=$repo/reports/verify-cli
-features=(gen-check explain several-roots root config errors)
+features=(gen-check explain several-roots root config init watch diff errors)
 model=architecture/generated/model.c4
 work=
 failures=0
@@ -133,6 +133,55 @@ CONFIG
   run gen
   expect "a key that names nothing exits 2" exits 2
 }
+init() {
+  fixture orders
+  run init
+  expect "init exits 0" exits 0
+  expect "it writes a config file" [ -s tf-likec4.config.ts ]
+  expect "it writes views.c4" [ -s architecture/views.c4 ]
+  run gen
+  run check
+  expect "check exits 0 with both" exits 0
+  echo "// mine" >architecture/views.c4
+  run init
+  expect "a second init leaves a file alone" has architecture/views.c4 "// mine"
+}
+
+# Waits up to 10 s for a command to succeed.
+until_ok() {
+  for _ in $(seq 100); do
+    "$@" && return
+    sleep 0.1
+  done
+  return 1
+}
+
+watch() {
+  fixture orders
+  node "$cli" watch >watched.txt 2>&1 &
+  local watcher=$!
+  expect "watch writes model.c4" until_ok cmp -s "$model" expected/model.c4
+  echo 'export default { title: { "terraform.sqsQueueOrders": "Watched" } };' >tf-likec4.config.ts
+  expect "and again after a change of the config file" until_ok has "$model" "'Watched'"
+  expect "it goes on after that" kill -0 "$watcher"
+  kill "$watcher"
+  wait "$watcher" 2>/dev/null
+  printf '$ tf-likec4 watch\n%s\n\n' "$(cat watched.txt)" >>"$log"
+}
+
+diff() {
+  fixture orders
+  run gen
+  sed 's/^      icon aws:lambda$/      icon aws:ec2/; s/= queue .orders./= topic '"'orders'"'/' "$model" >old.c4
+  run diff old.c4
+  expect "diff exits 0" exits 0
+  expect "it shows what it was" prints '- terraform.sqsQueueOrders: topic "orders"'
+  expect "it shows what it is" prints '+ terraform.sqsQueueOrders: queue "orders"'
+  expect "it shows nothing else" prints "Elements: 0 added, 0 removed, 1 changed. Relations: 0 added, 0 removed, 0 changed."
+  run diff "$model"
+  expect "a diagram does not differ from itself" prints "The diagram does not change."
+}
+
 errors() {
   wrong() {
     local what=$1

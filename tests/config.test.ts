@@ -41,8 +41,49 @@ describe("parseConfig", () => {
       ]),
       title: new Map([["app.jobs", "注文キュー"]]),
       describe: new Map([["app", "注文 API"]]),
+      kinds: new Map(),
+      hide: new Set(),
+      out: undefined,
       minConfidence: "high",
     });
+  });
+
+  it("reads kinds, hide and out", () => {
+    const { kinds, hide, out } = parseConfig(
+      { kinds: { aws_iot_topic_rule: "queue", "a/b.c": "ai" }, hide: ["b", "a", "b"], out: "docs" },
+      FILE,
+    );
+    expect({ kinds, hide, out }).toEqual({
+      kinds: new Map([
+        ["a/b.c", "ai"],
+        ["aws_iot_topic_rule", "queue"],
+      ]),
+      hide: new Set(["b", "a"]),
+      out: "docs",
+    });
+  });
+
+  it("rejects a kind that is none, with the nearest", () => {
+    expect(failure({ kinds: { aws_x: "databse" } })).toMatch(
+      /^tf-likec4\.config\.ts sets kinds "aws_x" to "databse", which is no kind \(did you mean: database\?\)\.\nFix: Set it to one of ai, alarm, analytics, .*, workflow\.$/,
+    );
+    expect(failure({ kinds: { aws_x: "toString" } })).toContain('"toString", which is no kind.\n');
+    expect(failure({ kinds: { aws_x: 1 } })).toContain('sets kinds "aws_x" to a number.');
+  });
+
+  it("rejects a hide that is no array of strings, and an out that is no directory", () => {
+    expect(failure({ hide: "aws_x" })).toBe(
+      `${FILE} sets hide to a string.\n` +
+        'Fix: Set hide to an array of Terraform types and addresses, such as ["aws_ecr_repository"].',
+    );
+    expect(failure({ hide: ["a", 1] })).toContain(
+      "sets hide to an array with something else than strings.",
+    );
+    expect(failure({ out: "" })).toBe(
+      `${FILE} sets out to an empty string.\n` +
+        'Fix: Set out to the directory of model.c4, such as "architecture/generated", or leave it out.',
+    );
+    expect(failure({ out: null })).toContain("sets out to null.");
   });
 
   it("takes one plan without a name", () => {
@@ -93,7 +134,7 @@ describe("parseConfig", () => {
         '  "Title" (did you mean: title?)',
         '  "renam" (did you mean: rename?)',
         '  "zzz"',
-        "Fix: Use only plans, rename, title, describe, relations.",
+        "Fix: Use only plans, rename, title, describe, kinds, hide, out, relations.",
       ].join("\n"),
     );
     expect(failure({ relations: { minConfidense: "high" } })).toBe(

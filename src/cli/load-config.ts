@@ -22,7 +22,8 @@ export function asEsModule(config: string, dir: string): LoadHookSync {
     nextLoad(url, own(url) ? { ...context, format: "module-typescript" } : context);
 }
 
-export async function loadConfig(cwd: string, file: string | undefined): Promise<Config> {
+/** `time` counts the reads of a run that reads the file again: Node.js runs a module once for each URL. */
+export async function loadConfig(cwd: string, file: string | undefined, time = 0): Promise<Config> {
   const shown = file ?? CONFIG_FILE;
   const path = resolve(cwd, shown);
   if (!existsSync(path)) {
@@ -32,7 +33,7 @@ export async function loadConfig(cwd: string, file: string | undefined): Promise
       `Pass an existing file with --config, or leave --config out to read ${CONFIG_FILE} if it exists.`,
     );
   }
-  const url = pathToFileURL(path).href;
+  const url = `${pathToFileURL(path).href}${time === 0 ? "" : `?${time}`}`;
   const dir = pathToFileURL(cwd);
   const hooks = registerHooks({ load: asEsModule(url, `${dir.href}/`) });
   let module: { readonly default?: unknown };

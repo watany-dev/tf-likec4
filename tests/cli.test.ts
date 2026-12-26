@@ -99,10 +99,10 @@ describe("tf-likec4 gen", () => {
     }
     expect(messages).toHaveLength(5);
     expect(messages[0]).toBe(
-      `tf-likec4: error: expected the command gen, check or explain, got ""\n${USAGE}`,
+      `tf-likec4: error: expected a command, one of gen, check, watch, explain, diff, init, got ""\n${USAGE}`,
     );
     expect(messages[1]).toMatch(/got "lint"/);
-    expect(messages[2]).toMatch(/got "gen extra"/);
+    expect(messages[2]).toMatch(/gen takes no arguments, got "extra"/);
     for (const message of messages) expect(message.endsWith(USAGE)).toBe(true);
   });
   it.each([
@@ -123,20 +123,28 @@ describe("tf-likec4 gen", () => {
   });
   it("documents the commands and all options in the usage text", () => {
     expect(USAGE.split("\n")).toEqual([
-      "Usage: tf-likec4 <gen|check> [--plan [[<env>/]<root>=]<file>]... [--source [<root>=]<dir>]...",
-      "                             [--out <dir>] [--config <file>] [--verbose]",
+      "Usage: tf-likec4 <gen|check|watch> [--plan [[<env>/]<root>=]<file>]... [--source [<root>=]<dir>]...",
+      "                                   [--out <dir>] [--config <file>] [--verbose]",
       "       tf-likec4 <gen|check> --root <dir> [--out <dir>] [--verbose]",
       "       tf-likec4 explain <id> [<to>] [--plan ...] [--source ...] [--config <file>]",
       "       tf-likec4 explain <id> [<to>] --root <dir>",
+      "       tf-likec4 diff <old model.c4> [<new model.c4>] [--out <dir>]",
+      "       tf-likec4 init [--out <dir>]",
       "",
       "  gen               write model.c4 from the JSON of Terraform plans",
       "  check             exit 1 if model.c4 differs from what gen would write, or if a .c4 file",
       "                    in the parent of --out has LikeC4 errors; writes nothing",
+      "  watch             gen, and again after each change to a plan, a .tf file or the config file",
       "  explain <id>      print why an element, root module or resource is drawn, part of another",
       "                    box or hidden; <id> is a LikeC4 id or a Terraform address",
       "  explain <from> <to>",
       "                    print the kind, via, confidence and evidence of the relation from <from>",
       "                    to <to>; '<from> -> <to>' as one argument works too",
+      "  diff <old> [<new>]",
+      "                    print as Markdown the elements and relations that differ between two files",
+      "                    that gen wrote; <new> is the one in --out when left out, and an empty <old>",
+      "                    is a diagram of nothing",
+      "  init              write a config file and views.c4 to start from; leaves existing files alone",
       "  --plan <file>     what `terraform show -json <plan file>` wrote (default: plans in the config",
       "                    file, else plan.json). Repeat it for several root modules, each with its",
       "                    name, and an environment before the name for several environments:",
@@ -147,7 +155,8 @@ describe("tf-likec4 gen", () => {
       "                    with the plan.json of a Terraform plan; prefixes each line with the",
       "                    folder; exits with the highest exit code. explain takes the one such",
       "                    folder under <dir>, and prefixes no line",
-      "  --out <dir>       directory for model.c4 (default: architecture/generated)",
+      "  --out <dir>       directory for model.c4 (default: out in the config file, else",
+      "                    architecture/generated)",
       "  --config <file>   config file to read (default: tf-likec4.config.ts if it exists)",
       "  --verbose         also list each warning that a summary line counts",
     ]);
@@ -165,7 +174,9 @@ describe("tf-likec4 gen", () => {
       expect(await main(["deploy"])).toBe(2);
       expect(stdout.mock.calls).toEqual([[`${USAGE}\n`]]);
       expect(stderr.mock.calls).toEqual([
-        [`tf-likec4: error: expected the command gen, check or explain, got "deploy"\n${USAGE}\n`],
+        [
+          `tf-likec4: error: expected a command, one of gen, check, watch, explain, diff, init, got "deploy"\n${USAGE}\n`,
+        ],
       ]);
     } finally {
       stdout.mockRestore();
@@ -462,9 +473,9 @@ describe("tf-likec4 explain", () => {
   it("exits 2 without an id, with three, or with an id that matches nothing", async () => {
     const dir = directory({ "plan.json": planText(QUEUE) });
     expect((await cli(dir, "explain")).err).toEqual([
-      `tf-likec4: error: explain takes an id, or the two ends of a relation, got 0 arguments\n${USAGE}`,
+      `tf-likec4: error: explain takes an id, or the two ends of a relation, got ""\n${USAGE}`,
     ]);
-    expect((await cli(dir, "explain", "a", "b", "c")).err[0]).toContain("got 3 arguments");
+    expect((await cli(dir, "explain", "a", "b", "c")).err[0]).toContain('got "a b c"');
     const { code, out, err } = await cli(dir, "explain", "terraform.sqsQueueJob");
     expect({ code, out }).toEqual({ code: 2, out: [] });
     expect(err[0]).toMatch(
@@ -636,4 +647,163 @@ describe("tf-likec4 with a config file", () => {
 
 it("planText is the JSON of a plan", () => {
   expect(JSON.parse(planText(QUEUE))).toEqual(planJson({ modules: { "": QUEUE } }));
+});
+
+describe("out in the config file", () => {
+  const config = 'export default { out: "docs/c4" };\n';
+  it("is where gen writes and check reads, relative to the config file, unless --out says another", async () => {
+    const dir = directory({
+      "plan.json": planText(QUEUE),
+      "tf-likec4.config.ts": config,
+      "conf/a.config.ts": config,
+    });
+    expect((await cli(dir, "gen")).out).toEqual(["Wrote docs/c4/model.c4"]);
+    expect(await cli(dir, "check")).toEqual({
+      code: 0,
+      out: ["docs/c4/model.c4 is up to date"],
+      err: [],
+    });
+    expect((await cli(dir, "gen", "--out", "o")).out).toEqual(["Wrote o/model.c4"]);
+    expect((await cli(dir, "gen", "--config", "conf/a.config.ts")).out).toEqual([
+      "Wrote conf/docs/c4/model.c4",
+    ]);
+  });
+  it("can be absolute", async () => {
+    const to = directory();
+    const dir = directory({
+      "plan.json": planText(QUEUE),
+      "tf-likec4.config.ts": `export default { out: ${JSON.stringify(join(to, "o"))} };\n`,
+    });
+    await cli(dir, "gen");
+    expect(model(to, "o")).toContain("queue 'jobs'");
+  });
+  it("is each app's own under --root", async () => {
+    const dir = directory({
+      "a/plan.json": planText(QUEUE),
+      "a/tf-likec4.config.ts": config,
+      "b/plan.json": planText(QUEUE),
+    });
+    expect((await cli(dir, "gen", "--root", ".")).out).toEqual([
+      "a: Wrote docs/c4/model.c4",
+      `b: Wrote ${MODEL}`,
+    ]);
+  });
+});
+
+describe("tf-likec4 init", () => {
+  it("writes files that gen and check take as they are", async () => {
+    const dir = directory({ "plan.json": planText(QUEUE) });
+    expect(await cli(dir, "init")).toEqual({
+      code: 0,
+      out: ["Wrote tf-likec4.config.ts", "Wrote architecture/views.c4"],
+      err: [],
+    });
+    expect((await cli(dir, "gen")).code).toBe(0);
+    expect(await cli(dir, "check")).toEqual({
+      code: 0,
+      out: [`${MODEL} is up to date`],
+      err: [],
+    });
+  });
+  it("shows settings and hand-written LikeC4 that work once their marks are gone", async () => {
+    const dir = directory({
+      "plan.json": planText(
+        `${QUEUE}resource "aws_iot_topic_rule" "r" {\n  name = "r"\n}\nresource "aws_ecr_repository" "e" {}\n` +
+          'resource "aws_apigatewayv2_api" "shop" {}\n',
+      ),
+    });
+    await cli(dir, "init");
+    const uncommented = (file: string) =>
+      readFileSync(join(dir, file), "utf8").replaceAll(/^( *)\/\/ (?![A-Z]|are gone)/gm, "$1");
+    const settings = uncommented("tf-likec4.config.ts").replace(
+      / {2}plans: \{[^]*?\n {2}\},\n/,
+      "",
+    );
+    write(dir, {
+      "tf-likec4.config.ts": settings,
+      "architecture/views.c4": uncommented("architecture/views.c4").replace(/^\/\/$/gm, ""),
+    });
+    expect(settings).toContain("\n  rename: {");
+    expect((await cli(dir, "gen")).err).toEqual([]);
+    expect(model(dir)).toContain("jobs = queue 'Jobs' {");
+    expect(await cli(dir, "check")).toEqual({
+      code: 0,
+      out: [`${MODEL} is up to date`],
+      err: [],
+    });
+  });
+  it("leaves what exists as it is", async () => {
+    const dir = directory({ "tf-likec4.config.ts": "// mine\n" });
+    expect((await cli(dir, "init")).out).toEqual([
+      "tf-likec4.config.ts exists and is left as it is",
+      "Wrote architecture/views.c4",
+    ]);
+    expect(readFileSync(join(dir, "tf-likec4.config.ts"), "utf8")).toBe("// mine\n");
+  });
+  it("sets out for another directory, with views.c4 beside it", async () => {
+    const dir = directory({ "plan.json": planText(QUEUE) });
+    expect((await cli(dir, "init", "--out", "docs/c4")).out).toEqual([
+      "Wrote tf-likec4.config.ts",
+      "Wrote docs/views.c4",
+    ]);
+    expect((await cli(dir, "gen")).out).toEqual(["Wrote docs/c4/model.c4"]);
+  });
+  it("exits 2 when it cannot write", async () => {
+    const dir = directory({ architecture: "a file" });
+    const { code, err } = await cli(dir, "init");
+    expect(code).toBe(2);
+    expect(err.join("\n")).toMatch(
+      /^tf-likec4: error: Cannot write architecture\/views\.c4 \((?:EEXIST|ENOTDIR|ENOENT)\)\.\nFix: Run init in /,
+    );
+  });
+});
+
+describe("tf-likec4 diff", () => {
+  it("compares two files, or one with the model.c4 of the config file or --out", async () => {
+    const dir = directory({ "plan.json": planText(QUEUE), "empty.c4": "" });
+    await cli(dir, "gen");
+    const added =
+      "Elements: 1 added, 0 removed, 0 changed. Relations: 0 added, 0 removed, 0 changed.";
+    const { code, out, err } = await cli(dir, "diff", "empty.c4");
+    expect({ code, err }).toEqual({ code: 0, err: [] });
+    expect(out.join("\n")).toContain(added);
+    expect(out.join("\n")).toContain('+ terraform.sqsQueueJobs: queue "jobs", aws_sqs_queue.jobs');
+    expect((await cli(dir, "diff", MODEL)).out).toEqual(["The diagram does not change."]);
+    expect((await cli(dir, "diff", MODEL, "empty.c4")).out.join("\n")).toContain(
+      "0 added, 1 removed",
+    );
+    await cli(dir, "gen", "--out", "o");
+    write(dir, { "tf-likec4.config.ts": 'export default { out: "o" };\n', [MODEL]: "" });
+    expect((await cli(dir, "diff", "empty.c4")).out.join("\n")).toContain(added);
+    expect((await cli(dir, "diff", "empty.c4", "--out", "architecture/generated")).out).toEqual([
+      "The diagram does not change.",
+    ]);
+  });
+  it("exits 2 with a fix for a file that is not there", async () => {
+    const { code, err } = await cli(directory(), "diff", "gone.c4");
+    expect(code).toBe(2);
+    expect(err.join("\n")).toMatch(
+      /^tf-likec4: error: Cannot read gone\.c4 \(ENOENT\)\.\nFix: Pass two files that `tf-likec4 gen` wrote/,
+    );
+  });
+});
+
+describe("the arguments of each command", () => {
+  it.each([
+    [["gen", "x"], 'gen takes no arguments, got "x"'],
+    [["watch", "x"], 'watch takes no arguments, got "x"'],
+    [["init", "x"], 'init takes no arguments, got "x"'],
+    [["diff"], 'diff takes one or two files that gen wrote, got ""'],
+    [["diff", "a", "b", "c"], 'diff takes one or two files that gen wrote, got "a b c"'],
+    [["diff", "a", "--plan", "p"], "diff has no option --plan"],
+    [["diff", "a", "--verbose"], "diff has no option --verbose"],
+    [["init", "-r", "."], "init has no option --root"],
+    [["init", "--config", "c"], "init has no option --config"],
+    [["init", "--source", "c"], "init has no option --source"],
+    [["watch", "--root", "."], "watch takes one app, not --root"],
+  ])("%j is a usage error", async (args, message) => {
+    const { code, err } = await cli(directory(), ...args);
+    expect(code).toBe(2);
+    expect(err.join("\n")).toBe(`tf-likec4: error: ${message}\n${USAGE}`);
+  });
 });

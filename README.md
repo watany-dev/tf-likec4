@@ -29,22 +29,26 @@ npx tf-likec4 gen     # plan.json → architecture/generated/model.c4
 npx tf-likec4 check   # CI 向け。差分か LikeC4 のエラーがあれば終了コード 1
 ```
 
+`npx tf-likec4 init` は、設定ファイル（`tf-likec4.config.ts`）と手書き用の `architecture/views.c4` の雛形を作ります。どちらも無くても動き、すでにあるファイルは変えません。
+
 `plan.json` には秘密の値が入ることがあるので、コミットせず `.gitignore` に足してください。コミットするのは `model.c4` だけです。
 `model.c4` の改行はどの OS でも LF です。改行を変えて checkout する設定の Git では、`.gitattributes` に `*.c4 text eol=lf` を足してください。
 
 ## 使い方
 
 ```text
-tf-likec4 <gen|check> [--plan [[<env>/]<root>=]<file>]... [--source [<root>=]<dir>]...
-                      [--out <dir>] [--config <file>] [--verbose]
+tf-likec4 <gen|check|watch> [--plan [[<env>/]<root>=]<file>]... [--source [<root>=]<dir>]...
+                            [--out <dir>] [--config <file>] [--verbose]
 tf-likec4 <gen|check> --root <dir> [--out <dir>] [--verbose]
 tf-likec4 explain <id> [<to>] [--plan ...] [--source ...] [--config <file>]
 tf-likec4 explain <id> [<to>] --root <dir>
+tf-likec4 diff <古い model.c4> [<新しい model.c4>] [--out <dir>]
+tf-likec4 init [--out <dir>]
 
   --plan <file>     terraform show -json の出力（既定: 設定ファイルの plans、なければ plan.json）
   --source <dir>    root module の .tf のあるディレクトリ（既定: plan の隣にあればそれ）
   -r, --root <dir>  <dir> の下の plan.json をすべて見つけ、フォルダごとに gen・check する
-  --out <dir>       model.c4 を置くディレクトリ（既定: architecture/generated）
+  --out <dir>       model.c4 を置くディレクトリ（既定: 設定ファイルの out、なければ architecture/generated）
   --config <file>   読み込む設定ファイル（既定: tf-likec4.config.ts があればそれ）
   --verbose         まとめの行が数えた警告も 1 件ずつ出す
 ```
@@ -74,6 +78,20 @@ LikeC4 の CLI で描画できます（例: `npx likec4 start architecture`）�
 ```text
 tf-likec4: architecture/generated/model.c4 is out of date (first difference at line 32).
 Fix: Run `tf-likec4 gen` and commit the result.
+```
+
+### `watch`: 変更のたびに生成し直す
+
+`gen` を実行し、plan・`.tf`・設定ファイルが変わるたびに繰り返します。`npx likec4 start architecture` と並べて動かすと、図を見ながら設定やビューを直せます。
+`terraform plan` は実行しないので、`.tf` を変えたら plan を作り直してください。止めるのは Ctrl+C です。
+
+### `diff`: 図の何が変わったかを見る
+
+`gen` が書いた 2 つの `model.c4` を比べ、増えた・減った・変わった要素と関係を Markdown で出します。新しいほうを省くと、手元の `model.c4` です。
+
+```sh
+git show origin/main:architecture/generated/model.c4 > /tmp/main.c4
+npx tf-likec4 diff /tmp/main.c4
 ```
 
 ### `explain`: 矢印や要素が出た根拠を見る
@@ -134,6 +152,12 @@ export default defineConfig({
   // rename の後の ID → タイトル、説明文
   title: { "app.api": "Public API" },
   describe: { "app.api": "注文を受け付ける" },
+  // kind（色と形）を変える。キーは Terraform の型かアドレスで、アドレスが優先
+  kinds: { aws_iot_topic_rule: "queue" },
+  // 箱と、その関係を描かない。型かアドレス
+  hide: ["aws_ecr_repository"],
+  // model.c4 を置くディレクトリ。このファイルからの相対パス。--out が優先
+  out: "architecture/generated",
   // これより低い確度の関係を出さない。既定は "medium"
   relations: { minConfidence: "high" },
 });
@@ -159,6 +183,24 @@ plan は PR のブランチから作ります。資格情報の要る `terraform
 - run: terraform show -json tfplan > plan.json
 - run: npx tf-likec4 check
 ```
+
+このリポジトリは GitHub Action でもあります。`check` を実行し、PR が図の何を変えるかを job summary に出します。`comment: true` なら PR のコメントにも書き、次からは同じコメントを直します。
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write # comment: true のときだけ
+steps:
+  # checkout、npm ci、terraform plan、terraform show -json の後
+  - uses: watany-dev/tf-likec4@main
+    with:
+      comment: true
+      # args: --plan app=app.json --plan network=network.json
+      # model: architecture/generated/model.c4
+      # working-directory: infra
+```
+
+Action は、プロジェクトに入れた tf-likec4 を使います（`npx --no-install tf-likec4`。`command` で変えられます）。フォークからの PR ではトークンがコメントを書けないので、警告を出して summary だけにします。
 
 `plan.json` を artifact に上げると秘密の値も上がります。同じ job の中で使い切ってください。
 

@@ -36,6 +36,10 @@ export interface ExplainIndex {
   readonly undrawn: readonly Edge[];
   readonly minConfidence: Confidence;
   readonly blocks: readonly ExplainBlock[];
+  /** The boxes that `hide` leaves out. */
+  readonly hidden: ReadonlySet<ResourcePath>;
+  /** The config file, as messages show it. */
+  readonly config: string;
 }
 
 const RELATION = /^(.+?)\s*(?:-\[[^\]]*\]->|->)\s*(.+)$/;
@@ -62,7 +66,12 @@ function notFound(what: string, candidates: readonly string[]): InputError {
 const withoutKeys = (address: string) => address.replace(/\[(?:"(?:[^"\\]|\\.)*"|\d+)\]/g, "");
 
 export function explain(index: ExplainIndex, args: readonly string[]): readonly string[] {
-  const { roots, naming, relations, undrawn, blocks } = index;
+  const { roots, naming, relations, undrawn, hidden } = index;
+  const blocks = index.blocks.map((block) => ({
+    ...block,
+    boxes: block.boxes.filter((box) => !hidden.has(box)),
+    isHidden: block.boxes.some((box) => hidden.has(box)),
+  }));
   const ends: readonly End[] = roots.flatMap((root) => {
     const module = must(naming.modules.get(root.path));
     return [
@@ -98,7 +107,7 @@ export function explain(index: ExplainIndex, args: readonly string[]): readonly 
       ({ id }) => id,
     );
 
-  const findBlock = (query: string): ExplainBlock | undefined => {
+  const findBlock = (query: string): (typeof blocks)[number] | undefined => {
     const address = withoutKeys(query);
     return only(
       query,
@@ -196,11 +205,19 @@ export function explain(index: ExplainIndex, args: readonly string[]): readonly 
     ];
   };
 
-  const fateOf = ({ path, role, type, environments, boxes }: ExplainBlock): string => {
+  const fateOf = ({
+    path,
+    role,
+    type,
+    environments,
+    boxes,
+    isHidden,
+  }: (typeof blocks)[number]): string => {
     if (environments.length === 0)
       return "not drawn: no plan has an instance of it (count or for_each)";
     if (role === "provider") return "not drawn: only resources of the aws provider are";
     if (role === "hide") return `not drawn: ${type} is no box; IAM becomes relations`;
+    if (boxes.length === 0 && isHidden) return `not drawn: hide in ${index.config} names its box`;
     if (boxes.length === 0) return "not drawn: what it belongs to is in no plan";
     const ids = boxes.map(idOf).join(", ");
     if (boxes.includes(path)) return `drawn as: ${ids}`;
@@ -209,7 +226,7 @@ export function explain(index: ExplainIndex, args: readonly string[]): readonly 
       : `drawn in: ${ids}, the only one that uses it`;
   };
 
-  const explainBlock = (block: ExplainBlock): readonly string[] => [
+  const explainBlock = (block: (typeof blocks)[number]): readonly string[] => [
     `resource ${block.address}`,
     `  type: ${block.type}`,
     `  root: ${block.root}`,

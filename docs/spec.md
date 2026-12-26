@@ -16,17 +16,18 @@ Terraform の plan から LikeC4 のモデルを生成し、インフラの変�
 
 処理は一方向で、I/O は最初と最後だけにある。
 
-| 段     | ファイル                                                   | 役割                                                                                       |
-| ------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| 読む   | `src/cli/load.ts`、`discover.ts`、`load-config.ts`         | plan の JSON、`.tf`、設定ファイルを読む                                                    |
-| plan   | `src/core/plan.ts`                                         | plan の書式の検査、module・ブロック・インスタンスの取り出し                                |
-| `.tf`  | `src/core/hcl.ts`、`source.ts`                             | HCL の構文解析、plan と食い違わない部分だけを式の出どころにする                            |
-| 評価   | `src/core/evaluate.ts`、`functions.ts`、`value.ts`         | 変数・`locals`・出力・`for_each`・関数をインスタンスごとに解き、値か、参照先を持つ値にする |
-| グラフ | `src/core/graph.ts`、`names.ts`                            | 値が指すリソースを、参照・ARN・名前から探す。`terraform_remote_state` をまたぐ             |
-| 箱     | `src/core/registry.ts`、`boxes.ts`、`fold.ts`              | どのリソースが箱になり、どれがどの箱に入るか                                               |
-| 推論   | `src/core/infer-*.ts`、`relation-rules.ts`、`relations.ts` | 関係と根拠、向きごとに1本にまとめる                                                        |
-| 出力   | `src/core/naming.ts`、`placement.ts`、`rows.ts`、`emit.ts` | ID・タイトル、VPC の枠、`model.c4` の文字列                                                |
-| 書く   | `src/cli/write.ts`、`validate-workspace.ts`、`main.ts`     | `gen`・`check`・`explain`                                                                  |
+| 段     | ファイル                                                                      | 役割                                                                                       |
+| ------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 読む   | `src/cli/load.ts`、`discover.ts`、`load-config.ts`                            | plan の JSON、`.tf`、設定ファイルを読む                                                    |
+| plan   | `src/core/plan.ts`                                                            | plan の書式の検査、module・ブロック・インスタンスの取り出し                                |
+| `.tf`  | `src/core/hcl.ts`、`source.ts`                                                | HCL の構文解析、plan と食い違わない部分だけを式の出どころにする                            |
+| 評価   | `src/core/evaluate.ts`、`functions.ts`、`value.ts`                            | 変数・`locals`・出力・`for_each`・関数をインスタンスごとに解き、値か、参照先を持つ値にする |
+| グラフ | `src/core/graph.ts`、`names.ts`                                               | 値が指すリソースを、参照・ARN・名前から探す。`terraform_remote_state` をまたぐ             |
+| 箱     | `src/core/registry.ts`、`boxes.ts`、`fold.ts`                                 | どのリソースが箱になり、どれがどの箱に入るか                                               |
+| 推論   | `src/core/infer-*.ts`、`relation-rules.ts`、`relations.ts`                    | 関係と根拠、向きごとに1本にまとめる                                                        |
+| 設定   | `src/core/config.ts`、`overrides.ts`                                          | 設定の検査、`kinds` と `hide` を箱に当てる                                                 |
+| 出力   | `src/core/naming.ts`、`placement.ts`、`rows.ts`、`emit.ts`                    | ID・タイトル、VPC の枠、`model.c4` の文字列                                                |
+| 書く   | `src/cli/write.ts`、`validate-workspace.ts`、`main.ts`、`watch.ts`、`init.ts` | `gen`・`check`・`watch`・`explain`・`diff`・`init`                                         |
 
 ## 3. 入力
 
@@ -108,6 +109,14 @@ ID は module 呼び出し・型・名前から作る（`module.api.aws_lambda_f
 
 コマンドとオプションは README の「使い方」。終了コードは成功0、`check` の差分と LikeC4 のエラー1、入力と使い方の誤り2。内部エラーは握りつぶさず stack trace を出して落ちる。
 設定ファイルは `tf-likec4.config.ts`（Node の型の除去で読む）。未知のキーと、何も指さないキーは、近い候補を示してエラーにする。
+
+- `kinds` と `hide` のキーは、箱の Terraform の型か、`rename` と同じアドレス。付属や共有で箱に入ったものは指せない。同じ箱に型とアドレスの両方が当たれば、アドレスを使う。
+- `hide` は推論の後で箱を外す。隠した箱に入っていたものは、`explain` が `not drawn: hide in …` と言う。隠した箱を通る関係を、その先につなぎ直しはしない。
+- `out` と `plans` は設定ファイルからの相対パス。`--out`・`--plan` が優先する。
+- `watch` は読んだファイルの更新時刻と大きさを0.3秒ごとに見て、変化が止まってから `gen` を繰り返す。OS の通知は使わない。設定ファイルが import するほかのファイルの変更には気づかない。
+- `diff` は `gen` が書いた形だけを読む。差があっても終了コードは0。
+- GitHub Action（`action.yml`）は `check` と `diff` を呼ぶだけで、終了コードは `check` のもの。PR の base の `model.c4` と、checkout した `model.c4` を比べる。
+
 npm の公開 API は `defineConfig` と設定の型だけで、生成器の関数は公開しない。
 
 ## 9. 非機能要件
@@ -119,7 +128,8 @@ npm の公開 API は `defineConfig` と設定の型だけで、生成器の関�
 ## 10. ロードマップ
 
 - **v0.1**: この文書の範囲。
-- 次の候補: npm への公開、他の provider の箱（関係なし）、`aws_cloudformation_stack` の中身、GitHub Action。どれも未着手で、順番も決めていない。
+- 次の候補: npm への公開、他の provider の箱（関係なし）、`aws_cloudformation_stack` の中身。どれも未着手で、順番も決めていない。
+- cdk-likec4 のロードマップのうち作らないもの: ヒント API（Terraform には construct の metadata にあたるものがない。設定ファイルの `rename`・`title`・`describe`・`kinds`・`hide` で足りる）、`fold.maxDepth`（箱は入れ子にならず、枠は `module` の呼び出しに従う）、`maskAccountId: false`（account ID を必ず隠す規則に反する）。
 
 ## 11. 知られている限界
 

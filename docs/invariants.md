@@ -39,6 +39,9 @@
 | INV-26 | `--root` は、各フォルダで単体実行したのと同じ `model.c4` と行を出し、ほかに何も書かない。`node_modules`、`.` で始まるディレクトリ、シンボリックリンクの先、plan でない `plan.json` を数えない。 | discover.pbt.test.ts、cli.pbt.test.ts                   |
 | INV-27 | `explain` は、すべての要素と関係について `model.c4` と同じ kind・via・確度・根拠を言い、すべての `resource` ブロックの行き先を1回ずつ言う。                                                     | explain.pbt.test.ts、config.pbt.test.ts                 |
 | INV-28 | `check` の `Fix:` の行は、パスにどんな文字があっても、シェルでそのまま動く同じ入力の `gen` のコマンド。                                                                                         | cli.pbt.test.ts                                         |
+| INV-29 | `kinds` は、指した箱の kind だけを変える。ほかの箱と、すべての関係は変わらない。                                                                                                                | config.pbt.test.ts                                      |
+| INV-30 | `hide` は、指した箱とその関係を、モデル・ビュー・デプロイ図のすべてから外し、ほかの箱と関係を変えない。                                                                                         | config.pbt.test.ts                                      |
+| INV-31 | `diff` は、2つの `model.c4` の片方にしかないか、中身の違う要素と関係を、それぞれちょうど1回ずつ言い、ほかには何も言わない。                                                                     | model-diff.pbt.test.ts                                  |
 
 ## 範囲と再現
 

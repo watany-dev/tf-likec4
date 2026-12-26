@@ -39,7 +39,7 @@ Terraform は `plan:*`・`aws-schema:update`・`terraform-values:*` だけに要
 ```sh
 npm ci
 npm run formal:install
-npm run check        # typecheck/lint/format/trace/unit+PBT/verify:fold/validate/formal/build/build:cli
+npm run check        # typecheck/lint/format/trace/unit+PBT/verify:fold/validate/formal/build/build:cli/verify:cli
 npm run pack:smoke   # npm pack の tarball を別ディレクトリに入れて型検査と gen/check
 npm run perf         # 1,000リソース超の合成 plan で gen を測り、中央値が5秒を超えるか、3倍の大きさで4倍を超えて伸びたら失敗
 npm run diagram:export
@@ -77,7 +77,7 @@ bin/tf-likec4.ts              CLI の薄い入口
 lib/                          build:cli の出力 (npm に載せる CLI、コミットしない)
 src/core/                     I/O なしの生成器。段ごとの分担は docs/spec.md の「全体構成」
 src/index.ts                  パッケージの入口。設定ファイル用の defineConfig
-src/cli/                      plan・.tf・設定ファイルの読み込み、plan の探索、model.c4 の読み書き、LikeC4 ワークスペースの検証、gen・check・explain
+src/cli/                      plan・.tf・設定ファイルの読み込み、plan の探索、model.c4 の読み書き、LikeC4 ワークスペースの検証、各コマンド
 fixtures/<name>/*.tf          サンプルの Terraform 構成 (資格情報も data の問い合わせもなしで plan できる)
 fixtures/<name>/plan.json     本物の Terraform が書いた plan (値はすべて架空)
 fixtures/<name>/expected/     生成済み期待図 model.c4 (1 fixture = 1 LikeC4 workspace)
@@ -90,6 +90,7 @@ tests/aws-schema.json         AWS provider のリソースの型と属性の名�
 tests/terraform-values.json   固定した式の Terraform の答え (terraform-values:update)
 scripts/                      INV trace、mutation の shard 分割と統合、fold の全探索、fixture の plan、ゴールデン再生成、gen の性能計測、LikeC4 validate/DOT、SVG/PNG export、npm pack の smoke test
 scripts/browser/              ブラウザで動くコードを含むスクリプト (DOM の型を使うので tsconfig を分ける)
+action.yml、action/run.sh     利用者の PR で check と diff を回す GitHub Action
 formal/                       別 npm/lock/tsconfig の tla-ts 仕様
 web/                          Vite+ の最小説明ページ
 docs/spec.md                  CLI の仕様とロードマップ
@@ -100,30 +101,31 @@ docs/invariants.md            INV の契約
 
 ## 全コマンド
 
-| コマンド                                            | 内容                                                                                                            |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `npm run dev` / `npm run build` / `npm run preview` | 説明ページの dev server / dist に生成 / 表示                                                                    |
-| `npm run build:cli`                                 | 公開用の CLI を `lib/` に出力（`tsc -p tsconfig.build.json`、前回の `lib/` は消す）                             |
-| `npm run pack:smoke`                                | `npm pack` の tarball を repo 外の空のディレクトリに入れ、設定の型検査と `gen`/`check` を実行（要ネットワーク） |
-| `npm run cli -- <gen\|check\|explain> ...`          | 開発中の CLI を `tsx` で実行                                                                                    |
-| `npm run golden:update`                             | 全 fixture の `expected/model.c4` を CLI で再生成                                                               |
-| `npm run plan:update` / `npm run plan:check`        | 全 fixture を本物の Terraform で plan し、`plan.json` を書く / 比べる（`-- <fixture>` で絞る）                  |
-| `npm run aws-schema:update`                         | AWS provider のスキーマから `tests/aws-schema.json` を再生成                                                    |
-| `npm run terraform-values:update`                   | `tests/expressions.ts` の式の答えを `terraform console` で再生成                                                |
-| `npm run terraform-values:check`                    | ランダムな式で、評価器の答えと Terraform の答えを比べる（`-- <個数>`、`FC_SEED` で種を固定）                    |
-| `npm run perf`                                      | build:cli の後、合成 plan の `gen` を5回ずつ測る（`-- <回数>`）                                                 |
-| `npm run typecheck` / `npm run lint`                | strict tsc / `vp lint`（Oxlint + type-aware）                                                                   |
-| `npm run format` / `npm run format:check`           | Oxfmt の書き込み / チェック                                                                                     |
-| `npm run trace`                                     | docs の INV の番号（重複・抜け）と PBT テスト名の対応                                                           |
-| `npm run verify:fold`                               | 共有設定の畳み込みの有界全探索 (INV-17) + negative control                                                      |
-| `npm test`                                          | unit + ゴールデン + PBT + coverage (src 全体95%以上)                                                            |
-| `npm run test:watch` / `npm run test:pbt`           | watch / PBT のみ                                                                                                |
-| `npm run diagram:validate`                          | 各 `fixtures/*/expected` を `likec4 validate`                                                                   |
-| `npm run diagram:export`                            | 各 fixture の LikeC4 DOT + SVG を `diagrams/<name>/` に生成（WASM Graphviz 表現）                               |
-| `npm run diagram:png`                               | 各 fixture の view を LikeC4 の UI で描画し、AWS アイコン付き PNG を `diagrams/<name>/` に生成                  |
-| `npm run formal:install` / `npm run formal:check`   | 独立 formal の `npm ci` / 型検査 + 全状態モデル検査 + negative control                                          |
-| `npm run mutation`                                  | Stryker（既定は src 全体、incremental）、90%以上。`--mutate <files>` で絞り、`--force` で全 mutant を測り直す   |
-| `npm run check`                                     | typecheck → lint → format → trace → test → verify:fold → validate → formal → build → build:cli                  |
+| コマンド                                            | 内容                                                                                                                          |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev` / `npm run build` / `npm run preview` | 説明ページの dev server / dist に生成 / 表示                                                                                  |
+| `npm run build:cli`                                 | 公開用の CLI を `lib/` に出力（`tsc -p tsconfig.build.json`、前回の `lib/` は消す）                                           |
+| `npm run pack:smoke`                                | `npm pack` の tarball を repo 外の空のディレクトリに入れ、設定の型検査と `gen`/`check` を実行（要ネットワーク）               |
+| `npm run cli -- <コマンド> ...`                     | 開発中の CLI を `tsx` で実行                                                                                                  |
+| `npm run golden:update`                             | 全 fixture の `expected/model.c4` を CLI で再生成                                                                             |
+| `npm run plan:update` / `npm run plan:check`        | 全 fixture を本物の Terraform で plan し、`plan.json` を書く / 比べる（`-- <fixture>` で絞る）                                |
+| `npm run aws-schema:update`                         | AWS provider のスキーマから `tests/aws-schema.json` を再生成                                                                  |
+| `npm run terraform-values:update`                   | `tests/expressions.ts` の式の答えを `terraform console` で再生成                                                              |
+| `npm run terraform-values:check`                    | ランダムな式で、評価器の答えと Terraform の答えを比べる（`-- <個数>`、`FC_SEED` で種を固定）                                  |
+| `npm run perf`                                      | build:cli の後、合成 plan の `gen` を5回ずつ測る（`-- <回数>`）                                                               |
+| `npm run typecheck` / `npm run lint`                | strict tsc / `vp lint`（Oxlint + type-aware）                                                                                 |
+| `npm run format` / `npm run format:check`           | Oxfmt の書き込み / チェック                                                                                                   |
+| `npm run trace`                                     | docs の INV の番号（重複・抜け）と PBT テスト名の対応                                                                         |
+| `npm run verify:fold`                               | 共有設定の畳み込みの有界全探索 (INV-17) + negative control                                                                    |
+| `npm test`                                          | unit + ゴールデン + PBT + coverage (src 全体95%以上)                                                                          |
+| `npm run test:watch` / `npm run test:pbt`           | watch / PBT のみ                                                                                                              |
+| `npm run diagram:validate`                          | 各 `fixtures/*/expected` を `likec4 validate`                                                                                 |
+| `npm run diagram:export`                            | 各 fixture の LikeC4 DOT + SVG を `diagrams/<name>/` に生成（WASM Graphviz 表現）                                             |
+| `npm run diagram:png`                               | 各 fixture の view を LikeC4 の UI で描画し、AWS アイコン付き PNG を `diagrams/<name>/` に生成                                |
+| `npm run formal:install` / `npm run formal:check`   | 独立 formal の `npm ci` / 型検査 + 全状態モデル検査 + negative control                                                        |
+| `npm run mutation`                                  | Stryker（既定は src 全体、incremental）、90%以上。`--mutate <files>` で絞り、`--force` で全 mutant を測り直す                 |
+| `npm run verify:cli`                                | ビルドした CLI を使い捨てのフォルダで動かし、全機能の出力・終了コード・書かれたファイルを確かめる（先に `npm run build:cli`） |
+| `npm run check`                                     | typecheck → lint → format → trace → test → verify:fold → validate → formal → build → build:cli → verify:cli                   |
 
 `npm pack`・`npm publish` は `prepack` で `build:cli` を実行する。実行時の依存はなく、`likec4` は `check` だけが使う peerDependency にする。
 

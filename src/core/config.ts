@@ -3,7 +3,9 @@ import { InputError } from "./errors.js";
 import type { Edge } from "./ir.js";
 import { must } from "./must.js";
 import { CONTROL_CHARACTERS, RESERVED_IDS } from "./naming.js";
-import { keyLines } from "./nearest.js";
+import { keyLines, nearest } from "./nearest.js";
+import { KIND_STYLES } from "./registry.js";
+import type { ElementKind } from "./registry.js";
 
 export type Confidence = Edge["confidence"];
 
@@ -28,6 +30,12 @@ export interface UserConfig {
   readonly title?: Readonly<Record<string, string>>;
   /** Descriptions by LikeC4 id after `rename`: `<module>` or `<module>.<element>`. */
   readonly describe?: Readonly<Record<string, string>>;
+  /** Kinds by Terraform type, such as `aws_iot_topic_rule`, or by address as in `rename`, which wins. */
+  readonly kinds?: Readonly<Record<string, ElementKind>>;
+  /** Boxes to leave out with their relations, by Terraform type or by address as in `rename`. */
+  readonly hide?: readonly string[];
+  /** The directory of model.c4 when the command line names none, relative to the config file. */
+  readonly out?: string;
   readonly relations?: {
     /** Relations below this confidence stay out of model.c4. Default `"medium"`. */
     readonly minConfidence?: Confidence;
@@ -58,6 +66,10 @@ export interface Config {
   readonly rename: ReadonlyMap<string, Rename>;
   readonly title: ReadonlyMap<string, string>;
   readonly describe: ReadonlyMap<string, string>;
+  readonly kinds: ReadonlyMap<string, ElementKind>;
+  readonly hide: ReadonlySet<string>;
+  /** As the config file has it. */
+  readonly out: string | undefined;
   readonly minConfidence: Confidence;
 }
 
@@ -67,10 +79,13 @@ export const DEFAULT_CONFIG: Config = {
   rename: new Map(),
   title: new Map(),
   describe: new Map(),
+  kinds: new Map(),
+  hide: new Set(),
+  out: undefined,
   minConfidence: "medium",
 };
 
-const KEYS = ["plans", "rename", "title", "describe", "relations"] as const;
+const KEYS = ["plans", "rename", "title", "describe", "kinds", "hide", "out", "relations"] as const;
 const RELATIONS_KEYS = ["minConfidence"];
 // LikeC4's IdTerminal reads _ before a digit too, but not after a dot, so a relation from another
 // module or an instanceOf could not reference such an id: a letter, or _ before a letter, then letters,
@@ -164,6 +179,43 @@ function parseRename(file: string, key: string, value: string): Rename {
   return { module, id };
 }
 
+const isKind = (value: string): value is ElementKind => Object.hasOwn(KIND_STYLES, value);
+
+function parseKinds(file: string, value: unknown): ReadonlyMap<string, ElementKind> {
+  const kinds = new Map<string, ElementKind>();
+  for (const [key, kind] of [...strings(file, "kinds", value)].sort(byKey)) {
+    if (!isKind(kind)) {
+      const known = Object.keys(KIND_STYLES).sort();
+      const [near] = nearest(kind, known);
+      throw new InputError(
+        `${file} sets kinds ${JSON.stringify(key)} to ${JSON.stringify(kind)}, which is no kind` +
+          `${near === undefined ? "" : ` (did you mean: ${near}?)`}.`,
+        `Set it to one of ${known.join(", ")}.`,
+      );
+    }
+    kinds.set(key, kind);
+  }
+  return kinds;
+}
+
+function parseHide(file: string, value: unknown): ReadonlySet<string> {
+  if (value === undefined) return new Set();
+  if (!Array.isArray(value) || !value.every((each): each is string => typeof each === "string"))
+    throw new InputError(
+      `${file} sets hide to ${Array.isArray(value) ? "an array with something else than strings" : what(value)}.`,
+      'Set hide to an array of Terraform types and addresses, such as ["aws_ecr_repository"].',
+    );
+  return new Set(value);
+}
+
+function parseOut(file: string, value: unknown): string | undefined {
+  if (value === undefined || (typeof value === "string" && value !== "")) return value;
+  throw new InputError(
+    `${file} sets out to ${value === "" ? "an empty string" : what(value)}.`,
+    'Set out to the directory of model.c4, such as "architecture/generated", or leave it out.',
+  );
+}
+
 function parseMinConfidence(file: string, value: unknown): Confidence {
   if (value === undefined) return DEFAULT_CONFIG.minConfidence;
   if (!isPlainObject(value))
@@ -238,6 +290,9 @@ export function parseConfig(value: unknown, file: string): Config {
     ),
     title: texts(file, "title", value.title),
     describe: texts(file, "describe", value.describe),
+    kinds: parseKinds(file, value.kinds),
+    hide: parseHide(file, value.hide),
+    out: parseOut(file, value.out),
     minConfidence: parseMinConfidence(file, value.relations),
   };
 }

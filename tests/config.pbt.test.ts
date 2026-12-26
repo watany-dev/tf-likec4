@@ -4,6 +4,8 @@ import { FIXTURE_NAMES } from "../fixtures/fixtures.js";
 import { CONFIDENCES, parseConfig } from "../src/core/config.js";
 import { InputError } from "../src/core/errors.js";
 import type { PlanInput } from "../src/core/index.js";
+import { KIND_STYLES } from "../src/core/registry.js";
+import type { ElementKind } from "../src/core/registry.js";
 import { appOf, render, styleOf } from "./apps.js";
 import { explainViolations } from "./explain-contract.js";
 import { inputsOf } from "./fixture-inputs.js";
@@ -53,6 +55,37 @@ function writtenIn(model: string): Written {
     else ids.set(`${root}/${path}`, `${module}.${element}`);
   }
   return { ids };
+}
+
+interface Box {
+  readonly id: string;
+  readonly kind: string;
+  readonly type: string;
+}
+
+/** The boxes of a model.c4 by `<root>/<address>`, and its relations with full ids, read without src. */
+function drawnIn(model: string) {
+  const boxes = new Map<string, Box>();
+  const relations: { from: string; to: string; kind: string }[] = [];
+  let root = "";
+  let module = "";
+  let box = { id: "", kind: "" };
+  for (const line of model.slice(0, model.indexOf("\ndeployment {")).split("\n")) {
+    module = /^ {2}(\w+) = module '/.exec(line)?.[1] ?? module;
+    root = /^ +tfRoot '(.*)'$/.exec(line)?.[1] ?? root;
+    const [, id, kind = ""] = /^ {4}(\w+) = (\w+) '/.exec(line) ?? [];
+    if (id !== undefined) box = { id: `${module}.${id}`, kind };
+    const address = /^ +tfAddress '(.*)'$/.exec(line)?.[1];
+    if (address !== undefined)
+      boxes.set(`${root}/${address}`, {
+        ...box,
+        type: address.split(".").at(-2) as string,
+      });
+    const [, from, how = "", to = ""] = /^ +(\S+) -\[(\w+)\]-> (\S+) \{$/.exec(line) ?? [];
+    const full = (end: string) => (end.includes(".") ? end : `${module}.${end}`);
+    if (from !== undefined) relations.push({ from: full(from), to: full(to), kind: how });
+  }
+  return { boxes, relations };
 }
 
 /**
@@ -266,6 +299,83 @@ describe("config invariants", () => {
     );
   });
 
+  /** Some of the boxes, by address, and by type when all of its boxes are among them. */
+  const someBoxesArb = (inputs: Inputs) => {
+    const { boxes } = drawnIn(generate(inputs).model);
+    return fc
+      .record({ paths: fc.subarray([...boxes.keys()]), types: fc.boolean() })
+      .map(({ paths, types }) => {
+        const typeOf = (path: string) => (boxes.get(path) as Box).type;
+        const ofType = (type: string) => [...boxes.keys()].filter((each) => typeOf(each) === type);
+        const keys = new Set(
+          paths.map((path) =>
+            types && ofType(typeOf(path)).every((each) => paths.includes(each))
+              ? typeOf(path)
+              : path,
+          ),
+        );
+        return { inputs, paths, keys: [...keys] };
+      });
+  };
+
+  it("INV-29: kinds changes the kind of the boxes that it names, and no other box or relation", () => {
+    fc.assert(
+      fc.property(
+        inputsArb.chain(someBoxesArb),
+        fc.constantFrom(...(Object.keys(KIND_STYLES) as ElementKind[])),
+        ({ inputs, paths, keys }, kind) => {
+          const plain = drawnIn(generate(inputs).model);
+          const config = parseConfig(
+            { kinds: Object.fromEntries(keys.map((key) => [key, kind])) },
+            FILE,
+          );
+          const changed = drawnIn(generate(inputs, config).model);
+          expect(changed.relations).toEqual(plain.relations);
+          expect(changed.boxes).toEqual(
+            new Map(
+              [...plain.boxes].map(([path, box]) => [
+                path,
+                paths.includes(path) ? { ...box, kind } : box,
+              ]),
+            ),
+          );
+        },
+      ),
+    );
+  });
+
+  it("INV-30: hide leaves out the boxes that it names and their relations everywhere, and nothing else", () => {
+    fc.assert(
+      fc.property(inputsArb.chain(someBoxesArb), ({ inputs, paths, keys }) => {
+        const plain = drawnIn(generate(inputs).model);
+        const config = parseConfig({ hide: keys }, FILE);
+        const { model } = generate(inputs, config);
+        const rest = drawnIn(model);
+        const hidden = paths.map((path) => (plain.boxes.get(path) as Box).id);
+        expect(rest.boxes).toEqual(
+          new Map([...plain.boxes].filter(([path]) => !paths.includes(path))),
+        );
+        expect(rest.relations).toEqual(
+          plain.relations.filter(({ from, to }) => !hidden.includes(from) && !hidden.includes(to)),
+        );
+        const words = new Set(model.split(/[^\w.]+/));
+        expect(hidden.filter((id) => words.has(id))).toEqual([]);
+      }),
+    );
+  });
+
+  it("INV-27: explain says what model.c4 does with kinds and hide", () => {
+    fc.assert(
+      fc.property(appsArb.chain(someBoxesArb), fc.boolean(), (named, isHide) => {
+        const { inputs, keys } = named;
+        const settings = isHide
+          ? { hide: keys }
+          : { kinds: Object.fromEntries(keys.map((key) => [key, "queue"])) };
+        expect(explainViolations(inputs, parseConfig(settings, FILE))).toEqual([]);
+      }),
+    );
+  });
+
   it("INV-21: the order of the config's keys changes neither the output nor an error, and no settings are those of no config", () => {
     const arb = inputsArb.chain((inputs) =>
       renamedArb(inputs).chain(({ rename, expected }) => {
@@ -295,7 +405,15 @@ describe("config invariants", () => {
           }
         };
         expect(outcome(reversed(config))).toBe(outcome(config));
-        const empty = { rename: {}, title: {}, describe: {}, relations: {}, plans: {} };
+        const empty = {
+          rename: {},
+          title: {},
+          describe: {},
+          kinds: {},
+          hide: [],
+          relations: {},
+          plans: {},
+        };
         expect(outcome(empty)).toBe(generate(inputs).model);
       }),
     );
