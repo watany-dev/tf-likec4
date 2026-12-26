@@ -1,0 +1,1505 @@
+{
+ "format_version": "1.2",
+ "terraform_version": "1.17.3",
+ "planned_values": {
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_appsync_datasource.chat",
+     "mode": "managed",
+     "type": "aws_appsync_datasource",
+     "name": "chat",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "description": null,
+      "dynamodb_config": [],
+      "elasticsearch_config": [],
+      "event_bridge_config": [],
+      "http_config": [],
+      "lambda_config": [
+       {}
+      ],
+      "name": "chat",
+      "opensearchservice_config": [],
+      "region": "ap-northeast-1",
+      "relational_database_config": [],
+      "type": "AWS_LAMBDA"
+     },
+     "sensitive_values": {
+      "dynamodb_config": [],
+      "elasticsearch_config": [],
+      "event_bridge_config": [],
+      "http_config": [],
+      "lambda_config": [
+       {}
+      ],
+      "opensearchservice_config": [],
+      "relational_database_config": []
+     }
+    },
+    {
+     "address": "aws_appsync_datasource.conversations",
+     "mode": "managed",
+     "type": "aws_appsync_datasource",
+     "name": "conversations",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "description": null,
+      "dynamodb_config": [
+       {
+        "delta_sync_config": [],
+        "table_name": "conversations",
+        "use_caller_credentials": null,
+        "versioned": null
+       }
+      ],
+      "elasticsearch_config": [],
+      "event_bridge_config": [],
+      "http_config": [],
+      "lambda_config": [],
+      "name": "conversations",
+      "opensearchservice_config": [],
+      "region": "ap-northeast-1",
+      "relational_database_config": [],
+      "type": "AMAZON_DYNAMODB"
+     },
+     "sensitive_values": {
+      "dynamodb_config": [
+       {
+        "delta_sync_config": []
+       }
+      ],
+      "elasticsearch_config": [],
+      "event_bridge_config": [],
+      "http_config": [],
+      "lambda_config": [],
+      "opensearchservice_config": [],
+      "relational_database_config": []
+     }
+    },
+    {
+     "address": "aws_appsync_graphql_api.chat",
+     "mode": "managed",
+     "type": "aws_appsync_graphql_api",
+     "name": "chat",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "additional_authentication_provider": [],
+      "api_type": "GRAPHQL",
+      "authentication_type": "AMAZON_COGNITO_USER_POOLS",
+      "enhanced_metrics_config": [],
+      "introspection_config": "ENABLED",
+      "lambda_authorizer_config": [],
+      "log_config": [],
+      "merged_api_execution_role_arn": null,
+      "name": "chat",
+      "openid_connect_config": [],
+      "query_depth_limit": 0,
+      "region": "ap-northeast-1",
+      "resolver_count_limit": 0,
+      "schema": "type Query { chat(id: ID!): String }",
+      "tags": null,
+      "user_pool_config": [
+       {
+        "app_id_client_regex": null,
+        "default_action": "ALLOW"
+       }
+      ],
+      "visibility": "GLOBAL",
+      "xray_enabled": null
+     },
+     "sensitive_values": {
+      "additional_authentication_provider": [],
+      "enhanced_metrics_config": [],
+      "lambda_authorizer_config": [],
+      "log_config": [],
+      "openid_connect_config": [],
+      "tags_all": {},
+      "uris": {},
+      "user_pool_config": [
+       {}
+      ]
+     }
+    },
+    {
+     "address": "aws_appsync_resolver.chat",
+     "mode": "managed",
+     "type": "aws_appsync_resolver",
+     "name": "chat",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "caching_config": [],
+      "code": null,
+      "data_source": "chat",
+      "field": "chat",
+      "kind": "UNIT",
+      "max_batch_size": null,
+      "pipeline_config": [],
+      "region": "ap-northeast-1",
+      "request_template": "{}",
+      "response_template": "$util.toJson($ctx.result)",
+      "runtime": [],
+      "sync_config": [],
+      "type": "Query"
+     },
+     "sensitive_values": {
+      "caching_config": [],
+      "pipeline_config": [],
+      "runtime": [],
+      "sync_config": []
+     }
+    },
+    {
+     "address": "aws_bedrockagent_agent.assistant",
+     "mode": "managed",
+     "type": "aws_bedrockagent_agent",
+     "name": "assistant",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "agent_name": "assistant",
+      "customer_encryption_key_arn": null,
+      "description": null,
+      "foundation_model": "anthropic.claude-sonnet-4-5-20250929-v1:0",
+      "guardrail_configuration": null,
+      "instruction": "Answer questions about the documents of the customer, and say so when they have no answer.",
+      "prepare_agent": true,
+      "region": "ap-northeast-1",
+      "skip_resource_in_use_check": false,
+      "tags": null,
+      "tags_all": {},
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "memory_configuration": [],
+      "prompt_override_configuration": [],
+      "tags_all": {}
+     }
+    },
+    {
+     "address": "aws_bedrockagent_agent_action_group.orders",
+     "mode": "managed",
+     "type": "aws_bedrockagent_agent_action_group",
+     "name": "orders",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "action_group_executor": [
+       {
+        "custom_control": null
+       }
+      ],
+      "action_group_name": "orders",
+      "agent_version": "DRAFT",
+      "api_schema": [],
+      "description": null,
+      "function_schema": [
+       {
+        "member_functions": [
+         {
+          "functions": [
+           {
+            "description": null,
+            "name": "list_orders",
+            "parameters": []
+           }
+          ]
+         }
+        ]
+       }
+      ],
+      "parent_action_group_signature": null,
+      "prepare_agent": true,
+      "region": "ap-northeast-1",
+      "skip_resource_in_use_check": false,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "action_group_executor": [
+       {}
+      ],
+      "api_schema": [],
+      "function_schema": [
+       {
+        "member_functions": [
+         {
+          "functions": [
+           {
+            "parameters": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "address": "aws_bedrockagent_agent_knowledge_base_association.documents",
+     "mode": "managed",
+     "type": "aws_bedrockagent_agent_knowledge_base_association",
+     "name": "documents",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "agent_version": "DRAFT",
+      "description": "The documents of the customer",
+      "knowledge_base_state": "ENABLED",
+      "region": "ap-northeast-1",
+      "timeouts": null
+     },
+     "sensitive_values": {}
+    },
+    {
+     "address": "aws_bedrockagent_data_source.documents",
+     "mode": "managed",
+     "type": "aws_bedrockagent_data_source",
+     "name": "documents",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "data_source_configuration": [
+       {
+        "confluence_configuration": [],
+        "managed_knowledge_base_connector_configuration": [],
+        "s3_configuration": [
+         {
+          "bucket_owner_account_id": null,
+          "inclusion_prefixes": null
+         }
+        ],
+        "salesforce_configuration": [],
+        "share_point_configuration": [],
+        "type": "S3",
+        "web_configuration": []
+       }
+      ],
+      "description": null,
+      "name": "documents",
+      "region": "ap-northeast-1",
+      "server_side_encryption_configuration": [],
+      "timeouts": null,
+      "vector_ingestion_configuration": []
+     },
+     "sensitive_values": {
+      "data_source_configuration": [
+       {
+        "confluence_configuration": [],
+        "managed_knowledge_base_connector_configuration": [],
+        "s3_configuration": [
+         {}
+        ],
+        "salesforce_configuration": [],
+        "share_point_configuration": [],
+        "web_configuration": []
+       }
+      ],
+      "server_side_encryption_configuration": [],
+      "vector_ingestion_configuration": []
+     }
+    },
+    {
+     "address": "aws_bedrockagent_knowledge_base.documents",
+     "mode": "managed",
+     "type": "aws_bedrockagent_knowledge_base",
+     "name": "documents",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "description": null,
+      "knowledge_base_configuration": [
+       {
+        "kendra_knowledge_base_configuration": [],
+        "managed_knowledge_base_configuration": [],
+        "sql_knowledge_base_configuration": [],
+        "type": "VECTOR",
+        "vector_knowledge_base_configuration": [
+         {
+          "embedding_model_arn": "arn:aws:bedrock:ap-northeast-1::foundation-model/amazon.titan-embed-text-v2:0",
+          "embedding_model_configuration": [],
+          "supplemental_data_storage_configuration": []
+         }
+        ]
+       }
+      ],
+      "name": "documents",
+      "region": "ap-northeast-1",
+      "storage_configuration": [
+       {
+        "mongo_db_atlas_configuration": [],
+        "neptune_analytics_configuration": [],
+        "opensearch_managed_cluster_configuration": [],
+        "opensearch_serverless_configuration": [
+         {
+          "field_mapping": [
+           {
+            "metadata_field": "metadata",
+            "text_field": "text",
+            "vector_field": "vector"
+           }
+          ],
+          "vector_index_name": "documents"
+         }
+        ],
+        "pinecone_configuration": [],
+        "rds_configuration": [],
+        "redis_enterprise_cloud_configuration": [],
+        "s3_vectors_configuration": [],
+        "type": "OPENSEARCH_SERVERLESS"
+       }
+      ],
+      "tags": null,
+      "tags_all": {},
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "failure_reasons": [],
+      "knowledge_base_configuration": [
+       {
+        "kendra_knowledge_base_configuration": [],
+        "managed_knowledge_base_configuration": [],
+        "sql_knowledge_base_configuration": [],
+        "vector_knowledge_base_configuration": [
+         {
+          "embedding_model_configuration": [],
+          "supplemental_data_storage_configuration": []
+         }
+        ]
+       }
+      ],
+      "storage_configuration": [
+       {
+        "mongo_db_atlas_configuration": [],
+        "neptune_analytics_configuration": [],
+        "opensearch_managed_cluster_configuration": [],
+        "opensearch_serverless_configuration": [
+         {
+          "field_mapping": [
+           {}
+          ]
+         }
+        ],
+        "pinecone_configuration": [],
+        "rds_configuration": [],
+        "redis_enterprise_cloud_configuration": [],
+        "s3_vectors_configuration": []
+       }
+      ],
+      "tags_all": {}
+     }
+    },
+    {
+     "address": "aws_cognito_user_pool.users",
+     "mode": "managed",
+     "type": "aws_cognito_user_pool",
+     "name": "users",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "account_recovery_setting": [],
+      "alias_attributes": null,
+      "auto_verified_attributes": null,
+      "deletion_protection": "INACTIVE",
+      "device_configuration": [],
+      "email_configuration": [],
+      "email_mfa_configuration": [],
+      "lambda_config": [],
+      "mfa_configuration": "OFF",
+      "name": "users",
+      "region": "ap-northeast-1",
+      "schema": [],
+      "sms_authentication_message": null,
+      "software_token_mfa_configuration": [],
+      "tags": null,
+      "user_attribute_update_settings": [],
+      "user_pool_add_ons": [],
+      "username_attributes": null,
+      "web_authn_configuration": []
+     },
+     "sensitive_values": {
+      "account_recovery_setting": [],
+      "admin_create_user_config": [],
+      "device_configuration": [],
+      "email_configuration": [],
+      "email_mfa_configuration": [],
+      "lambda_config": [],
+      "password_policy": [],
+      "schema": [],
+      "sign_in_policy": [],
+      "sms_configuration": [],
+      "software_token_mfa_configuration": [],
+      "tags_all": {},
+      "user_attribute_update_settings": [],
+      "user_pool_add_ons": [],
+      "username_configuration": [],
+      "verification_message_template": [],
+      "web_authn_configuration": []
+     }
+    },
+    {
+     "address": "aws_dynamodb_table.conversations",
+     "mode": "managed",
+     "type": "aws_dynamodb_table",
+     "name": "conversations",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "attribute": [
+       {
+        "name": "id",
+        "type": "S"
+       }
+      ],
+      "billing_mode": "PAY_PER_REQUEST",
+      "deletion_protection_enabled": null,
+      "hash_key": "id",
+      "import_table": [],
+      "local_secondary_index": [],
+      "name": "conversations",
+      "on_demand_throughput": [],
+      "range_key": null,
+      "region": "ap-northeast-1",
+      "replica": [],
+      "restore_backup_arn": null,
+      "restore_date_time": null,
+      "restore_source_name": null,
+      "restore_source_table_arn": null,
+      "restore_to_latest_time": null,
+      "stream_enabled": null,
+      "table_class": null,
+      "tags": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "attribute": [
+       {}
+      ],
+      "global_secondary_index": [],
+      "global_table_witness": [],
+      "import_table": [],
+      "local_secondary_index": [],
+      "on_demand_throughput": [],
+      "point_in_time_recovery": [],
+      "replica": [],
+      "server_side_encryption": [],
+      "tags_all": {},
+      "ttl": [],
+      "warm_throughput": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_iam_role.this[\"appsync\"]",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "this",
+     "index": "appsync",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"appsync.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+      "description": null,
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "assistant-appsync",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null
+     }
+    },
+    {
+     "address": "aws_iam_role.this[\"bedrock\"]",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "this",
+     "index": "bedrock",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"bedrock.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+      "description": null,
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "assistant-bedrock",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null
+     }
+    },
+    {
+     "address": "aws_iam_role.this[\"lambda\"]",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "this",
+     "index": "lambda",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"lambda.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+      "description": null,
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "assistant-lambda",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null
+     }
+    },
+    {
+     "address": "aws_iam_role_policy.function",
+     "mode": "managed",
+     "type": "aws_iam_role_policy",
+     "name": "function",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {},
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "role": null
+     }
+    },
+    {
+     "address": "aws_lambda_function.chat",
+     "mode": "managed",
+     "type": "aws_lambda_function",
+     "name": "chat",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "accelerator_config": [],
+      "capacity_provider_config": [],
+      "code_signing_config_arn": null,
+      "dead_letter_config": [],
+      "description": null,
+      "durable_config": [],
+      "environment": [],
+      "file_system_config": [],
+      "filename": "function.zip",
+      "function_name": "assistant-chat",
+      "handler": "index.handler",
+      "image_config": [],
+      "image_uri": null,
+      "kms_key_arn": null,
+      "layers": null,
+      "memory_size": 128,
+      "package_type": "Zip",
+      "publish": false,
+      "publish_to": null,
+      "region": "ap-northeast-1",
+      "replace_security_groups_on_destroy": null,
+      "replacement_security_group_ids": null,
+      "reserved_concurrent_executions": -1,
+      "runtime": "python3.14",
+      "s3_bucket": null,
+      "s3_key": null,
+      "s3_object_version": null,
+      "skip_destroy": false,
+      "snap_start": [],
+      "source_kms_key_arn": null,
+      "tags": null,
+      "tenancy_config": [],
+      "timeout": 3,
+      "timeouts": null,
+      "use_resource_timeout_for_propagation": null,
+      "vpc_config": []
+     },
+     "sensitive_values": {
+      "accelerator_config": [],
+      "architectures": [],
+      "capacity_provider_config": [],
+      "dead_letter_config": [],
+      "durable_config": [],
+      "environment": [],
+      "ephemeral_storage": [],
+      "file_system_config": [],
+      "image_config": [],
+      "logging_config": [],
+      "snap_start": [],
+      "tags_all": {},
+      "tenancy_config": [],
+      "tracing_config": [],
+      "vpc_config": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "function_name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_lambda_function.orders",
+     "mode": "managed",
+     "type": "aws_lambda_function",
+     "name": "orders",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "accelerator_config": [],
+      "capacity_provider_config": [],
+      "code_signing_config_arn": null,
+      "dead_letter_config": [],
+      "description": null,
+      "durable_config": [],
+      "environment": [],
+      "file_system_config": [],
+      "filename": "function.zip",
+      "function_name": "assistant-orders",
+      "handler": "index.handler",
+      "image_config": [],
+      "image_uri": null,
+      "kms_key_arn": null,
+      "layers": null,
+      "memory_size": 128,
+      "package_type": "Zip",
+      "publish": false,
+      "publish_to": null,
+      "region": "ap-northeast-1",
+      "replace_security_groups_on_destroy": null,
+      "replacement_security_group_ids": null,
+      "reserved_concurrent_executions": -1,
+      "runtime": "python3.14",
+      "s3_bucket": null,
+      "s3_key": null,
+      "s3_object_version": null,
+      "skip_destroy": false,
+      "snap_start": [],
+      "source_kms_key_arn": null,
+      "tags": null,
+      "tenancy_config": [],
+      "timeout": 3,
+      "timeouts": null,
+      "use_resource_timeout_for_propagation": null,
+      "vpc_config": []
+     },
+     "sensitive_values": {
+      "accelerator_config": [],
+      "architectures": [],
+      "capacity_provider_config": [],
+      "dead_letter_config": [],
+      "durable_config": [],
+      "environment": [],
+      "ephemeral_storage": [],
+      "file_system_config": [],
+      "image_config": [],
+      "logging_config": [],
+      "snap_start": [],
+      "tags_all": {},
+      "tenancy_config": [],
+      "tracing_config": [],
+      "vpc_config": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "function_name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_opensearchserverless_collection.vectors",
+     "mode": "managed",
+     "type": "aws_opensearchserverless_collection",
+     "name": "vectors",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "collection_group_name": null,
+      "description": null,
+      "name": "vectors",
+      "region": "ap-northeast-1",
+      "tags": null,
+      "tags_all": {},
+      "timeouts": null,
+      "type": "VECTORSEARCH"
+     },
+     "sensitive_values": {
+      "encryption_config": [],
+      "tags_all": {},
+      "vector_options": []
+     }
+    },
+    {
+     "address": "aws_opensearchserverless_security_policy.vectors",
+     "mode": "managed",
+     "type": "aws_opensearchserverless_security_policy",
+     "name": "vectors",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "description": null,
+      "name": "vectors",
+      "policy": "{\"AWSOwnedKey\":true,\"Rules\":[{\"Resource\":[\"collection/vectors\"],\"ResourceType\":\"collection\"}]}",
+      "region": "ap-northeast-1",
+      "type": "encryption"
+     },
+     "sensitive_values": {}
+    },
+    {
+     "address": "aws_s3_bucket.documents",
+     "mode": "managed",
+     "type": "aws_s3_bucket",
+     "name": "documents",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "bucket_prefix": "documents-",
+      "force_destroy": false,
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "cors_rule": [],
+      "grant": [],
+      "lifecycle_rule": [],
+      "logging": [],
+      "object_lock_configuration": [],
+      "replication_configuration": [],
+      "server_side_encryption_configuration": [],
+      "tags_all": {},
+      "versioning": [],
+      "website": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "bucket": null,
+      "region": null
+     }
+    },
+    {
+     "address": "data.aws_iam_policy_document.function",
+     "mode": "data",
+     "type": "aws_iam_policy_document",
+     "name": "function",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "override_json": null,
+      "override_policy_documents": null,
+      "policy_id": null,
+      "source_json": null,
+      "source_policy_documents": null,
+      "statement": [
+       {
+        "actions": [
+         "dynamodb:PutItem",
+         "dynamodb:Query"
+        ],
+        "condition": [],
+        "effect": null,
+        "not_actions": null,
+        "not_principals": [],
+        "not_resources": null,
+        "principals": [],
+        "resources": [
+         null,
+         null
+        ],
+        "sid": null
+       }
+      ],
+      "version": null
+     },
+     "sensitive_values": {
+      "statement": [
+       {
+        "actions": [
+         false,
+         false
+        ],
+        "condition": [],
+        "not_principals": [],
+        "principals": [],
+        "resources": [
+         false,
+         false
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "name": "aws",
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "version_constraint": "6.75.0",
+    "expressions": {
+     "access_key": {
+      "constant_value": "offline"
+     },
+     "region": {
+      "constant_value": "ap-northeast-1"
+     },
+     "secret_key": {
+      "constant_value": "offline"
+     },
+     "skip_credentials_validation": {
+      "constant_value": true
+     },
+     "skip_metadata_api_check": {
+      "constant_value": true
+     },
+     "skip_requesting_account_id": {
+      "constant_value": true
+     }
+    }
+   }
+  },
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_appsync_datasource.chat",
+     "mode": "managed",
+     "type": "aws_appsync_datasource",
+     "name": "chat",
+     "provider_config_key": "aws",
+     "expressions": {
+      "api_id": {
+       "references": [
+        "aws_appsync_graphql_api.chat.id",
+        "aws_appsync_graphql_api.chat"
+       ]
+      },
+      "lambda_config": [
+       {
+        "function_arn": {
+         "references": [
+          "aws_lambda_function.chat.arn",
+          "aws_lambda_function.chat"
+         ]
+        }
+       }
+      ],
+      "name": {
+       "constant_value": "chat"
+      },
+      "service_role_arn": {
+       "references": [
+        "aws_iam_role.this[\"appsync\"].arn",
+        "aws_iam_role.this[\"appsync\"]",
+        "aws_iam_role.this"
+       ]
+      },
+      "type": {
+       "constant_value": "AWS_LAMBDA"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_appsync_datasource.conversations",
+     "mode": "managed",
+     "type": "aws_appsync_datasource",
+     "name": "conversations",
+     "provider_config_key": "aws",
+     "expressions": {
+      "api_id": {
+       "references": [
+        "aws_appsync_graphql_api.chat.id",
+        "aws_appsync_graphql_api.chat"
+       ]
+      },
+      "dynamodb_config": [
+       {
+        "table_name": {
+         "references": [
+          "aws_dynamodb_table.conversations.name",
+          "aws_dynamodb_table.conversations"
+         ]
+        }
+       }
+      ],
+      "name": {
+       "constant_value": "conversations"
+      },
+      "service_role_arn": {
+       "references": [
+        "aws_iam_role.this[\"appsync\"].arn",
+        "aws_iam_role.this[\"appsync\"]",
+        "aws_iam_role.this"
+       ]
+      },
+      "type": {
+       "constant_value": "AMAZON_DYNAMODB"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_appsync_graphql_api.chat",
+     "mode": "managed",
+     "type": "aws_appsync_graphql_api",
+     "name": "chat",
+     "provider_config_key": "aws",
+     "expressions": {
+      "authentication_type": {
+       "constant_value": "AMAZON_COGNITO_USER_POOLS"
+      },
+      "name": {
+       "constant_value": "chat"
+      },
+      "schema": {
+       "constant_value": "type Query { chat(id: ID!): String }"
+      },
+      "user_pool_config": [
+       {
+        "default_action": {
+         "constant_value": "ALLOW"
+        },
+        "user_pool_id": {
+         "references": [
+          "aws_cognito_user_pool.users.id",
+          "aws_cognito_user_pool.users"
+         ]
+        }
+       }
+      ]
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_appsync_resolver.chat",
+     "mode": "managed",
+     "type": "aws_appsync_resolver",
+     "name": "chat",
+     "provider_config_key": "aws",
+     "expressions": {
+      "api_id": {
+       "references": [
+        "aws_appsync_graphql_api.chat.id",
+        "aws_appsync_graphql_api.chat"
+       ]
+      },
+      "data_source": {
+       "references": [
+        "aws_appsync_datasource.chat.name",
+        "aws_appsync_datasource.chat"
+       ]
+      },
+      "field": {
+       "constant_value": "chat"
+      },
+      "request_template": {
+       "constant_value": "{}"
+      },
+      "response_template": {
+       "constant_value": "$util.toJson($ctx.result)"
+      },
+      "type": {
+       "constant_value": "Query"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_bedrockagent_agent.assistant",
+     "mode": "managed",
+     "type": "aws_bedrockagent_agent",
+     "name": "assistant",
+     "provider_config_key": "aws",
+     "expressions": {
+      "agent_name": {
+       "constant_value": "assistant"
+      },
+      "agent_resource_role_arn": {
+       "references": [
+        "aws_iam_role.this[\"bedrock\"].arn",
+        "aws_iam_role.this[\"bedrock\"]",
+        "aws_iam_role.this"
+       ]
+      },
+      "foundation_model": {
+       "constant_value": "anthropic.claude-sonnet-4-5-20250929-v1:0"
+      },
+      "instruction": {
+       "constant_value": "Answer questions about the documents of the customer, and say so when they have no answer."
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_bedrockagent_agent_action_group.orders",
+     "mode": "managed",
+     "type": "aws_bedrockagent_agent_action_group",
+     "name": "orders",
+     "provider_config_key": "aws",
+     "expressions": {
+      "action_group_executor": [
+       {
+        "lambda": {
+         "references": [
+          "aws_lambda_function.orders.arn",
+          "aws_lambda_function.orders"
+         ]
+        }
+       }
+      ],
+      "action_group_name": {
+       "constant_value": "orders"
+      },
+      "agent_id": {
+       "references": [
+        "aws_bedrockagent_agent.assistant.id",
+        "aws_bedrockagent_agent.assistant"
+       ]
+      },
+      "agent_version": {
+       "constant_value": "DRAFT"
+      },
+      "function_schema": [
+       {
+        "member_functions": [
+         {
+          "functions": [
+           {
+            "name": {
+             "constant_value": "list_orders"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_bedrockagent_agent_knowledge_base_association.documents",
+     "mode": "managed",
+     "type": "aws_bedrockagent_agent_knowledge_base_association",
+     "name": "documents",
+     "provider_config_key": "aws",
+     "expressions": {
+      "agent_id": {
+       "references": [
+        "aws_bedrockagent_agent.assistant.id",
+        "aws_bedrockagent_agent.assistant"
+       ]
+      },
+      "description": {
+       "constant_value": "The documents of the customer"
+      },
+      "knowledge_base_id": {
+       "references": [
+        "aws_bedrockagent_knowledge_base.documents.id",
+        "aws_bedrockagent_knowledge_base.documents"
+       ]
+      },
+      "knowledge_base_state": {
+       "constant_value": "ENABLED"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_bedrockagent_data_source.documents",
+     "mode": "managed",
+     "type": "aws_bedrockagent_data_source",
+     "name": "documents",
+     "provider_config_key": "aws",
+     "expressions": {
+      "data_source_configuration": [
+       {
+        "s3_configuration": [
+         {
+          "bucket_arn": {
+           "references": [
+            "aws_s3_bucket.documents.arn",
+            "aws_s3_bucket.documents"
+           ]
+          }
+         }
+        ],
+        "type": {
+         "constant_value": "S3"
+        }
+       }
+      ],
+      "knowledge_base_id": {
+       "references": [
+        "aws_bedrockagent_knowledge_base.documents.id",
+        "aws_bedrockagent_knowledge_base.documents"
+       ]
+      },
+      "name": {
+       "constant_value": "documents"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_bedrockagent_knowledge_base.documents",
+     "mode": "managed",
+     "type": "aws_bedrockagent_knowledge_base",
+     "name": "documents",
+     "provider_config_key": "aws",
+     "expressions": {
+      "knowledge_base_configuration": [
+       {
+        "type": {
+         "constant_value": "VECTOR"
+        },
+        "vector_knowledge_base_configuration": [
+         {
+          "embedding_model_arn": {
+           "constant_value": "arn:aws:bedrock:ap-northeast-1::foundation-model/amazon.titan-embed-text-v2:0"
+          }
+         }
+        ]
+       }
+      ],
+      "name": {
+       "constant_value": "documents"
+      },
+      "role_arn": {
+       "references": [
+        "aws_iam_role.this[\"bedrock\"].arn",
+        "aws_iam_role.this[\"bedrock\"]",
+        "aws_iam_role.this"
+       ]
+      },
+      "storage_configuration": [
+       {
+        "opensearch_serverless_configuration": [
+         {
+          "collection_arn": {
+           "references": [
+            "aws_opensearchserverless_collection.vectors.arn",
+            "aws_opensearchserverless_collection.vectors"
+           ]
+          },
+          "field_mapping": [
+           {
+            "metadata_field": {
+             "constant_value": "metadata"
+            },
+            "text_field": {
+             "constant_value": "text"
+            },
+            "vector_field": {
+             "constant_value": "vector"
+            }
+           }
+          ],
+          "vector_index_name": {
+           "constant_value": "documents"
+          }
+         }
+        ],
+        "type": {
+         "constant_value": "OPENSEARCH_SERVERLESS"
+        }
+       }
+      ]
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_cognito_user_pool.users",
+     "mode": "managed",
+     "type": "aws_cognito_user_pool",
+     "name": "users",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "users"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_dynamodb_table.conversations",
+     "mode": "managed",
+     "type": "aws_dynamodb_table",
+     "name": "conversations",
+     "provider_config_key": "aws",
+     "expressions": {
+      "attribute": [
+       {
+        "name": {
+         "constant_value": "id"
+        },
+        "type": {
+         "constant_value": "S"
+        }
+       }
+      ],
+      "billing_mode": {
+       "constant_value": "PAY_PER_REQUEST"
+      },
+      "hash_key": {
+       "constant_value": "id"
+      },
+      "name": {
+       "constant_value": "conversations"
+      }
+     },
+     "schema_version": 1
+    },
+    {
+     "address": "aws_iam_role.this",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "this",
+     "provider_config_key": "aws",
+     "expressions": {
+      "assume_role_policy": {
+       "references": [
+        "each.value.json",
+        "each.value"
+       ]
+      },
+      "name": {
+       "references": [
+        "each.key"
+       ]
+      }
+     },
+     "schema_version": 0,
+     "for_each_expression": {
+      "references": [
+       "data.aws_iam_policy_document.assume"
+      ]
+     }
+    },
+    {
+     "address": "aws_iam_role_policy.function",
+     "mode": "managed",
+     "type": "aws_iam_role_policy",
+     "name": "function",
+     "provider_config_key": "aws",
+     "expressions": {
+      "policy": {
+       "references": [
+        "data.aws_iam_policy_document.function.json",
+        "data.aws_iam_policy_document.function"
+       ]
+      },
+      "role": {
+       "references": [
+        "aws_iam_role.this[\"lambda\"].id",
+        "aws_iam_role.this[\"lambda\"]",
+        "aws_iam_role.this"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_lambda_function.chat",
+     "mode": "managed",
+     "type": "aws_lambda_function",
+     "name": "chat",
+     "provider_config_key": "aws",
+     "expressions": {
+      "filename": {
+       "constant_value": "function.zip"
+      },
+      "function_name": {
+       "constant_value": "assistant-chat"
+      },
+      "handler": {
+       "constant_value": "index.handler"
+      },
+      "role": {
+       "references": [
+        "aws_iam_role.this[\"lambda\"].arn",
+        "aws_iam_role.this[\"lambda\"]",
+        "aws_iam_role.this"
+       ]
+      },
+      "runtime": {
+       "constant_value": "python3.14"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_lambda_function.orders",
+     "mode": "managed",
+     "type": "aws_lambda_function",
+     "name": "orders",
+     "provider_config_key": "aws",
+     "expressions": {
+      "filename": {
+       "constant_value": "function.zip"
+      },
+      "function_name": {
+       "constant_value": "assistant-orders"
+      },
+      "handler": {
+       "constant_value": "index.handler"
+      },
+      "role": {
+       "references": [
+        "aws_iam_role.this[\"lambda\"].arn",
+        "aws_iam_role.this[\"lambda\"]",
+        "aws_iam_role.this"
+       ]
+      },
+      "runtime": {
+       "constant_value": "python3.14"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_opensearchserverless_collection.vectors",
+     "mode": "managed",
+     "type": "aws_opensearchserverless_collection",
+     "name": "vectors",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "vectors"
+      },
+      "type": {
+       "constant_value": "VECTORSEARCH"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_opensearchserverless_security_policy.vectors",
+     "mode": "managed",
+     "type": "aws_opensearchserverless_security_policy",
+     "name": "vectors",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "vectors"
+      },
+      "policy": {},
+      "type": {
+       "constant_value": "encryption"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_s3_bucket.documents",
+     "mode": "managed",
+     "type": "aws_s3_bucket",
+     "name": "documents",
+     "provider_config_key": "aws",
+     "expressions": {
+      "bucket_prefix": {
+       "constant_value": "documents-"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "data.aws_iam_policy_document.assume",
+     "mode": "data",
+     "type": "aws_iam_policy_document",
+     "name": "assume",
+     "provider_config_key": "aws",
+     "expressions": {
+      "statement": [
+       {
+        "actions": {
+         "constant_value": [
+          "sts:AssumeRole"
+         ]
+        },
+        "principals": [
+         {
+          "identifiers": {
+           "references": [
+            "each.key"
+           ]
+          },
+          "type": {
+           "constant_value": "Service"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "data.aws_iam_policy_document.function",
+     "mode": "data",
+     "type": "aws_iam_policy_document",
+     "name": "function",
+     "provider_config_key": "aws",
+     "expressions": {
+      "statement": [
+       {
+        "actions": {
+         "constant_value": [
+          "dynamodb:Query",
+          "dynamodb:PutItem"
+         ]
+        },
+        "resources": {
+         "references": [
+          "aws_dynamodb_table.conversations.arn",
+          "aws_dynamodb_table.conversations",
+          "aws_dynamodb_table.conversations.arn",
+          "aws_dynamodb_table.conversations"
+         ]
+        }
+       }
+      ]
+     },
+     "schema_version": 0
+    }
+   ]
+  }
+ },
+ "applyable": true,
+ "complete": true,
+ "errored": false
+}

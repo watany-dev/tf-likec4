@@ -1,0 +1,1626 @@
+{
+ "format_version": "1.2",
+ "terraform_version": "1.17.3",
+ "planned_values": {
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_codebuild_project.build",
+     "mode": "managed",
+     "type": "aws_codebuild_project",
+     "name": "build",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "artifacts": [
+       {
+        "artifact_identifier": null,
+        "bucket_owner_access": null,
+        "encryption_disabled": false,
+        "location": null,
+        "name": null,
+        "namespace_type": null,
+        "override_artifact_name": false,
+        "packaging": null,
+        "path": null,
+        "type": "CODEPIPELINE"
+       }
+      ],
+      "badge_enabled": false,
+      "build_batch_config": [],
+      "build_timeout": 60,
+      "cache": [],
+      "concurrent_build_limit": null,
+      "environment": [
+       {
+        "certificate": null,
+        "compute_type": "BUILD_GENERAL1_SMALL",
+        "docker_server": [],
+        "environment_variable": [
+         {
+          "name": "REPOSITORY_URL",
+          "type": "PLAINTEXT"
+         }
+        ],
+        "fleet": [],
+        "image": "aws/codebuild/amazonlinux2-x86_64-standard:5.0",
+        "image_pull_credentials_type": "CODEBUILD",
+        "privileged_mode": false,
+        "registry_credential": [],
+        "type": "LINUX_CONTAINER"
+       }
+      ],
+      "file_system_locations": [],
+      "logs_config": [],
+      "name": "app-build",
+      "project_visibility": "PRIVATE",
+      "queued_timeout": 480,
+      "region": "ap-northeast-1",
+      "resource_access_role": null,
+      "secondary_artifacts": [],
+      "secondary_source_version": [],
+      "secondary_sources": [],
+      "source": [
+       {
+        "auth": [],
+        "build_status_config": [],
+        "buildspec": null,
+        "git_clone_depth": null,
+        "git_submodules_config": [],
+        "insecure_ssl": null,
+        "location": null,
+        "report_build_status": null,
+        "type": "CODEPIPELINE"
+       }
+      ],
+      "source_version": null,
+      "tags": null,
+      "vpc_config": []
+     },
+     "sensitive_values": {
+      "artifacts": [
+       {}
+      ],
+      "build_batch_config": [],
+      "cache": [],
+      "environment": [
+       {
+        "docker_server": [],
+        "environment_variable": [
+         {}
+        ],
+        "fleet": [],
+        "registry_credential": []
+       }
+      ],
+      "file_system_locations": [],
+      "logs_config": [],
+      "secondary_artifacts": [],
+      "secondary_source_version": [],
+      "secondary_sources": [],
+      "source": [
+       {
+        "auth": [],
+        "build_status_config": [],
+        "git_submodules_config": []
+       }
+      ],
+      "tags_all": {},
+      "vpc_config": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "arn": null
+     }
+    },
+    {
+     "address": "aws_codecommit_repository.app",
+     "mode": "managed",
+     "type": "aws_codecommit_repository",
+     "name": "app",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "default_branch": null,
+      "description": null,
+      "region": "ap-northeast-1",
+      "repository_name": "app",
+      "tags": null
+     },
+     "sensitive_values": {
+      "tags_all": {}
+     }
+    },
+    {
+     "address": "aws_codepipeline.app",
+     "mode": "managed",
+     "type": "aws_codepipeline",
+     "name": "app",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "artifact_store": [
+       {
+        "encryption_key": [
+         {
+          "type": "KMS"
+         }
+        ],
+        "region": "",
+        "type": "S3"
+       }
+      ],
+      "execution_mode": "SUPERSEDED",
+      "name": "app",
+      "pipeline_type": "V1",
+      "region": "ap-northeast-1",
+      "stage": [
+       {
+        "action": [
+         {
+          "category": "Source",
+          "commands": null,
+          "configuration": {
+           "BranchName": "main",
+           "RepositoryName": "app"
+          },
+          "input_artifacts": null,
+          "name": "Source",
+          "namespace": null,
+          "output_artifacts": [
+           "source"
+          ],
+          "output_artifacts_for_compute_action": [],
+          "output_variables": null,
+          "owner": "AWS",
+          "provider": "CodeCommit",
+          "role_arn": null,
+          "timeout_in_minutes": null,
+          "version": "1"
+         }
+        ],
+        "before_entry": [],
+        "name": "Source",
+        "on_failure": [],
+        "on_success": []
+       },
+       {
+        "action": [
+         {
+          "category": "Build",
+          "commands": null,
+          "configuration": {
+           "ProjectName": "app-build"
+          },
+          "input_artifacts": [
+           "source"
+          ],
+          "name": "Build",
+          "namespace": null,
+          "output_artifacts": [
+           "image"
+          ],
+          "output_artifacts_for_compute_action": [],
+          "output_variables": null,
+          "owner": "AWS",
+          "provider": "CodeBuild",
+          "role_arn": null,
+          "timeout_in_minutes": null,
+          "version": "1"
+         },
+         {
+          "category": "Invoke",
+          "commands": null,
+          "configuration": {
+           "FunctionName": "pipeline-check"
+          },
+          "input_artifacts": null,
+          "name": "Check",
+          "namespace": null,
+          "output_artifacts": null,
+          "output_artifacts_for_compute_action": [],
+          "output_variables": null,
+          "owner": "AWS",
+          "provider": "Lambda",
+          "role_arn": null,
+          "timeout_in_minutes": null,
+          "version": "1"
+         }
+        ],
+        "before_entry": [],
+        "name": "Build",
+        "on_failure": [],
+        "on_success": []
+       },
+       {
+        "action": [
+         {
+          "category": "Approval",
+          "commands": null,
+          "input_artifacts": null,
+          "name": "Approve",
+          "namespace": null,
+          "output_artifacts": null,
+          "output_artifacts_for_compute_action": [],
+          "output_variables": null,
+          "owner": "AWS",
+          "provider": "Manual",
+          "role_arn": null,
+          "timeout_in_minutes": null,
+          "version": "1"
+         }
+        ],
+        "before_entry": [],
+        "name": "Approve",
+        "on_failure": [],
+        "on_success": []
+       },
+       {
+        "action": [
+         {
+          "category": "Deploy",
+          "commands": null,
+          "configuration": {
+           "ClusterName": "app",
+           "FileName": "image.json",
+           "ServiceName": "app"
+          },
+          "input_artifacts": [
+           "image"
+          ],
+          "name": "Deploy",
+          "namespace": null,
+          "output_artifacts": null,
+          "output_artifacts_for_compute_action": [],
+          "output_variables": null,
+          "owner": "AWS",
+          "provider": "ECS",
+          "role_arn": null,
+          "timeout_in_minutes": null,
+          "version": "1"
+         }
+        ],
+        "before_entry": [],
+        "name": "Deploy",
+        "on_failure": [],
+        "on_success": []
+       }
+      ],
+      "tags": null,
+      "trigger": [],
+      "variable": []
+     },
+     "sensitive_values": {
+      "artifact_store": [
+       {
+        "encryption_key": [
+         {}
+        ]
+       }
+      ],
+      "stage": [
+       {
+        "action": [
+         {
+          "configuration": {},
+          "output_artifacts": [
+           false
+          ],
+          "output_artifacts_for_compute_action": []
+         }
+        ],
+        "before_entry": [],
+        "on_failure": [],
+        "on_success": []
+       },
+       {
+        "action": [
+         {
+          "configuration": {},
+          "input_artifacts": [
+           false
+          ],
+          "output_artifacts": [
+           false
+          ],
+          "output_artifacts_for_compute_action": []
+         },
+         {
+          "configuration": {},
+          "output_artifacts_for_compute_action": []
+         }
+        ],
+        "before_entry": [],
+        "on_failure": [],
+        "on_success": []
+       },
+       {
+        "action": [
+         {
+          "configuration": {},
+          "output_artifacts_for_compute_action": []
+         }
+        ],
+        "before_entry": [],
+        "on_failure": [],
+        "on_success": []
+       },
+       {
+        "action": [
+         {
+          "configuration": {},
+          "input_artifacts": [
+           false
+          ],
+          "output_artifacts_for_compute_action": []
+         }
+        ],
+        "before_entry": [],
+        "on_failure": [],
+        "on_success": []
+       }
+      ],
+      "tags_all": {},
+      "trigger": [],
+      "trigger_all": [],
+      "variable": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_ecr_repository.app",
+     "mode": "managed",
+     "type": "aws_ecr_repository",
+     "name": "app",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "encryption_configuration": [],
+      "force_delete": null,
+      "image_scanning_configuration": [],
+      "image_tag_mutability": "MUTABLE",
+      "image_tag_mutability_exclusion_filter": [],
+      "name": "app",
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "encryption_configuration": [],
+      "image_scanning_configuration": [],
+      "image_tag_mutability_exclusion_filter": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_ecs_cluster.app",
+     "mode": "managed",
+     "type": "aws_ecs_cluster",
+     "name": "app",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "configuration": [],
+      "name": "app",
+      "region": "ap-northeast-1",
+      "service_connect_defaults": [],
+      "tags": null
+     },
+     "sensitive_values": {
+      "configuration": [],
+      "service_connect_defaults": [],
+      "setting": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_ecs_service.app",
+     "mode": "managed",
+     "type": "aws_ecs_service",
+     "name": "app",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "alarms": [],
+      "capacity_provider_strategy": [],
+      "deployment_circuit_breaker": [],
+      "deployment_controller": [],
+      "deployment_maximum_percent": 200,
+      "deployment_minimum_healthy_percent": 100,
+      "desired_count": 1,
+      "enable_ecs_managed_tags": false,
+      "enable_execute_command": false,
+      "force_delete": null,
+      "force_new_deployment": null,
+      "health_check_grace_period_seconds": null,
+      "load_balancer": [],
+      "name": "app",
+      "network_configuration": [],
+      "ordered_placement_strategy": [],
+      "placement_constraints": [],
+      "propagate_tags": null,
+      "region": "ap-northeast-1",
+      "scheduling_strategy": "REPLICA",
+      "service_connect_configuration": [],
+      "service_registries": [],
+      "sigint_rollback": null,
+      "tags": null,
+      "timeouts": null,
+      "volume_configuration": [],
+      "vpc_lattice_configurations": [],
+      "wait_for_steady_state": false
+     },
+     "sensitive_values": {
+      "alarms": [],
+      "capacity_provider_strategy": [],
+      "deployment_circuit_breaker": [],
+      "deployment_configuration": [],
+      "deployment_controller": [],
+      "load_balancer": [],
+      "network_configuration": [],
+      "ordered_placement_strategy": [],
+      "placement_constraints": [],
+      "service_connect_configuration": [],
+      "service_registries": [],
+      "tags_all": {},
+      "triggers": {},
+      "volume_configuration": [],
+      "vpc_lattice_configurations": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "cluster": null,
+      "name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_ecs_task_definition.app",
+     "mode": "managed",
+     "type": "aws_ecs_task_definition",
+     "name": "app",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "cpu": null,
+      "ephemeral_storage": [],
+      "execution_role_arn": null,
+      "family": "app",
+      "ipc_mode": null,
+      "memory": null,
+      "pid_mode": null,
+      "placement_constraints": [],
+      "proxy_configuration": [],
+      "region": "ap-northeast-1",
+      "requires_compatibilities": null,
+      "runtime_platform": [],
+      "skip_destroy": false,
+      "tags": null,
+      "task_role_arn": null,
+      "track_latest": false,
+      "volume": []
+     },
+     "sensitive_values": {
+      "ephemeral_storage": [],
+      "placement_constraints": [],
+      "proxy_configuration": [],
+      "runtime_platform": [],
+      "tags_all": {},
+      "volume": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "family": null,
+      "region": null,
+      "revision": null
+     }
+    },
+    {
+     "address": "aws_iam_role.this[\"codebuild\"]",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "this",
+     "index": "codebuild",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"codebuild.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+      "description": null,
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "pipeline-codebuild",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null
+     }
+    },
+    {
+     "address": "aws_iam_role.this[\"codedeploy\"]",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "this",
+     "index": "codedeploy",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"codedeploy.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+      "description": null,
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "pipeline-codedeploy",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null
+     }
+    },
+    {
+     "address": "aws_iam_role.this[\"codepipeline\"]",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "this",
+     "index": "codepipeline",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"codepipeline.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+      "description": null,
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "pipeline-codepipeline",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null
+     }
+    },
+    {
+     "address": "aws_iam_role.this[\"lambda\"]",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "this",
+     "index": "lambda",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"lambda.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+      "description": null,
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "pipeline-lambda",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null
+     }
+    },
+    {
+     "address": "aws_iam_role_policy.build",
+     "mode": "managed",
+     "type": "aws_iam_role_policy",
+     "name": "build",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {},
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "role": null
+     }
+    },
+    {
+     "address": "aws_kms_key.artifacts",
+     "mode": "managed",
+     "type": "aws_kms_key",
+     "name": "artifacts",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "bypass_policy_lockout_safety_check": false,
+      "custom_key_store_id": null,
+      "customer_master_key_spec": "SYMMETRIC_DEFAULT",
+      "deletion_window_in_days": null,
+      "description": "Artifacts",
+      "enable_key_rotation": false,
+      "is_enabled": true,
+      "key_usage": "ENCRYPT_DECRYPT",
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null,
+      "xks_key_id": null
+     },
+     "sensitive_values": {
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "id": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_lambda_function.check",
+     "mode": "managed",
+     "type": "aws_lambda_function",
+     "name": "check",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "accelerator_config": [],
+      "capacity_provider_config": [],
+      "code_signing_config_arn": null,
+      "dead_letter_config": [],
+      "description": null,
+      "durable_config": [],
+      "environment": [],
+      "file_system_config": [],
+      "filename": "function.zip",
+      "function_name": "pipeline-check",
+      "handler": "index.handler",
+      "image_config": [],
+      "image_uri": null,
+      "kms_key_arn": null,
+      "layers": null,
+      "memory_size": 128,
+      "package_type": "Zip",
+      "publish": false,
+      "publish_to": null,
+      "region": "ap-northeast-1",
+      "replace_security_groups_on_destroy": null,
+      "replacement_security_group_ids": null,
+      "reserved_concurrent_executions": -1,
+      "runtime": "python3.14",
+      "s3_bucket": null,
+      "s3_key": null,
+      "s3_object_version": null,
+      "skip_destroy": false,
+      "snap_start": [],
+      "source_kms_key_arn": null,
+      "tags": null,
+      "tenancy_config": [],
+      "timeout": 3,
+      "timeouts": null,
+      "use_resource_timeout_for_propagation": null,
+      "vpc_config": []
+     },
+     "sensitive_values": {
+      "accelerator_config": [],
+      "architectures": [],
+      "capacity_provider_config": [],
+      "dead_letter_config": [],
+      "durable_config": [],
+      "environment": [],
+      "ephemeral_storage": [],
+      "file_system_config": [],
+      "image_config": [],
+      "logging_config": [],
+      "snap_start": [],
+      "tags_all": {},
+      "tenancy_config": [],
+      "tracing_config": [],
+      "vpc_config": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "function_name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_s3_bucket.artifacts",
+     "mode": "managed",
+     "type": "aws_s3_bucket",
+     "name": "artifacts",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "bucket_prefix": "artifacts-",
+      "force_destroy": false,
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "cors_rule": [],
+      "grant": [],
+      "lifecycle_rule": [],
+      "logging": [],
+      "object_lock_configuration": [],
+      "replication_configuration": [],
+      "server_side_encryption_configuration": [],
+      "tags_all": {},
+      "versioning": [],
+      "website": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "bucket": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_s3_bucket_server_side_encryption_configuration.artifacts",
+     "mode": "managed",
+     "type": "aws_s3_bucket_server_side_encryption_configuration",
+     "name": "artifacts",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "expected_bucket_owner": null,
+      "region": "ap-northeast-1",
+      "rule": [
+       {
+        "apply_server_side_encryption_by_default": [
+         {
+          "sse_algorithm": "aws:kms"
+         }
+        ]
+       }
+      ]
+     },
+     "sensitive_values": {
+      "rule": [
+       {
+        "apply_server_side_encryption_by_default": [
+         {}
+        ],
+        "blocked_encryption_types": []
+       }
+      ]
+     },
+     "identity_schema_version": 1,
+     "identity": {
+      "account_id": null,
+      "bucket": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_sns_topic.approvals",
+     "mode": "managed",
+     "type": "aws_sns_topic",
+     "name": "approvals",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "application_failure_feedback_role_arn": null,
+      "application_success_feedback_role_arn": null,
+      "application_success_feedback_sample_rate": null,
+      "archive_policy": null,
+      "content_based_deduplication": false,
+      "delivery_policy": null,
+      "display_name": null,
+      "fifo_topic": false,
+      "firehose_failure_feedback_role_arn": null,
+      "firehose_success_feedback_role_arn": null,
+      "firehose_success_feedback_sample_rate": null,
+      "http_failure_feedback_role_arn": null,
+      "http_success_feedback_role_arn": null,
+      "http_success_feedback_sample_rate": null,
+      "kms_master_key_id": null,
+      "lambda_failure_feedback_role_arn": null,
+      "lambda_success_feedback_role_arn": null,
+      "lambda_success_feedback_sample_rate": null,
+      "name": "approvals",
+      "region": "ap-northeast-1",
+      "sqs_failure_feedback_role_arn": null,
+      "sqs_success_feedback_role_arn": null,
+      "sqs_success_feedback_sample_rate": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "arn": null
+     }
+    },
+    {
+     "address": "data.aws_iam_policy_document.build",
+     "mode": "data",
+     "type": "aws_iam_policy_document",
+     "name": "build",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "override_json": null,
+      "override_policy_documents": null,
+      "policy_id": null,
+      "source_json": null,
+      "source_policy_documents": null,
+      "statement": [
+       {
+        "actions": [
+         "ecr:GetAuthorizationToken"
+        ],
+        "condition": [],
+        "effect": null,
+        "not_actions": null,
+        "not_principals": [],
+        "not_resources": null,
+        "principals": [],
+        "resources": [
+         "*"
+        ],
+        "sid": null
+       },
+       {
+        "actions": [
+         "ecr:CompleteLayerUpload",
+         "ecr:InitiateLayerUpload",
+         "ecr:PutImage",
+         "ecr:UploadLayerPart"
+        ],
+        "condition": [],
+        "effect": null,
+        "not_actions": null,
+        "not_principals": [],
+        "not_resources": null,
+        "principals": [],
+        "resources": [
+         null
+        ],
+        "sid": null
+       },
+       {
+        "actions": [
+         "s3:GetObject",
+         "s3:PutObject"
+        ],
+        "condition": [],
+        "effect": null,
+        "not_actions": null,
+        "not_principals": [],
+        "not_resources": null,
+        "principals": [],
+        "resources": [
+         null
+        ],
+        "sid": null
+       }
+      ],
+      "version": null
+     },
+     "sensitive_values": {
+      "statement": [
+       {
+        "actions": [
+         false
+        ],
+        "condition": [],
+        "not_principals": [],
+        "principals": [],
+        "resources": [
+         false
+        ]
+       },
+       {
+        "actions": [
+         false,
+         false,
+         false,
+         false
+        ],
+        "condition": [],
+        "not_principals": [],
+        "principals": [],
+        "resources": [
+         false
+        ]
+       },
+       {
+        "actions": [
+         false,
+         false
+        ],
+        "condition": [],
+        "not_principals": [],
+        "principals": [],
+        "resources": [
+         false
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "name": "aws",
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "version_constraint": "6.75.0",
+    "expressions": {
+     "access_key": {
+      "constant_value": "offline"
+     },
+     "region": {
+      "constant_value": "ap-northeast-1"
+     },
+     "secret_key": {
+      "constant_value": "offline"
+     },
+     "skip_credentials_validation": {
+      "constant_value": true
+     },
+     "skip_metadata_api_check": {
+      "constant_value": true
+     },
+     "skip_requesting_account_id": {
+      "constant_value": true
+     }
+    }
+   }
+  },
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_codebuild_project.build",
+     "mode": "managed",
+     "type": "aws_codebuild_project",
+     "name": "build",
+     "provider_config_key": "aws",
+     "expressions": {
+      "artifacts": [
+       {
+        "type": {
+         "constant_value": "CODEPIPELINE"
+        }
+       }
+      ],
+      "encryption_key": {
+       "references": [
+        "aws_kms_key.artifacts.arn",
+        "aws_kms_key.artifacts"
+       ]
+      },
+      "environment": [
+       {
+        "compute_type": {
+         "constant_value": "BUILD_GENERAL1_SMALL"
+        },
+        "environment_variable": [
+         {
+          "name": {
+           "constant_value": "REPOSITORY_URL"
+          },
+          "value": {
+           "references": [
+            "aws_ecr_repository.app.repository_url",
+            "aws_ecr_repository.app"
+           ]
+          }
+         }
+        ],
+        "image": {
+         "constant_value": "aws/codebuild/amazonlinux2-x86_64-standard:5.0"
+        },
+        "type": {
+         "constant_value": "LINUX_CONTAINER"
+        }
+       }
+      ],
+      "name": {
+       "constant_value": "app-build"
+      },
+      "service_role": {
+       "references": [
+        "aws_iam_role.this[\"codebuild\"].arn",
+        "aws_iam_role.this[\"codebuild\"]",
+        "aws_iam_role.this"
+       ]
+      },
+      "source": [
+       {
+        "type": {
+         "constant_value": "CODEPIPELINE"
+        }
+       }
+      ]
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_codecommit_repository.app",
+     "mode": "managed",
+     "type": "aws_codecommit_repository",
+     "name": "app",
+     "provider_config_key": "aws",
+     "expressions": {
+      "repository_name": {
+       "constant_value": "app"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_codepipeline.app",
+     "mode": "managed",
+     "type": "aws_codepipeline",
+     "name": "app",
+     "provider_config_key": "aws",
+     "expressions": {
+      "artifact_store": [
+       {
+        "encryption_key": [
+         {
+          "id": {
+           "references": [
+            "aws_kms_key.artifacts.arn",
+            "aws_kms_key.artifacts"
+           ]
+          },
+          "type": {
+           "constant_value": "KMS"
+          }
+         }
+        ],
+        "location": {
+         "references": [
+          "aws_s3_bucket.artifacts.bucket",
+          "aws_s3_bucket.artifacts"
+         ]
+        },
+        "type": {
+         "constant_value": "S3"
+        }
+       }
+      ],
+      "name": {
+       "constant_value": "app"
+      },
+      "role_arn": {
+       "references": [
+        "aws_iam_role.this[\"codepipeline\"].arn",
+        "aws_iam_role.this[\"codepipeline\"]",
+        "aws_iam_role.this"
+       ]
+      },
+      "stage": [
+       {
+        "action": [
+         {
+          "category": {
+           "constant_value": "Source"
+          },
+          "configuration": {
+           "references": [
+            "aws_codecommit_repository.app.repository_name",
+            "aws_codecommit_repository.app"
+           ]
+          },
+          "name": {
+           "constant_value": "Source"
+          },
+          "output_artifacts": {
+           "constant_value": [
+            "source"
+           ]
+          },
+          "owner": {
+           "constant_value": "AWS"
+          },
+          "provider": {
+           "constant_value": "CodeCommit"
+          },
+          "version": {
+           "constant_value": "1"
+          }
+         }
+        ],
+        "name": {
+         "constant_value": "Source"
+        }
+       },
+       {
+        "action": [
+         {
+          "category": {
+           "constant_value": "Build"
+          },
+          "configuration": {
+           "references": [
+            "aws_codebuild_project.build.name",
+            "aws_codebuild_project.build"
+           ]
+          },
+          "input_artifacts": {
+           "constant_value": [
+            "source"
+           ]
+          },
+          "name": {
+           "constant_value": "Build"
+          },
+          "output_artifacts": {
+           "constant_value": [
+            "image"
+           ]
+          },
+          "owner": {
+           "constant_value": "AWS"
+          },
+          "provider": {
+           "constant_value": "CodeBuild"
+          },
+          "version": {
+           "constant_value": "1"
+          }
+         },
+         {
+          "category": {
+           "constant_value": "Invoke"
+          },
+          "configuration": {
+           "references": [
+            "aws_lambda_function.check.function_name",
+            "aws_lambda_function.check"
+           ]
+          },
+          "name": {
+           "constant_value": "Check"
+          },
+          "owner": {
+           "constant_value": "AWS"
+          },
+          "provider": {
+           "constant_value": "Lambda"
+          },
+          "version": {
+           "constant_value": "1"
+          }
+         }
+        ],
+        "name": {
+         "constant_value": "Build"
+        }
+       },
+       {
+        "action": [
+         {
+          "category": {
+           "constant_value": "Approval"
+          },
+          "configuration": {
+           "references": [
+            "aws_sns_topic.approvals.arn",
+            "aws_sns_topic.approvals"
+           ]
+          },
+          "name": {
+           "constant_value": "Approve"
+          },
+          "owner": {
+           "constant_value": "AWS"
+          },
+          "provider": {
+           "constant_value": "Manual"
+          },
+          "version": {
+           "constant_value": "1"
+          }
+         }
+        ],
+        "name": {
+         "constant_value": "Approve"
+        }
+       },
+       {
+        "action": [
+         {
+          "category": {
+           "constant_value": "Deploy"
+          },
+          "configuration": {
+           "references": [
+            "aws_ecs_cluster.app.name",
+            "aws_ecs_cluster.app",
+            "aws_ecs_service.app.name",
+            "aws_ecs_service.app"
+           ]
+          },
+          "input_artifacts": {
+           "constant_value": [
+            "image"
+           ]
+          },
+          "name": {
+           "constant_value": "Deploy"
+          },
+          "owner": {
+           "constant_value": "AWS"
+          },
+          "provider": {
+           "constant_value": "ECS"
+          },
+          "version": {
+           "constant_value": "1"
+          }
+         }
+        ],
+        "name": {
+         "constant_value": "Deploy"
+        }
+       }
+      ]
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_ecr_repository.app",
+     "mode": "managed",
+     "type": "aws_ecr_repository",
+     "name": "app",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "app"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_ecs_cluster.app",
+     "mode": "managed",
+     "type": "aws_ecs_cluster",
+     "name": "app",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "app"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_ecs_service.app",
+     "mode": "managed",
+     "type": "aws_ecs_service",
+     "name": "app",
+     "provider_config_key": "aws",
+     "expressions": {
+      "cluster": {
+       "references": [
+        "aws_ecs_cluster.app.arn",
+        "aws_ecs_cluster.app"
+       ]
+      },
+      "desired_count": {
+       "constant_value": 1
+      },
+      "name": {
+       "constant_value": "app"
+      },
+      "task_definition": {
+       "references": [
+        "aws_ecs_task_definition.app.arn",
+        "aws_ecs_task_definition.app"
+       ]
+      }
+     },
+     "schema_version": 1
+    },
+    {
+     "address": "aws_ecs_task_definition.app",
+     "mode": "managed",
+     "type": "aws_ecs_task_definition",
+     "name": "app",
+     "provider_config_key": "aws",
+     "expressions": {
+      "container_definitions": {
+       "references": [
+        "aws_ecr_repository.app.repository_url",
+        "aws_ecr_repository.app"
+       ]
+      },
+      "family": {
+       "constant_value": "app"
+      }
+     },
+     "schema_version": 1
+    },
+    {
+     "address": "aws_iam_role.this",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "this",
+     "provider_config_key": "aws",
+     "expressions": {
+      "assume_role_policy": {
+       "references": [
+        "each.value.json",
+        "each.value"
+       ]
+      },
+      "name": {
+       "references": [
+        "each.key"
+       ]
+      }
+     },
+     "schema_version": 0,
+     "for_each_expression": {
+      "references": [
+       "data.aws_iam_policy_document.assume"
+      ]
+     }
+    },
+    {
+     "address": "aws_iam_role_policy.build",
+     "mode": "managed",
+     "type": "aws_iam_role_policy",
+     "name": "build",
+     "provider_config_key": "aws",
+     "expressions": {
+      "policy": {
+       "references": [
+        "data.aws_iam_policy_document.build.json",
+        "data.aws_iam_policy_document.build"
+       ]
+      },
+      "role": {
+       "references": [
+        "aws_iam_role.this[\"codebuild\"].id",
+        "aws_iam_role.this[\"codebuild\"]",
+        "aws_iam_role.this"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_kms_key.artifacts",
+     "mode": "managed",
+     "type": "aws_kms_key",
+     "name": "artifacts",
+     "provider_config_key": "aws",
+     "expressions": {
+      "description": {
+       "constant_value": "Artifacts"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_lambda_function.check",
+     "mode": "managed",
+     "type": "aws_lambda_function",
+     "name": "check",
+     "provider_config_key": "aws",
+     "expressions": {
+      "filename": {
+       "constant_value": "function.zip"
+      },
+      "function_name": {
+       "constant_value": "pipeline-check"
+      },
+      "handler": {
+       "constant_value": "index.handler"
+      },
+      "role": {
+       "references": [
+        "aws_iam_role.this[\"lambda\"].arn",
+        "aws_iam_role.this[\"lambda\"]",
+        "aws_iam_role.this"
+       ]
+      },
+      "runtime": {
+       "constant_value": "python3.14"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_s3_bucket.artifacts",
+     "mode": "managed",
+     "type": "aws_s3_bucket",
+     "name": "artifacts",
+     "provider_config_key": "aws",
+     "expressions": {
+      "bucket_prefix": {
+       "constant_value": "artifacts-"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_s3_bucket_server_side_encryption_configuration.artifacts",
+     "mode": "managed",
+     "type": "aws_s3_bucket_server_side_encryption_configuration",
+     "name": "artifacts",
+     "provider_config_key": "aws",
+     "expressions": {
+      "bucket": {
+       "references": [
+        "aws_s3_bucket.artifacts.id",
+        "aws_s3_bucket.artifacts"
+       ]
+      },
+      "rule": [
+       {
+        "apply_server_side_encryption_by_default": [
+         {
+          "kms_master_key_id": {
+           "references": [
+            "aws_kms_key.artifacts.arn",
+            "aws_kms_key.artifacts"
+           ]
+          },
+          "sse_algorithm": {
+           "constant_value": "aws:kms"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_sns_topic.approvals",
+     "mode": "managed",
+     "type": "aws_sns_topic",
+     "name": "approvals",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "approvals"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "data.aws_iam_policy_document.assume",
+     "mode": "data",
+     "type": "aws_iam_policy_document",
+     "name": "assume",
+     "provider_config_key": "aws",
+     "expressions": {
+      "statement": [
+       {
+        "actions": {
+         "constant_value": [
+          "sts:AssumeRole"
+         ]
+        },
+        "principals": [
+         {
+          "identifiers": {
+           "references": [
+            "each.key"
+           ]
+          },
+          "type": {
+           "constant_value": "Service"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "data.aws_iam_policy_document.build",
+     "mode": "data",
+     "type": "aws_iam_policy_document",
+     "name": "build",
+     "provider_config_key": "aws",
+     "expressions": {
+      "statement": [
+       {
+        "actions": {
+         "constant_value": [
+          "ecr:GetAuthorizationToken"
+         ]
+        },
+        "resources": {
+         "constant_value": [
+          "*"
+         ]
+        }
+       },
+       {
+        "actions": {
+         "constant_value": [
+          "ecr:PutImage",
+          "ecr:InitiateLayerUpload",
+          "ecr:UploadLayerPart",
+          "ecr:CompleteLayerUpload"
+         ]
+        },
+        "resources": {
+         "references": [
+          "aws_ecr_repository.app.arn",
+          "aws_ecr_repository.app"
+         ]
+        }
+       },
+       {
+        "actions": {
+         "constant_value": [
+          "s3:GetObject",
+          "s3:PutObject"
+         ]
+        },
+        "resources": {
+         "references": [
+          "aws_s3_bucket.artifacts.arn",
+          "aws_s3_bucket.artifacts"
+         ]
+        }
+       }
+      ]
+     },
+     "schema_version": 0
+    }
+   ]
+  }
+ },
+ "applyable": true,
+ "complete": true,
+ "errored": false
+}

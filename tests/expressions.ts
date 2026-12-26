@@ -1,0 +1,231 @@
+import { Evaluator } from "../src/core/evaluate.js";
+import type { Json } from "../src/core/ir.js";
+import { readPlan } from "../src/core/plan.js";
+import { overlayOf } from "../src/core/source.js";
+import { toJson } from "../src/core/value.js";
+import { planOf } from "./plans.js";
+
+/** What the expressions of these tests refer to. */
+export const NAMES = String.raw`
+variable "env" {
+  default = "prod"
+}
+variable "zones" {
+  default = ["a", "c", "d"]
+}
+locals {
+  names  = ["queue", "table", "queue"]
+  tags   = { team = "web", app = "shop" }
+  sizes  = { b = { cpu = 2, spot = true }, a = { cpu = 4, spot = false } }
+  rows   = [{ id = "x", ports = [80, 443] }, { id = "y", ports = [] }]
+  absent = null
+  text   = "Shop.Orders"
+}
+`;
+
+/**
+ * Expressions of values that Terraform itself knows, one for each rule of the language and function
+ * that the evaluator reads. `npm run terraform-values:update` asks Terraform what each is.
+ */
+export const EXPRESSIONS: readonly string[] = [
+  // Literals and templates
+  "1.5",
+  "1e3",
+  "-3",
+  "true",
+  "null",
+  `"plain"`,
+  `""`,
+  '"tab\\tquote\\" slash\\\\ line\\n \\u00e9 \\U0001F600 $${literal} %%{literal}"',
+  '"${var.env}-orders"',
+  '"${var.env}"',
+  '"${1}${true}"',
+  '"a ${ "b ${ "c" }" }"',
+  '"x${~ " y " ~}  z"',
+  '"left   ${~ var.env ~}   right"',
+  '"%{ if var.env == "prod" }live%{ else }test%{ endif }"',
+  '"%{ for name in local.names }<${name}>%{ endfor }"',
+  "<<EOT\nhello ${var.env}\n  world\nEOT",
+  "<<-EOT\n    one\n      two ${var.env}\n    three\n    EOT",
+  "<<-EOT\n    ${var.env} first\n  second\n    EOT",
+  "<<-EOT\n\n      a\n    b\n    EOT",
+  // Operators
+  "1 + 2 * 3 - 4 / 2",
+  "(1 + 2) * 3",
+  "7 % 4",
+  "10 - 3 - 2",
+  "1 < 2 && 2 <= 2 && 3 > 2 && 3 >= 3",
+  "!true || false",
+  "true || false && false",
+  '1 == 1 && "a" != "b"',
+  '1 == "1"',
+  "[1, 2] == [1, 2]",
+  "local.absent == null",
+  'var.env == "prod" ? "large" : "small"',
+  'false ? 1 : true ? "two" : "three"',
+  "-(-2)",
+  // Collections
+  "[]",
+  "{}",
+  "[1, 2, 3,]",
+  '{ a = 1, "b" = 2, (var.env) = 3, c : 4 }',
+  '{ "${var.env}-key" = 1 }',
+  "{\n  a = 1 # one\n  b = 2 // two\n  /* three */ c = 3\n}",
+  "[\n  1,\n  2 # two\n]",
+  "(\n  1 +\n  2\n)",
+  "local.tags.team",
+  'local.tags["app"]',
+  "local.names[1]",
+  "local.names.0",
+  "local.rows[0].ports[1]",
+  "local.rows[*].id",
+  "local.rows.*.id",
+  "local.rows[*].ports",
+  "local.sizes.a[*].cpu",
+  "local.absent[*]",
+  "local.text[*]",
+  // for
+  "[for name in local.names : upper(name)]",
+  '[for index, name in local.names : "${index}:${name}"]',
+  '[for key, size in local.sizes : "${key}=${size.cpu}"]',
+  "[for size in local.sizes : size.cpu]",
+  "[for key, size in local.sizes : key if size.spot]",
+  "{ for name in toset(local.names) : name => length(name) }",
+  "{ for index, name in local.names : name => index... }",
+  "{ for key, value in local.tags : upper(key) => value }",
+  "[for row in local.rows : [for port in row.ports : port + 1]]",
+  '[for name in local.names : name if name != "queue"]',
+  // Functions
+  "jsonencode({ b = [1, true, null], a = local.text })",
+  String.raw`jsondecode("{\"a\": [1, {\"b\": null}]}")`,
+  'jsondecode(jsonencode({ a = "${var.env}-x" })).a',
+  "nonsensitive(sensitive(1))",
+  "tomap({ a = 1 })",
+  "tostring(1)",
+  'tonumber("12")',
+  'tobool("true")',
+  "tostring(null)",
+  'tostring(1) == "1"',
+  'tonumber("12") == 12',
+  'tobool("true") == true',
+  'startswith("abc", "ab") == true',
+  '1 != "2"',
+  'merge(local.tags, { team = "ops" }, null)',
+  "merge()",
+  "merge([local.tags, { b = 1 }]...)",
+  "concat([1], [2, 3], [])",
+  "tolist(local.names)",
+  "toset(local.names)",
+  'tolist(toset(["b", "a", "B", "a"]))',
+  "toset([10, 9])",
+  "flatten([[1, [2]], [], [[3]], 4])",
+  "distinct(local.names)",
+  'compact(["a", "", null, "b"])',
+  "keys(local.sizes)",
+  "values(local.tags)",
+  "values(local.sizes)[0].cpu",
+  "one([])",
+  "one([1])",
+  "one(toset([2]))",
+  "length(local.names)",
+  "length(local.tags)",
+  'length("héllo")',
+  'length("e\\u0301x")',
+  'length("👩‍👩‍👧 ok")',
+  "length([])",
+  'lookup(local.tags, "team", "none")',
+  'lookup(local.tags, "cost", "none")',
+  "element(local.names, 1)",
+  "element(local.names, 4)",
+  "element(local.names, -1)",
+  'coalesce(null, "", "a", "b")',
+  "coalesce(local.absent, 2)",
+  "try(local.tags.cost, local.tags.team)",
+  "try(local.tags.team)",
+  'try(local.rows[5].id, "none")',
+  "try(local.absent, 1)",
+  "can(local.tags.team)",
+  'contains(local.names, "table")',
+  'contains(local.names, "topic")',
+  'contains(keys(local.tags), "app")',
+  'zipmap(["a", "b"], [1, 2])',
+  'setproduct(["a", "b"], [1, 2])',
+  "setproduct([], [1])",
+  "setunion([2, 1], [3, 1])",
+  "range(3)",
+  "range(1, 4)",
+  "range(1, 8, 3)",
+  "range(3, 0)",
+  "range(4, 0, -2)",
+  "range(0)",
+  'format("%s-%d%%", "a", 5)',
+  'format("%v/%v", true, 1.5)',
+  'format("%s", local.absent == null)',
+  'format("%03d", 7)',
+  'format("%q", "a")',
+  'format("%s%%%5.1f", "a", 2)',
+  'formatlist("%s-%s", ["a", "b"], "x")',
+  'substr("orders", -3, 2)',
+  'substr("e\\u0301xy", 1, 1)',
+  'substr("orders", 2, -1)',
+  'substr("orders", 2, 100)',
+  'endswith("abc", "bc")',
+  'jsonencode("<a> & \\u2028")',
+  "can(local.rows[9])",
+  "sort([3, 10])",
+  'formatlist("%s-x", ["a", "b"])',
+  'join(",", local.names)',
+  'join("-", [])',
+  'join("-", ["a"], ["b", "c"])',
+  'split(".", local.text)',
+  'split(",", "")',
+  "lower(local.text)",
+  "upper(local.text)",
+  'title("hello world")',
+  'trimspace("  a b  ")',
+  'trimprefix("shop-orders", "shop-")',
+  'trimprefix("shop-orders", "x")',
+  'trimsuffix("orders.fifo", ".fifo")',
+  'trimsuffix("orders", "")',
+  'trim("??a?", "?")',
+  'replace("a.b.c", ".", "-")',
+  'replace("a$&b", "$&", "$$")',
+  'replace("hello", "/l+/", "L")',
+  'replace("abc", "", "-")',
+  'substr("orders", 1, 3)',
+  "max(1, 3, 2)",
+  'core::upper("a")',
+  'startswith("abc", "ab")',
+  "reverse([1, 2, 3])",
+  "slice(local.names, 0, 2)",
+  "sort(local.names)",
+  "abs(-1)",
+  'matchkeys(["a", "b"], ["x", "y"], ["y"])',
+  "chunklist([1, 2, 3], 2)",
+  'transpose({ a = ["x"] })',
+  'base64encode("a")',
+  'cidrsubnet("10.0.0.0/16", 8, 1)',
+];
+
+/** What the evaluator says of an expression, or undefined where it leaves it open. */
+export function evaluated(expression: string, names = NAMES): Json | undefined {
+  const { plan, file, root, sources } = planOf({
+    modules: { "": `${names}\noutput "result" {\n  value = ${expression}\n}\n` },
+  });
+  const read = readPlan(plan, file, root, overlayOf(sources));
+  const evaluator = new Evaluator([read]);
+  return toJson(evaluator.output(evaluator.root(read), "result"));
+}
+
+/** JSON in which a number and a boolean are the text that Terraform converts them to where it needs one. */
+export function asText(json: Json): Json {
+  if (json === null || typeof json === "string") return json;
+  if (Array.isArray(json)) return json.map(asText);
+  if (typeof json === "object")
+    return Object.fromEntries(
+      Object.entries(json)
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(([key, each]) => [key, asText(each)]),
+    );
+  return String(json);
+}
