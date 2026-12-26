@@ -1,7 +1,18 @@
 import { compare } from "./compare.js";
 import type { Expr } from "./hcl.js";
 import { must } from "./must.js";
-import { isNull, known, textOf, toJson, tuple, UNKNOWN } from "./value.js";
+import {
+  fails,
+  isKnown,
+  isNull,
+  known,
+  MISSING,
+  partsOf,
+  textOf,
+  toJson,
+  tuple,
+  UNKNOWN,
+} from "./value.js";
 import type { Value } from "./value.js";
 
 /**
@@ -21,6 +32,16 @@ const isText = (value: Value): boolean =>
   value.type === "text" ||
   value.type === "json";
 
+/** The type of a value that is certain and has no parts. */
+const typeOf = (value: Value): string | undefined =>
+  value.type === "known" && value.value !== null ? typeof value.value : undefined;
+
+/** The type of a value as far as it is certain, without that of its parts. */
+const shapeOf = (value: Value): string | undefined => {
+  if (isText(value)) return "string";
+  return value.type === "list" || value.type === "object" ? value.type : typeOf(value);
+};
+
 const asText = (value: Value): Value => (isScalar(value) ? known(textOf(value) ?? null) : value);
 
 /** The value with nothing in it that its type decides. */
@@ -30,6 +51,58 @@ function weakened(value: Value): Value {
   if (value.type === "object")
     return { ...value, kind: undefined, entries: mapped(value.entries, weakened) };
   return value;
+}
+
+/** `weakened` for a type that text may become a number or a boolean of. */
+function hazy(value: Value): Value {
+  const text = value.type === "known" ? value.value : "";
+  return typeof text === "string" && /^(?:-?\d.*|true|false)$/s.test(text)
+    ? UNKNOWN
+    : weakened(value);
+}
+
+/**
+ * Whether Terraform certainly has no one type for the values: text beside a list, a list beside an
+ * object, a number beside a boolean with no text, or collections of such items.
+ */
+export function clash(values: readonly Value[]): boolean {
+  const given = values.filter((value) => !isNull(value));
+  const kinds = new Set(given.map(shapeOf));
+  if (kinds.has(undefined)) return false;
+  if (kinds.has("list") || kinds.has("object"))
+    return kinds.size > 1 || clashInside(given.map(partsByKey));
+  return kinds.has("number") && kinds.has("boolean") && !kinds.has("string");
+}
+
+interface Parts {
+  /** Whether each part has its own type, as in a tuple or an object; undefined when it is not known. */
+  readonly isStructural: boolean | undefined;
+  readonly parts: ReadonlyMap<string, Value>;
+}
+
+function partsByKey(value: Value): Parts {
+  const kind = value.type === "list" || value.type === "object" ? value.kind : undefined;
+  return {
+    isStructural: kind && (kind === "tuple" || kind === "object"),
+    parts:
+      value.type === "object"
+        ? value.entries
+        : new Map(partsOf(value).map((item, index) => [String(index), item])),
+  };
+}
+
+function clashInside(collections: readonly Parts[]): boolean {
+  if (collections.some(({ isStructural }) => isStructural === undefined)) return false;
+  const keys = [...new Set(collections.flatMap(({ parts }) => [...parts.keys()]))];
+  const isByKey = collections.every(
+    ({ isStructural, parts }) => isStructural === true && parts.size === keys.length,
+  );
+  // An empty list or map that has a type does not show it.
+  if (collections.some(({ isStructural, parts }) => !isStructural && parts.size === 0))
+    return false;
+  return isByKey
+    ? keys.some((key) => clash(collections.flatMap(({ parts }) => parts.get(key) ?? [])))
+    : clash(collections.flatMap(({ parts }) => [...parts.values()]));
 }
 
 const mapped = (entries: ReadonlyMap<string, Value>, by: (value: Value, key: string) => Value) =>
@@ -58,6 +131,17 @@ function unifyLists(lists: readonly List[]): readonly Value[] {
       items: columns.map((column) => column[row] ?? UNKNOWN),
     }));
   }
+  // For a set beside another list, Terraform takes the type of one of them, even numbers for text.
+  const types = new Set(
+    lists.flatMap(({ items }) => items.map((item) => (isText(item) ? "string" : typeOf(item)))),
+  );
+  if (kinds.has("set") && kinds.size > 1 && (types.size > 1 || types.has(undefined)))
+    return lists.map((list) => ({
+      ...list,
+      kind: undefined,
+      unordered: true,
+      items: list.items.map(hazy),
+    }));
   const kind = kinds.has("set") && !kinds.has("list") ? "set" : "list";
   const isTyped = lists.some((list) => list.kind !== "tuple" && list.items.length === 0);
   return jointly(
@@ -108,6 +192,34 @@ export function unify(values: readonly Value[]): readonly Value[] {
   })();
   let at = 0;
   return values.map((value) => (isNull(value) ? value : (made[at++] ?? UNKNOWN)));
+}
+
+/** What two readings of one value, which has the same parts in both, have in common. */
+function common(a: Value, b: Value): Value {
+  if (a.type === "list" && b.type === "list") {
+    const isSame = a.kind === b.kind && a.items.length === b.items.length;
+    return isSame
+      ? { ...a, items: a.items.map((item, at) => common(item, b.items[at] ?? UNKNOWN)) }
+      : weakened(a);
+  }
+  if (a.type === "object" && b.type === "object")
+    return {
+      ...a,
+      kind: a.kind === b.kind ? a.kind : undefined,
+      entries: mapped(a.entries, (value, key) => common(value, b.entries.get(key) ?? UNKNOWN)),
+    };
+  return a.type === "known" && b.type === "known" && a.value === b.value ? a : weakened(a);
+}
+
+/**
+ * The value that a condition takes, in the type that Terraform gives it together with the other. When
+ * the other fails, which only a known one certainly does not, it stays as it is.
+ */
+export function taken(value: Value, other: Value): Value {
+  if (clash([value, other])) return isKnown(other) ? MISSING : { type: "some", of: [value] };
+  if (fails(other)) return value;
+  const [made = UNKNOWN] = unify([value, other]);
+  return isKnown(other) ? made : common(made, value);
 }
 
 /** Each distinct known item once; the others stay. */

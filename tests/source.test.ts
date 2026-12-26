@@ -94,6 +94,8 @@ describe("the .tf files", () => {
   it.each([
     ["a constant of a function", 'raw = "x"', 'raw = lower("X")'],
     ["null", "raw = null", ""],
+    ["null that the plan leaves out", "", "raw = null"],
+    ["nothing where the plan has what refers to nothing", "raw = timestamp()", ""],
     [
       "the same names in another expression",
       "raw = local.queue.url",
@@ -118,6 +120,20 @@ module "m" {
     const { relations, warnings } = told(text(planned), { "main.tf": text(source) });
     expect(warnings).toEqual([]);
     expect(relations).toEqual(["snsTopicT sqsQueueA"]);
+  });
+
+  it("are not read for a block with an argument that the plan does not have, or the other way round", () => {
+    for (const [plan, source] of [
+      ["", 'raw = "x"'],
+      ['raw = "x"', ""],
+      ["raw = aws_sqs_queue.b.arn", ""],
+      ["", "raw = aws_sqs_queue.b.arn"],
+    ] as const) {
+      const text = (raw: string) => SUBSCRIPTION.replace("topic_arn", `${raw}\n topic_arn`);
+      expect(told(text(plan), { "main.tf": text(source) }).warnings).toContain(
+        stale("aws_sns_topic_subscription.s"),
+      );
+    }
   });
 
   it("are compared for the arguments of a module and for outputs too", () => {

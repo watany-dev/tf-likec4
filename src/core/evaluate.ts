@@ -4,13 +4,14 @@ import { SPLAT_ITEM } from "./hcl.js";
 import { callFunction, iterate, truth } from "./functions.js";
 import type { ConfigBlock, ConfigModule, Instance, Key, ModuleCall, Plan } from "./plan.js";
 import { must } from "./must.js";
-import { convert, sameTypes, unify } from "./types.js";
+import { convert, sameTypes, taken } from "./types.js";
 import {
   fails,
   fromJson,
   fromTyped,
   isClosed,
   isKnown,
+  isNull,
   known,
   MISSING,
   objectOf,
@@ -143,6 +144,9 @@ function itemOf(value: Value, key: Value, evaluator: Evaluator): Value {
   }
 }
 
+/** Whether a binary fraction of a few digits is the number, and not only close to it. */
+const isBinary = (value: number): boolean => Number.isInteger(value * 2 ** 10);
+
 function compared(operator: string, left: Scalar, right: Scalar): Scalar | undefined {
   if (typeof left !== "number" || typeof right !== "number") return undefined;
   switch (operator) {
@@ -154,6 +158,10 @@ function compared(operator: string, left: Scalar, right: Scalar): Scalar | undef
       return left <= right;
     case ">=":
       return left >= right;
+  }
+  // Terraform rounds a fraction in another digit, which shows once it is calculated with.
+  if (operator !== "/" && !(isBinary(left) && isBinary(right))) return undefined;
+  switch (operator) {
     case "+":
       return left + right;
     case "-":
@@ -174,13 +182,21 @@ const looseText = (json: Json) =>
   );
 
 function binary(operator: string, left: Value, right: Value): Value {
-  if (fails(left) || fails(right)) return MISSING;
+  const isFailure = fails(left) || fails(right);
   if (operator === "&&" || operator === "||") {
+    if ([left, right].some((of) => isKnown(of) && !isNull(of) && truth(of) === undefined))
+      return MISSING;
     const decides = operator === "||";
+    // A side that decides can hide the failure of the other, which depends on Terraform's version.
+    if (isFailure)
+      return truth(left) === !decides || truth(right) === !decides || (fails(left) && fails(right))
+        ? MISSING
+        : UNKNOWN;
     const values = [truth(left), truth(right)];
     if (values.includes(decides)) return known(decides);
     return values.includes(undefined) ? unknownFrom([left, right]) : known(!decides);
   }
+  if (isFailure) return MISSING;
   if (operator === "==" || operator === "!=") {
     const [a, b] = [toJson(left), toJson(right)];
     if (a === undefined || b === undefined || !sameTypes(left, right))
@@ -560,16 +576,19 @@ export class Evaluator {
       case "conditional": {
         const by = this.evaluate(expression.if, scope);
         const condition = truth(by);
-        const both = [this.evaluate(expression.yes, scope), this.evaluate(expression.no, scope)];
-        // Terraform gives both the same type, and evaluates only the one that it takes.
-        const [yes = UNKNOWN, no = UNKNOWN] = both.some(fails) ? both : unify(both);
-        return condition === undefined ? chosen(by, both) : condition ? yes : no;
+        const yes = this.evaluate(expression.yes, scope);
+        const no = this.evaluate(expression.no, scope);
+        if (condition === undefined)
+          return isKnown(by) || fails(by) ? MISSING : chosen(by, [yes, no]);
+        return condition ? taken(yes, no) : taken(no, yes);
       }
       case "unary": {
         const of = this.evaluate(expression.of, scope);
+        if (fails(of)) return MISSING;
         if (expression.operator === "!") {
           const value = truth(of);
-          return value === undefined ? unknownFrom([of]) : known(!value);
+          if (value === undefined) return isKnown(of) ? MISSING : unknownFrom([of]);
+          return known(!value);
         }
         return of.type === "known" && typeof of.value === "number"
           ? known(-of.value)
@@ -624,7 +643,9 @@ export class Evaluator {
 
   private comprehension(expression: Extract<Expr, { type: "for" }>, scope: Scope): Value {
     const over = this.evaluate(expression.in, scope);
-    const items = this.items(over) ?? [[UNKNOWN, over] as const];
+    const found = this.items(over);
+    const items = found ?? [[UNKNOWN, over] as const];
+    let isCertain = found !== undefined && !(over.type === "list" && over.unordered === true);
     const made = items.flatMap(([key, item]) => {
       const names = new Map(scope.names).set(expression.value, item);
       if (expression.key !== undefined) names.set(expression.key, key);
@@ -633,6 +654,7 @@ export class Evaluator {
         expression.where === undefined ? known(true) : this.evaluate(expression.where, inner);
       const where = truth(by);
       if (where === false) return [];
+      if (where === undefined) isCertain = false;
       const value = this.evaluate(expression.each, inner);
       return [
         {
@@ -645,7 +667,7 @@ export class Evaluator {
       type: "list",
       kind: "tuple",
       items: values,
-      ...(over.type === "list" && over.unordered === true ? { unordered: true } : {}),
+      ...(isCertain ? {} : { unordered: true }),
     });
     if (expression.keyed === undefined) return inOrder(made.map(({ value }) => value));
     if (!expression.grouped) return this.object(made.map(({ key, value }) => [key, value]));

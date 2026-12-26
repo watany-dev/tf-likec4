@@ -302,6 +302,132 @@
   "try(title(\"a\"), \"no\")": "A",
   "try(upper(local.tags.cost), \"no\")": "no",
   "try(\"${local.tags.cost}\", \"no\")": "no",
+  "try(tolist([\"a\", [\"b\"]]), \"no\")": "no",
+  "try(tolist([null, [\"b\"]]), \"no\")": "no",
+  "try(tolist([null, \"b\"]), \"no\")": [
+    null,
+    "b"
+  ],
+  "try(tolist([{}, [\"b\"]]), \"no\")": "no",
+  "try(tolist([[\"a\", 1], [\"b\", [\"c\"]]]), \"no\")": "no",
+  "try(tolist([[\"a\", [\"b\"]], [\"c\", [\"d\"]]]), \"no\")": [
+    [
+      "a",
+      [
+        "b"
+      ]
+    ],
+    [
+      "c",
+      [
+        "d"
+      ]
+    ]
+  ],
+  "try(tolist([[\"a\"], [\"b\", [\"c\"]]]), \"no\")": "no",
+  "try(toset([1, true]), \"no\")": "no",
+  "try(toset([1, \"a\", true]), \"no\")": [
+    "1",
+    "a",
+    "true"
+  ],
+  "try(tomap({ a = 1, b = [\"x\"] }), \"no\")": "no",
+  "try(tomap({ a = { x = 1 }, b = { x = [\"y\"] } }), \"no\")": "no",
+  "try(tomap({ a = {}, b = tomap({}) }), \"no\")": {
+    "a": {},
+    "b": {}
+  },
+  "try(setunion([1], [true]), \"no\")": "no",
+  "try(distinct([1, true]), \"no\")": "no",
+  "try(coalesce(1, true), \"no\")": "no",
+  "try(concat(toset([\"a\"]), [\"b\"]), \"no\")": "no",
+  "try(true ? 1 : [\"a\"], \"no\")": "no",
+  "try(true ? local.tags : local.sizes, \"no\")": "no",
+  "try(true ? local.tags : tomap({}), \"no\")": {
+    "app": "shop",
+    "team": "web"
+  },
+  "try(true ? var.service : tomap({}), \"no\")": {
+    "name": "5",
+    "owner": null,
+    "port": 8080,
+    "rules": [
+      {
+        "on": true,
+        "to": "1"
+      },
+      {
+        "on": false,
+        "to": "b"
+      }
+    ]
+  },
+  "try(format(\"%d\", 0.5), \"no\")": "no",
+  "try(format(\"%d\", \"1.0\"), \"no\")": "1",
+  "try(format(\"%s\", \"a\", \"b\"), \"no\")": "no",
+  "try(format(\"%s\"), \"no\")": "no",
+  "try(format(\"%[1]s\", \"a\"), \"no\")": "a",
+  "try(formatlist(\"%s-%s\", [\"a\"], [\"b\", \"c\"]), \"no\")": "no",
+  "try(local.tags.cost == \"x\" || true, \"no\")": true,
+  "try(!local.absent, \"no\")": "no",
+  "try(!!local.absent, \"no\")": "no",
+  "try(-local.tags.cost, \"no\")": "no",
+  "try(keys({ a = \" ${!!local.absent}\" }), \"no\")": "no",
+  "try(!\"true\", \"no\")": false,
+  "try(local.absent && true, \"no\")": false,
+  "try(\"a\" || true, \"no\")": "no",
+  "try(\"x\" ? 1 : 2, \"no\")": "no",
+  "jsonencode([\"7\"] == [\"8\"] ? keys({ a = !local.absent }) : [1])": "[1]",
+  "jsonencode(true ? [1] : [\"${lower(local.tags.cost)}\"])": "[1]",
+  "try(true ? [1, 2] : [local.tags.cost, [\"x\"]], \"no\")": "no",
+  "try(true ? [1, 2] : [3, [\"x\"]], \"no\")": "no",
+  "try((local.absent.x == 1) || (var.env == \"x\"), \"no\")": "no",
+  "try((local.absent.x ? 1 : 2) == 1, \"no\")": "no",
+  "toset([concat(var.service.rules, var.same)])": [
+    [
+      {
+        "on": true,
+        "to": "1"
+      },
+      {
+        "on": false,
+        "to": "b"
+      },
+      "1",
+      "a"
+    ]
+  ],
+  "try(true && local.tags.cost == \"x\", \"no\")": "no",
+  "true ? var.ports : tolist([jsonencode(tomap(var.service))])": [
+    80,
+    443
+  ],
+  "jsonencode(concat(var.ports, keys(local.sizes)))": "[80,443,\"a\",\"b\"]",
+  "jsonencode(concat(var.ports, keys(var.labels)))": "[\"80\",\"443\",\"cost\",\"live\"]",
+  "jsonencode(concat(var.ports, compact([])))": "[\"80\",\"443\"]",
+  "jsonencode(setunion(toset(var.ports), compact([])))": "[\"443\",\"80\"]",
+  "\"${2 + 0.1} ${1 - (2 + 0.1)} ${0.5 + 2.25} ${1 / 5}\"": "2.1 -1.0999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999 2.75 0.2",
+  "false ? toset(var.ports) : [\"7\", \"10\"]": [
+    7,
+    10
+  ],
+  "true ? toset([\"7\", \"10\"]) : var.ports": [
+    10,
+    7
+  ],
+  "false ? tolist([\"a\"]) : toset(var.ports)": [
+    "80",
+    "443"
+  ],
+  "false ? toset([\"a\"]) : [\"b\", \"a\"]": [
+    "a",
+    "b"
+  ],
+  "[for each in var.anything : each if each != local.absent]": [
+    1,
+    "a"
+  ],
+  "length([for each in coalesce(null, var.ports, var.anything) : each])": 2,
   "try(local.tags.cost == null, \"no\")": "no",
   "try(length([local.tags.cost]), \"no\")": "no",
   "try(local.absent.x, \"no\")": "no",

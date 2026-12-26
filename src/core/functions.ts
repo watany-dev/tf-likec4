@@ -17,7 +17,7 @@ import {
   unknownFrom,
 } from "./value.js";
 import type { Scalar, Value } from "./value.js";
-import { asSet, distinct, unify } from "./types.js";
+import { asSet, clash, distinct, unify } from "./types.js";
 
 type Items = readonly (readonly [key: Value, item: Value])[];
 type ItemsOf = (value: Value) => Items | undefined;
@@ -91,9 +91,11 @@ const VERB = /(%[-+ #0]*\d*(?:\.\d+)?[a-zA-Z%])/;
 
 /** What a verb of `format` makes of an argument: all of its text, or else something of it. */
 function formatted(verb: string, arg: Value): Value {
+  const text = textOf(arg);
+  if (verb.endsWith("d") && text !== undefined && !/^-?\d+$/.test(text))
+    return Number.isInteger(Number(text)) ? madeFrom([arg]) : MISSING;
   if (/^%[sdv]$/.test(verb)) return arg;
   const [, zeros] = /^%0(\d+)d$/.exec(verb) ?? [];
-  const text = textOf(arg);
   return zeros !== undefined && text !== undefined && /^\d+$/.test(text)
     ? known(text.padStart(Number(zeros), "0"))
     : madeFrom([arg]);
@@ -101,20 +103,23 @@ function formatted(verb: string, arg: Value): Value {
 
 function format([pattern = UNKNOWN, ...args]: readonly Value[]): Value {
   const text = textOf(pattern);
-  if (text === undefined) return madeFrom([pattern, ...args]);
+  const pieces = text?.split(VERB) ?? [];
+  // `%[1]s` and `%*d` are not read.
+  if (text === undefined || pieces.some((piece, index) => index % 2 === 0 && piece.includes("%")))
+    return madeFrom([pattern, ...args]);
   let next = 0;
-  return textValue(
-    text.split(VERB).map((part, index) => {
-      if (index % 2 === 0) return known(part);
-      return part.endsWith("%") ? known("%") : formatted(part, args[next++] ?? UNKNOWN);
-    }),
-  );
+  const parts = pieces.map((part, index) => {
+    if (index % 2 === 0) return known(part);
+    return part.endsWith("%") ? known("%") : formatted(part, args[next++] ?? MISSING);
+  });
+  return next < args.length ? MISSING : textValue(parts);
 }
 
 /** `format` for each item of the lists, which the arguments that are none have in every one. */
 function formatlist([pattern = UNKNOWN, ...args]: readonly Value[]): Value {
   const lengths = args.flatMap((arg) => (arg.type === "list" ? [arg.items.length] : []));
   const [length] = lengths;
+  if (new Set(lengths).size > 1) return MISSING;
   const isScalar = (arg: Value) => arg.type === "known" || arg.type === "text";
   return length === undefined || !args.every((arg) => arg.type === "list" || isScalar(arg))
     ? madeFrom([pattern, ...args])
@@ -146,6 +151,22 @@ const onItems =
     const items = joined(args, itemsOf);
     return items === undefined ? madeFrom(args) : apply(items, args);
   };
+
+const isCollection = ({ type }: Value): boolean => type === "list" || type === "object";
+
+/** An item for the type of an empty list that has one, which its items do not tell. */
+const untold = (args: readonly Value[]): readonly Value[] =>
+  args.some((arg) => arg.type === "list" && arg.kind !== "tuple" && arg.items.length === 0)
+    ? [UNKNOWN]
+    : [];
+
+/** Runs `apply` on the items as Terraform converts them to one type, which it fails without. */
+const ofOneType = (apply: (items: readonly Value[]) => Value) =>
+  onItems((items) => {
+    if (clash(items)) return MISSING;
+    // Beside a collection, a null with no type fails and one with a type does not.
+    return items.some(isNull) && items.some(isCollection) ? madeFrom(items) : apply(unify(items));
+  });
 
 /** A known value as `as`, but null as itself. */
 const converted = (value: Value, as: Scalar | undefined): Value =>
@@ -234,6 +255,7 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
     "tomap",
     ([of = UNKNOWN]) => {
       if (of.type !== "object") return of;
+      if (clash([...of.entries.values()])) return MISSING;
       const items = unify([...of.entries.values()]);
       const keys = [...of.entries.keys()];
       return {
@@ -251,15 +273,22 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
     "concat",
     onItems((items, args) => {
       const kinds = new Set(args.map((arg) => (arg.type === "list" ? arg.kind : undefined)));
-      if (kinds.has("tuple")) return tuple(items);
-      return kinds.has(undefined) ? { type: "list", items: unify(items) } : list(unify(items));
+      if (kinds.has("set")) return MISSING;
+      if (kinds.has("tuple") || clash(items)) return tuple(items);
+      const made = unify([...items, ...untold(args)]).slice(0, items.length);
+      return kinds.has(undefined) ? { type: "list", items: made } : list(made);
     }),
   ],
-  ["tolist", onItems((items) => list(unify(items)))],
+  ["tolist", ofOneType(list)],
   ["flatten", onItems((items) => tuple(flatten(items)))],
-  ["toset", onItems((items) => asSet(unify(items)))],
-  ["setunion", onItems((items) => asSet(unify(items)))],
-  ["distinct", onItems((items) => list(distinct(unify(items))))],
+  ["toset", ofOneType(asSet)],
+  [
+    "setunion",
+    onItems((items, args) =>
+      clash(items) ? MISSING : asSet(unify([...items, ...untold(args)]).slice(0, items.length)),
+    ),
+  ],
+  ["distinct", ofOneType((items) => list(distinct(items)))],
   ["compact", onItems((items) => list(texts(items.filter((item) => !isBlank(item)))))],
   [
     "values",
@@ -272,7 +301,13 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
     "keys",
     ([of = UNKNOWN], itemsOf) => {
       const items = itemsOf(of);
-      return items === undefined ? madeFrom([of]) : list(items.map(([key]) => key));
+      if (items === undefined) return madeFrom([of]);
+      const kind = of.type === "object" ? of.kind : undefined;
+      return {
+        type: "list",
+        kind: kind && (kind === "map" ? "list" : "tuple"),
+        items: items.map(([key]) => key),
+      };
     },
   ],
   [
@@ -318,11 +353,13 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
   [
     "coalesce",
     (args, itemsOf) =>
-      first(
-        isBlank,
-        // Of collections of several types Terraform can skip the first.
-        ({ type }) => type === "some" || type === "unknown" || type === "list" || type === "object",
-      )(unify(args), itemsOf),
+      clash(args) && !args.some(isCollection)
+        ? MISSING
+        : first(
+            isBlank,
+            // Of collections of several types Terraform can skip the first.
+            (value) => value.type === "some" || value.type === "unknown" || isCollection(value),
+          )(unify(args), itemsOf),
   ],
   ["try", first(fails, (value) => value.type === "some" || value.type === "unknown")],
   [

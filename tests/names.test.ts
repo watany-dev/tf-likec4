@@ -106,6 +106,14 @@ describe("what an ARN written in the configuration names", () => {
     const arn = '"arn:aws:dynamodb:us-east-1:123456789012:table/orders"';
     expect(granted(provider("us-east-1") + TABLE, "dynamodb:GetItem", arn)).toHaveLength(1);
     expect(granted(provider("eu-west-1") + TABLE, "dynamodb:GetItem", arn)).toEqual([]);
+    // An ARN without a region, and one whose region only AWS knows, name one of any.
+    const bucket = 'resource "aws_s3_bucket" "b" {\n  bucket = "x"\n}\n';
+    expect(granted(provider("eu-west-1") + bucket, "s3:GetObject", '"arn:aws:s3:::x/*"')).toEqual([
+      "read s3BucketB",
+    ]);
+    const here = arn.replace("us-east-1", "${data.aws_region.here.name}");
+    const blocks = `${provider("eu-west-1")}data "aws_region" "here" {}\n${TABLE}`;
+    expect(granted(blocks, "dynamodb:GetItem", here)).toEqual(["read dynamodbTableT"]);
   });
 
   it("is what a data source reads by the name of a resource", () => {
