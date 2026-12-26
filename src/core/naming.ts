@@ -160,7 +160,7 @@ const shown = (text: string | undefined) =>
   text === undefined ? undefined : maskAccountIds(text).replace(CONTROL_CHARACTERS, " ");
 
 /** How `rename` can name each path: a block by `<root>/<address>`, or its address in a sole root. */
-function keysOf(roots: readonly NamedRoot[]): ReadonlyMap<ResourcePath, readonly string[]> {
+export function keysOf(roots: readonly NamedRoot[]): ReadonlyMap<ResourcePath, readonly string[]> {
   return new Map<ResourcePath, readonly string[]>(
     roots.flatMap(({ root, path, elements }) => [
       [path, [root]] as const,

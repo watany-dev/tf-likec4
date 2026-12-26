@@ -42,6 +42,8 @@ jobs:
       - run: npm run formal:check
       - run: npm run build
       - run: npm run build:cli
+      # ビルドした CLI を利用者と同じ手順で動かす
+      - run: npm run verify:cli
       - run: npm run pack:smoke
       - run: npm run perf
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -51,6 +53,14 @@ jobs:
           path: coverage
           if-no-files-found: ignore
           retention-days: 14
+      # action.yml を利用者と同じ形で動かす。fixture の期待図は plan と揃っているので通る
+      - name: Run the action of this repository
+        uses: ./
+        with:
+          working-directory: fixtures/orders
+          args: --out expected
+          model: expected/model.c4
+          command: node ../../lib/bin/tf-likec4.js
 
   # 実際の Terraform と比べる検査。Terraform の binary と AWS provider の取得が要るので、check には入れず
   # ここだけで回す。plan は資格情報なしで作れる

@@ -1,0 +1,40 @@
+name: tf-likec4
+description: Fail a pull request whose LikeC4 diagram is not that of its Terraform plan, and show what changes in it
+branding:
+  icon: git-pull-request
+  color: purple
+inputs:
+  args:
+    description: Options of `tf-likec4 check`, such as `--plan app=app.json --plan network=network.json`
+    default: ""
+  model:
+    description: The model.c4 that check compares, relative to working-directory
+    default: architecture/generated/model.c4
+  working-directory:
+    description: Where to run
+    default: .
+  command:
+    description: How to run tf-likec4. The default runs the one that the project has installed
+    default: npx --no-install tf-likec4
+  comment:
+    description: Whether to keep a comment on the pull request with what changes. Needs `pull-requests write`
+    default: "false"
+  token:
+    description: The token that writes the comment
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      # Values go through the environment, so that none of them is read as part of the script.
+      env:
+        ARGS: ${{ inputs.args }}
+        MODEL: ${{ inputs.model }}
+        COMMAND: ${{ inputs.command }}
+        COMMENT: ${{ inputs.comment }}
+        GH_TOKEN: ${{ inputs.token }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        DIRECTORY: ${{ inputs.working-directory }}
+      run: bash "$GITHUB_ACTION_PATH/action/run.sh"

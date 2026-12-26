@@ -19,6 +19,7 @@ import { must } from "./must.js";
 import { names } from "./naming.js";
 import type { Names } from "./naming.js";
 import { Notes } from "./notes.js";
+import { override } from "./overrides.js";
 import { placeInVpcs } from "./placement.js";
 import { readPlan } from "./plan.js";
 import type { ConfigBlock, Plan } from "./plan.js";
@@ -32,6 +33,7 @@ export { DEFAULT_CONFIG, parseConfig, parsePlanName } from "./config.js";
 export type { Config, PlanName, PlanSetting } from "./config.js";
 export { firstDifferentLine } from "./diff.js";
 export { compare } from "./compare.js";
+export { diffModels } from "./model-diff.js";
 export { findPlans, isPlan } from "./discover.js";
 export type { App, Discovery, Entry, Tree } from "./discover.js";
 export { asError, InputError } from "./errors.js";
@@ -186,6 +188,7 @@ function rootsOf(
 function placementsOf(
   environments: readonly (Environment & { readonly graph: Graph })[],
   boxes: Boxes,
+  hidden: ReadonlySet<ResourcePath>,
 ): readonly Placement[] {
   return environments.flatMap(({ name, plans, graph }) =>
     plans.flatMap(({ root }) => {
@@ -193,6 +196,7 @@ function placementsOf(
       for (const instance of graph.instances) {
         const path = pathOf(instance.block);
         if (instance.block.root !== root || !boxes.of(graph, instance).includes(path)) continue;
+        if (hidden.has(path)) continue;
         const region = graph.regionOf(instance);
         byRegion.set(region, (byRegion.get(region) ?? new Set()).add(path));
       }
@@ -220,11 +224,14 @@ function build(
   }));
   const graphs = environments.map(({ graph }) => graph);
   const boxes = new Boxes(graphs);
-  const roots = rootsOf(graphs, boxes, [...new Set(inputs.map(({ root }) => root))].sort(compare));
+  const { roots, hidden } = override(
+    rootsOf(graphs, boxes, [...new Set(inputs.map(({ root }) => root))].sort(compare)),
+    config,
+  );
   const inferred = graphs.map((graph) => inferRelations(graph, boxes, notes));
   const relations = onePerDirection(
     (inferred[0] ?? []).flatMap((_, group) => inferred.flatMap((groups) => groups[group] ?? [])),
-  );
+  ).filter(({ from, to }) => !hidden.has(from) && !hidden.has(to));
   const lowest = CONFIDENCES.indexOf(config.minConfidence);
   const isDrawn = ({ confidence }: Edge) => CONFIDENCES.indexOf(confidence) >= lowest;
   const naming = names(roots, config);
@@ -232,8 +239,8 @@ function build(
     roots,
     relations.filter(isDrawn),
     naming,
-    placementsOf(environments, boxes),
-    placeInVpcs(graphs, boxes),
+    placementsOf(environments, boxes, hidden),
+    new Map([...placeInVpcs(graphs, boxes)].filter(([, { vpc }]) => !hidden.has(vpc))),
   );
   return {
     result: { model, ...notes.result() },
@@ -245,6 +252,8 @@ function build(
       undrawn: relations.filter((edge) => !isDrawn(edge)),
       minConfidence: config.minConfidence,
       blocks: explainBlocks(environments, boxes),
+      hidden,
+      config: config.file,
     }),
   };
 }
