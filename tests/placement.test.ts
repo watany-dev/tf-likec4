@@ -69,6 +69,22 @@ describe("placeInVpcs", () => {
     ]);
   });
 
+  it("takes a default route to a gateway of another kind as private, and beside one to the internet as none", () => {
+    const table = (...gateways: readonly string[]) => ({
+      ...NETWORK,
+      "vpn_gateway.v": "vpc_id = aws_vpc.v.id",
+      "route_table.app": `vpc_id = aws_vpc.v.id\n${gateways
+        .map((id) => `route {\n cidr_block = "0.0.0.0/0"\n gateway_id = ${id}\n }`)
+        .join("\n")}`,
+      "route.app": "",
+      "lambda_function.app": inSubnets("app"),
+    });
+    const [internet, vpn] = ["aws_internet_gateway.i.id", "aws_vpn_gateway.v.id"];
+    expect(placed(table(vpn))).toEqual(["app: v private"]);
+    expect(placed(table(vpn, internet))).toEqual(["app: v public"]);
+    expect(placed(table(internet, vpn))).toEqual(["app: v public"]);
+  });
+
   it("follows a subnet group, and puts what has only a VPC's id beside the tiers", () => {
     expect(
       placed({

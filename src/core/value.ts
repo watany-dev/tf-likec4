@@ -31,7 +31,7 @@ export type Value =
       readonly type: "list";
       /** Terraform's type, when it is certain: `[…]` is a tuple, and `toset([…])` a set. */
       readonly kind?: "tuple" | "list" | "set" | undefined;
-      /** The order of the items, or how many of them are the same, is not known. */
+      /** The order or the number of the items is not known. */
       readonly unordered?: true;
       readonly items: readonly Value[];
     }
