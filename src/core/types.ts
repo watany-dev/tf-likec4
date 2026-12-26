@@ -194,21 +194,22 @@ export function unify(values: readonly Value[]): readonly Value[] {
   return values.map((value) => (isNull(value) ? value : (made[at++] ?? UNKNOWN)));
 }
 
-/** What two readings of one value, which has the same parts in both, have in common. */
-function common(a: Value, b: Value): Value {
-  if (a.type === "list" && b.type === "list") {
-    const isSame = a.kind === b.kind && a.items.length === b.items.length;
+/** A value before and after Terraform converts it, where it is not certain that it does. */
+function perhaps(value: Value, made: Value): Value {
+  if (value.type === "list" && made.type === "list") {
+    const isSame = value.kind === made.kind && value.items.length === made.items.length;
     return isSame
-      ? { ...a, items: a.items.map((item, at) => common(item, b.items[at] ?? UNKNOWN)) }
-      : weakened(a);
+      ? { ...value, items: value.items.map((item, at) => perhaps(item, must(made.items[at]))) }
+      : weakened(value);
   }
-  if (a.type === "object" && b.type === "object")
+  if (value.type === "object" && made.type === "object")
     return {
-      ...a,
-      kind: a.kind === b.kind ? a.kind : undefined,
-      entries: mapped(a.entries, (value, key) => common(value, b.entries.get(key) ?? UNKNOWN)),
+      ...value,
+      kind: value.kind === made.kind ? value.kind : undefined,
+      entries: mapped(value.entries, (each, key) => perhaps(each, must(made.entries.get(key)))),
     };
-  return a.type === "known" && b.type === "known" && a.value === b.value ? a : weakened(a);
+  const isSame = value.type === "known" && made.type === "known" && value.value === made.value;
+  return isSame ? value : weakened(value);
 }
 
 /**
@@ -218,8 +219,8 @@ function common(a: Value, b: Value): Value {
 export function taken(value: Value, other: Value): Value {
   if (clash([value, other])) return isKnown(other) ? MISSING : { type: "some", of: [value] };
   if (fails(other)) return value;
-  const [made = UNKNOWN] = unify([value, other]);
-  return isKnown(other) ? made : common(made, value);
+  const made = must(unify([value, other])[0]);
+  return isKnown(other) ? made : perhaps(value, made);
 }
 
 /** Each distinct known item once; the others stay. */
