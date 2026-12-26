@@ -1,0 +1,128 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+      FC_RUNS: "100"
+      FC_SEED: "42"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Prepare temporary storage
+        run: |
+          echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "npm_config_cache=$RUNNER_TEMP/npm-cache" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run formal:install
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run trace
+      - run: npm test
+      - run: npm run verify:fold
+      - run: npm run diagram:validate
+      - run: npm run formal:check
+      - run: npm run build
+      - run: npm run build:cli
+      - run: npm run pack:smoke
+      - run: npm run perf
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage
+          path: coverage
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # 実際の Terraform と比べる検査。Terraform の binary と AWS provider の取得が要るので、check には入れず
+  # ここだけで回す。plan は資格情報なしで作れる
+  terraform:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+      FC_SEED: "42"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - name: Prepare temporary storage
+        run: |
+          echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "npm_config_cache=$RUNNER_TEMP/npm-cache" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/providers"
+          echo "TF_PLUGIN_CACHE_DIR=$RUNNER_TEMP/providers" >> "$GITHUB_ENV"
+      - run: npm ci
+      # 各 fixture の plan JSON が、いまの .tf を Terraform が plan した結果と一致する
+      - run: npm run plan:check
+      # ランダムな式の値が、Terraform の答えと食い違わない
+      - run: npm run terraform-values:check -- 3000
+
+  # package.json の engines の下限と、Linux 以外の OS で、生成器のテストと npm の tarball を確かめる。
+  # OS に依存しない検査（lint、verify:fold、formal など）は check だけで回す
+  platforms:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            node: 24.11.0 # engines の下限
+          - os: windows-2025
+            node: .nvmrc
+          - os: macos-15
+            node: .nvmrc
+    name: platforms (${{ matrix.os }}, ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+      FC_RUNS: "100"
+      FC_SEED: "42"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node != '.nvmrc' && matrix.node || '' }}
+          node-version-file: ${{ matrix.node == '.nvmrc' && '.nvmrc' || '' }}
+          package-manager-cache: false
+      # Windows の既定の TEMP は 8.3 形式（RUNNER~1）で、テストが比べるパスと表記が揺れる
+      - name: Prepare temporary storage
+        shell: bash
+        run: |
+          for name in TMPDIR TEMP TMP; do echo "$name=$RUNNER_TEMP" >> "$GITHUB_ENV"; done
+      - run: npm ci
+      # coverage の閾値は check が見る
+      - run: npm exec -- vp test run
+      - run: npm run pack:smoke
