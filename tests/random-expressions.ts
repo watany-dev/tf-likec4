@@ -152,6 +152,9 @@ const typed = fc.letrec<Types>((tie) => {
       ...["tolist", "toset", "distinct", "reverse", "flatten"].map((name) => call(name, mixed)),
       call("concat", mixed, fc.oneof(mixed, list)),
       call("values", fc.oneof(map, record)),
+      call("lookup", fc.oneof(map, record), key, fc.oneof(text, number, mixed)).map(
+        (each) => `[${each}]`,
+      ),
       either(fc.oneof(mixed, list)),
       mixed.map((each) => `[for key, item in ${each} : [key, item]]`),
       mixed.map((each) => `${each}[*]`),

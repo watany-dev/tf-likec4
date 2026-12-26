@@ -636,9 +636,13 @@ export class Evaluator {
     const keyed = named.flatMap(([key, value]) =>
       key === undefined ? [] : [[key, value] as const],
     );
-    return keyed.length === named.length
-      ? objectOf(new Map(keyed))
-      : some(entries.map(([key, value]) => chosen(key, [value])));
+    if (keyed.length < named.length)
+      return some(entries.map(([key, value]) => chosen(key, [value])));
+    // Of two values with one key the last stays, and Terraform evaluates both.
+    const made = new Map(keyed);
+    return keyed.some(([key, value]) => made.get(key) !== value && fails(value))
+      ? MISSING
+      : objectOf(made);
   }
 
   private comprehension(expression: Extract<Expr, { type: "for" }>, scope: Scope): Value {
@@ -670,7 +674,12 @@ export class Evaluator {
       ...(isCertain ? {} : { unordered: true }),
     });
     if (expression.keyed === undefined) return inOrder(made.map(({ value }) => value));
-    if (!expression.grouped) return this.object(made.map(({ key, value }) => [key, value]));
+    if (!expression.grouped) {
+      const keys = made.flatMap(({ key }) => textOf(key) ?? []);
+      return new Set(keys).size < keys.length && isCertain
+        ? MISSING
+        : this.object(made.map(({ key, value }) => [key, value]));
+    }
     const groups = new Map<string, Value[]>();
     for (const { key, value } of made) {
       const text = textOf(key);

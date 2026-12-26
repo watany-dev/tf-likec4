@@ -153,11 +153,11 @@ describe("clash", () => {
 describe("taken", () => {
   it.each([
     ["the other known", [1], t("a"), 't["1"]'],
-    ["the other failing", [1], MISSING, "t[1]"],
+    ["the other failing", [1, "a"], MISSING, '?[?, "a"]'],
     ["the other with text of a part that is not known", [1, "b"], t(TEXT, "a"), 't[?, "b"]'],
     ["the other with it in a place that changes nothing", [1, "b"], t(2, TEXT), 't[1, "b"]'],
     ["the other of another length", [1, "b"], t(TEXT), '?[?, "b"]'],
-    ["the other known and of no type with it", [1], known("a"), "fails"],
+    ["the other known and of no type with it", [1], known("a"), "some(t[1])"],
     ["the other of no type with it, which can fail", [1], TEXT, "some(t[1])"],
   ] satisfies readonly (readonly [string, readonly Given[], Value, string])[])(
     "a tuple, %s",
