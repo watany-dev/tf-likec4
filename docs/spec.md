@@ -50,6 +50,9 @@ plan の JSON は次を落とすので、`.tf` を読んで補う。
 | `jsonencode` の中                   | 参照先の一覧だけ         | `uses`（medium）で描き、警告する |
 | `dynamic` ブロックの中              | ない                     | 気づけない                       |
 | `for_each` のどのキーがどれを指すか | `for_each` 全体の参照    | どれか1つと見て medium           |
+| オブジェクトを取る属性の中のキー    | 属性全体の参照           | 型が合うものを medium で描く     |
+
+「オブジェクトを取る属性」は、ブロックに見えても provider のスキーマでは属性のもの。関係の表では、`aws_security_group` の `ingress`・`egress`（`security_groups`）と、`aws_bedrockagent_agent` の `prompt_override_configuration`（`override_lambda`）がこれに当たる。セキュリティグループか、`cluster_security_group_id` のようなその属性、または Lambda への参照だけを候補とし、根拠には親の属性の名前を書く。同じ属性のほかのキー（`description` など）が指していても区別できない。
 
 `.tf` は plan と食い違わないときだけ使う（INV-16）。ブロックの一覧、属性の名前、式が指すものを比べ、違えばその module かブロックを plan だけで読み、`terraform plan` のやり直しを促す。
 `module` の `source` がローカルのパスならその先を、そうでなければ `.terraform/modules/modules.json` の指す先を読む。`*.tf.json` と override ファイルのある module は plan だけで読む。

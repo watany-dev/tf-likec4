@@ -11,7 +11,15 @@ import type { ConfigBlock, Plan } from "./plan.js";
 import { matchesAny, roleOf } from "./registry.js";
 import { textsIn } from "./source.js";
 import type { Mention, Value } from "./value.js";
-import { attributesOf, isKnown, mentionsOf, textOf, UNKNOWN, valuesAt } from "./value.js";
+import {
+  attributesOf,
+  isKnown,
+  mentionsOf,
+  textOf,
+  UNKNOWN,
+  unplacedAt,
+  valuesAt,
+} from "./value.js";
 
 /** What an attribute of an instance names. */
 export interface Target {
@@ -153,6 +161,26 @@ export class Graph {
         return this.targets(value, attribute);
       }),
     );
+  }
+
+  /**
+   * What can be at the attributes of an instance that the plan JSON describes only as a whole, of what
+   * it refers to in a way that `names` matches: `<type of the block>.<attribute>`.
+   */
+  unplaced(
+    instance: BlockInstance,
+    attributes: readonly string[],
+    names: RegExp,
+  ): readonly Target[] {
+    return attributes
+      .flatMap((path) => unplacedAt(this.body(instance), path))
+      .flatMap(([attribute, value]) => {
+        this.warnOfLocals(instance.block, attribute, value);
+        return mentionsOf(value)
+          .refs.filter(({ ref }) => names.test([ref.block.type, ...ref.path].join(".")))
+          .flatMap((mention) => this.instancesOf(mention))
+          .map((target) => ({ ...target, certain: false, attribute }));
+      });
   }
 
   warnOfLocals(block: ConfigBlock, attribute: string, value: Value): void {
