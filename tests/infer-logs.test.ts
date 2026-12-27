@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { Graph } from "../src/core/graph.js";
+import { explainPlans, parseConfig } from "../src/core/index.js";
+import { planOf } from "./plans.js";
 import { resources, tell } from "./relate.js";
 
 const FILTER = {
@@ -354,6 +356,51 @@ describe("what a log group leads to", () => {
     expect(evidence[0]).toEqual([
       "aws_cloudwatch_log_metric_filter.errors: metric_transformation",
       "aws_cloudwatch_metric_alarm.a: metric_name",
+    ]);
+  });
+
+  const metricFilter = (name: string) =>
+    `metric_transformation {\n name = "${name}"\n namespace = "App"\n}`;
+  const alarmOn = (...names: readonly string[]) =>
+    names
+      .map(
+        (name) => `metric_query {
+    id = "${name.toLowerCase()}"
+    metric {
+      metric_name = "${name}"
+      namespace = "App"
+    }
+  }`,
+      )
+      .join("\n");
+
+  it("is an alarm on the metrics of several filters, told in the order of the filters", () => {
+    const main = resources({
+      "cloudwatch_log_metric_filter.a": metricFilter("First"),
+      "cloudwatch_log_metric_filter.b": metricFilter("Second"),
+      "cloudwatch_metric_alarm.on": alarmOn("Second", "First"),
+    });
+    const lines = explainPlans(
+      [planOf({ modules: { "": main } })],
+      ["cloudwatchMetricAlarmOn"],
+      parseConfig({}, "c.ts"),
+    );
+    expect(lines.filter((line) => line.includes("<-["))).toEqual([
+      "    <-[publish]- terraform.cloudwatchLogMetricFilterA (metric, medium)",
+      "    <-[publish]- terraform.cloudwatchLogMetricFilterB (metric, medium)",
+    ]);
+  });
+
+  it("is an alarm on a metric that two filters make", () => {
+    expect(
+      relationsOf({
+        "cloudwatch_log_metric_filter.a": metricFilter("Errors"),
+        "cloudwatch_log_metric_filter.b": metricFilter("Errors"),
+        "cloudwatch_metric_alarm.on": alarmOn("Errors"),
+      }),
+    ).toEqual([
+      "cloudwatchLogMetricFilterA publish cloudwatchMetricAlarmOn (metric, medium)",
+      "cloudwatchLogMetricFilterB publish cloudwatchMetricAlarmOn (metric, medium)",
     ]);
   });
 });

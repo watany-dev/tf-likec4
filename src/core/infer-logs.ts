@@ -2,6 +2,7 @@ import type { BlockInstance } from "./evaluate.js";
 import type { Target } from "./graph.js";
 import type { Inference } from "./infer-rules.js";
 import type { Edge, ResourcePath } from "./ir.js";
+import { must } from "./must.js";
 import type { Value } from "./value.js";
 import { itemsOf, textOf, valuesAt } from "./value.js";
 
@@ -76,20 +77,24 @@ export function inferLogs(inference: Inference): readonly Edge[] {
         });
       }),
   );
+  const publishers = new Map<string, number[]>();
+  for (const [position, filter] of filters.entries())
+    for (const metric of valuesAt(graph.body(filter), "metric_transformation").flatMap(itemsOf))
+      for (const key of metricKeys(metric, "namespace", "name")) {
+        const known = publishers.get(key);
+        if (known === undefined) publishers.set(key, [position]);
+        else known.push(position);
+      }
   const published = graph.ofType("cloudwatch_metric_alarm").flatMap((alarm) => {
     const body = graph.body(alarm);
-    const metrics = new Set(
-      [body, ...valuesAt(body, "metric_query.metric").flatMap(itemsOf)].flatMap((metric) =>
-        metricKeys(metric, "namespace", "metric_name"),
-      ),
+    const filterPositions = new Set(
+      [body, ...valuesAt(body, "metric_query.metric").flatMap(itemsOf)]
+        .flatMap((metric) => metricKeys(metric, "namespace", "metric_name"))
+        .flatMap((key) => publishers.get(key) ?? []),
     );
-    return filters
-      .filter((filter) =>
-        valuesAt(graph.body(filter), "metric_transformation")
-          .flatMap(itemsOf)
-          .flatMap((metric) => metricKeys(metric, "namespace", "name"))
-          .some((key) => metrics.has(key)),
-      )
+    return [...filterPositions]
+      .sort((a, b) => a - b)
+      .map((position) => must(filters[position]))
       .flatMap((filter) =>
         inference.boxesOf(filter).flatMap((from) =>
           between(from, inference.boxesOf(alarm), {
