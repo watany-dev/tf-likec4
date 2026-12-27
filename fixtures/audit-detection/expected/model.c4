@@ -244,7 +244,7 @@ model {
       icon aws:simple-storage-service
       metadata {
         tfAddress 'aws_s3_bucket.audit'
-        tfTypes 'aws_s3_bucket'
+        tfTypes 'aws_guardduty_malware_protection_plan, aws_s3_bucket'
       }
     }
 
