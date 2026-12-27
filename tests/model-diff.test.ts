@@ -40,7 +40,8 @@ describe("diffModels", () => {
 
   it("tells a change of the rest from none, and reads lines that end in CRLF", () => {
     expect(diffModels(golden, golden)).toBe("The diagram does not change.");
-    const rest = "The elements and relations stay the same; evidence, frames or views change.";
+    const rest =
+      "The elements and relations stay the same; modules, types, icons, evidence, frames or views change.";
     expect(diffModels(golden, golden.replace("autoLayout TopBottom", "autoLayout LeftRight"))).toBe(
       rest,
     );
@@ -72,6 +73,23 @@ describe("diffModels", () => {
     expect(
       diffModels(golden.replaceAll("vpcMain", "zz"), golden.replaceAll("vpcMain", "aa")),
     ).toMatch(/\+ network\.aa: .*\n- network\.zz: /);
+  });
+
+  it("shows a description that `describe` gives, and not that a new element has the address as its own", () => {
+    const own = "description 'aws_vpc.main'";
+    expect(golden).toContain(own);
+    const line = 'network.vpcMain: network "vpc", aws_vpc.main';
+    expect(diffModels(golden, golden.replace(own, "description 'It\\'s \\\\ here'"))).toBe(
+      `Elements: 0 added, 0 removed, 1 changed. Relations: 0 added, 0 removed, 0 changed.
+
+### Elements
+
+\`\`\`diff
+- ${line}
++ ${line}, "It's \\\\ here"
+\`\`\``,
+    );
+    expect(diffModels("", golden)).toContain(`+ ${line}\n`);
   });
 
   it("shows a quote as it is, and lets no title end the block", () => {

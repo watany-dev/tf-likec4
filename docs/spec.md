@@ -117,7 +117,7 @@ ID は module 呼び出し・型・名前から作る（`module.api.aws_lambda_f
 - `hide` は推論の後で箱を外す。隠した箱に入っていたものは、`explain` が `not drawn: hide in …` と言う。隠した箱を通る関係を、その先につなぎ直しはしない。
 - `out` と `plans` は設定ファイルからの相対パス。`--out`・`--plan` が優先する。
 - `watch` は読んだファイルの更新時刻と大きさを0.3秒ごとに見て、変化が止まってから `gen` を繰り返す。OS の通知は使わない。設定ファイルが import するほかのファイルの変更には気づかない。
-- `diff` は `gen` が書いた形だけを読む。差があっても終了コードは0。
+- `diff` は `gen` が書いた形だけを読む。差があっても終了コードは0。見せるのは、要素の kind・title・アドレス・`describe` の説明文と、関係の kind・via・確度。module・型・アイコン・根拠・枠・ビューだけの違いは、違うことだけを言う。
 - GitHub Action（`action.yml`）は `check` と `diff` を呼ぶだけで、終了コードは `check` のもの。PR の base の `model.c4` と、checkout した `model.c4` を比べる。
 
 npm の公開 API は `defineConfig` と設定の型だけで、生成器の関数は公開しない。

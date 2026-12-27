@@ -41,7 +41,7 @@
 | INV-28 | `check` の `Fix:` の行は、パスにどんな文字があっても、シェルでそのまま動く同じ入力の `gen` のコマンド。パスに12桁続く数字があれば、隠すと動かないので（INV-4 が優先）、コマンドの代わりに同じオプションの `gen` を実行するように言う。 | cli.pbt.test.ts                                         |
 | INV-29 | `kinds` は、指した箱の kind だけを変える。ほかの箱と、すべての関係は変わらない。                                                                                                                                                       | config.pbt.test.ts                                      |
 | INV-30 | `hide` は、指した箱とその関係を、モデル・ビュー・デプロイ図のすべてから外し、ほかの箱と関係を変えない。                                                                                                                                | config.pbt.test.ts                                      |
-| INV-31 | `diff` は、2つの `model.c4` の片方にしかないか、中身の違う要素と関係を、それぞれちょうど1回ずつ言い、ほかには何も言わない。                                                                                                            | model-diff.pbt.test.ts                                  |
+| INV-31 | `diff` は、2つの `model.c4` の片方にしかないか、中身の違う要素と関係を、それぞれちょうど1回ずつ言い、ほかには何も言わない。中身は、要素の kind・title・アドレス・`describe` の説明文と、関係の kind・via・確度。                       | model-diff.pbt.test.ts                                  |
 | INV-32 | module を箱に畳んでも、要素・関係・`alarms`・`encryption` は変わらず、各箱は1つのビューにちょうど1回、直接出る。                                                                                                                       | folds.pbt.test.ts                                       |
 
 ## 範囲と再現

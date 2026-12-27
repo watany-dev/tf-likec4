@@ -13,7 +13,8 @@ const MODULE = /^ {2}(\w+) = module '/;
 /** In its module, or deeper in the boxes of module calls, whose ids have a `-`. */
 const ELEMENT = /^ {4,}(\w+) = (\w+) '((?:[^'\\]|\\.)*)' \{$/;
 const RELATION = /^ +([\w.]+) -\[(\w+)\]-> ([\w.]+) \{$/;
-const METADATA = /^ +(?:tfAddress|via|confidence) '((?:[^'\\]|\\.)*)'$/;
+const METADATA = /^ +(tfAddress|via|confidence) '((?:[^'\\]|\\.)*)'$/;
+const DESCRIPTION = /^ {6}description '((?:[^'\\]|\\.)*)'$/;
 
 const unquoted = (text: string) => text.replaceAll(/\\(.)/g, "$1");
 
@@ -24,6 +25,7 @@ function modelIn(text: string): Model {
   const elements = new Map<string, string>();
   const relations = new Map<string, string>();
   let module = "";
+  let description = "";
   /** Adds to the element or relation that the lines are in. */
   let add: (part: string) => void = () => {};
   const open = (into: Map<string, string>, name: string, shown: string) => {
@@ -47,8 +49,15 @@ function modelIn(text: string): Model {
       const [from, kind, to] = relation.slice(1);
       open(relations, `${full(must(from))} -> ${full(must(to))}`, must(kind));
     }
+    description = DESCRIPTION.exec(line)?.[1] ?? description;
     const metadata = METADATA.exec(line);
-    if (metadata !== null) add(unquoted(must(metadata[1])));
+    if (metadata !== null) {
+      const [name, value] = metadata.slice(1).map(unquoted);
+      add(must(value));
+      // One that no `describe` gives is the end of the address.
+      if (name === "tfAddress" && unquoted(description) !== /[^.]+\.[^.]+$/.exec(must(value))?.[0])
+        add(JSON.stringify(unquoted(description)));
+    }
   }
   return { elements, relations };
 }
@@ -79,8 +88,8 @@ function section(title: string, before: Entries, after: Entries) {
 }
 
 /**
- * What a reader sees change between two texts of model.c4, as Markdown: elements by id with kind, title
- * and address, and relations by their ends with kind, via and confidence. An empty text is a diagram of
+ * What a reader sees change between two texts of model.c4, as Markdown: elements by id with kind, title,
+ * address and what `describe` says, and relations by their ends with kind, via and confidence. An empty text is a diagram of
  * nothing.
  */
 export function diffModels(before: string, after: string): string {
@@ -93,7 +102,7 @@ export function diffModels(before: string, after: string): string {
   if (sections.every(({ isSame }) => isSame))
     return before === after
       ? "The diagram does not change."
-      : "The elements and relations stay the same; evidence, frames or views change.";
+      : "The elements and relations stay the same; modules, types, icons, evidence, frames or views change.";
   return [
     sections.map(({ summary }) => summary).join(" "),
     ...sections.flatMap(({ isSame, lines }) => (isSame ? [] : lines)),
