@@ -535,6 +535,40 @@
      }
     },
     {
+     "address": "aws_fsx_openzfs_snapshot.home",
+     "mode": "managed",
+     "type": "aws_fsx_openzfs_snapshot",
+     "name": "home",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "name": "home",
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "tags_all": {}
+     }
+    },
+    {
+     "address": "aws_fsx_openzfs_snapshot.users",
+     "mode": "managed",
+     "type": "aws_fsx_openzfs_snapshot",
+     "name": "users",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "name": "users",
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "tags_all": {}
+     }
+    },
+    {
      "address": "aws_fsx_openzfs_volume.user[\"alice\"]",
      "mode": "managed",
      "type": "aws_fsx_openzfs_volume",
@@ -2331,6 +2365,44 @@
       },
       "throughput_capacity": {
        "constant_value": 64
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_fsx_openzfs_snapshot.home",
+     "mode": "managed",
+     "type": "aws_fsx_openzfs_snapshot",
+     "name": "home",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "home"
+      },
+      "volume_id": {
+       "references": [
+        "aws_fsx_openzfs_file_system.home.root_volume_id",
+        "aws_fsx_openzfs_file_system.home"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_fsx_openzfs_snapshot.users",
+     "mode": "managed",
+     "type": "aws_fsx_openzfs_snapshot",
+     "name": "users",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "users"
+      },
+      "volume_id": {
+       "references": [
+        "aws_fsx_openzfs_volume.users.id",
+        "aws_fsx_openzfs_volume.users"
+       ]
       }
      },
      "schema_version": 0

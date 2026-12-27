@@ -320,6 +320,16 @@ resource "aws_fsx_openzfs_volume" "user" {
   parent_volume_id = aws_fsx_openzfs_volume.users.id
 }
 
+resource "aws_fsx_openzfs_snapshot" "home" {
+  name      = "home"
+  volume_id = aws_fsx_openzfs_file_system.home.root_volume_id
+}
+
+resource "aws_fsx_openzfs_snapshot" "users" {
+  name      = "users"
+  volume_id = aws_fsx_openzfs_volume.users.id
+}
+
 resource "aws_fsx_s3_access_point_attachment" "user" {
   for_each = aws_fsx_openzfs_volume.user
   name     = each.key
