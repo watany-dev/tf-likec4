@@ -186,6 +186,25 @@ describe("watch", () => {
     expect(await times(paths, 2600, change)).toEqual([0, 1, 2]);
   });
 
+  it("runs again for a change between two reads of the same file", async () => {
+    const dir = directory({ "a.tf": "" });
+    const path = join(dir, "a.tf");
+    aged(dir, "a.tf");
+    const abort = new AbortController();
+    const seen: number[] = [];
+    const running = watch((time, onRead) => {
+      seen.push(time);
+      onRead(path);
+      if (time === 0) write(dir, { "a.tf": "later" });
+      onRead(path);
+      return Promise.resolve();
+    }, abort.signal);
+    for (let i = 0; seen.length < 2 && i < 100; i++) await setTimeout(50);
+    abort.abort();
+    await running;
+    expect(seen).toEqual([0, 1]);
+  });
+
   it("runs once for a file with a date in the future, and for one that is not there", async () => {
     const dir = directory({ "a.tf": "" });
     const future = new Date(Date.now() + 3_600_000);
