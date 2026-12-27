@@ -280,6 +280,11 @@
   "jsonencode(reverse([1, \"a\"]))": "[\"a\",1]",
   "jsonencode(slice([1, \"a\"], 0, 1))": "[1]",
   "contains(tolist([1, \"a\"]), \"1\")": true,
+  "contains([[\"a\"]], tolist([\"a\"]))": false,
+  "contains([toset([\"a\"])], [\"a\"])": false,
+  "contains([[\"a\"]], [\"a\"])": true,
+  "contains([1], \"1\")": false,
+  "contains([null, \"a\"], \"a\")": true,
   "var.roles": [
     "7",
     "api",

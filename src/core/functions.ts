@@ -5,20 +5,18 @@ import {
   fromJson,
   isKnown,
   isNull,
-  jsonencode,
   known,
   MISSING,
   objectOf,
   parsedJson,
   textOf,
   textValue,
-  toJson,
   tuple,
   UNKNOWN,
   unknownFrom,
 } from "./value.js";
 import type { Scalar, Value } from "./value.js";
-import { asSet, clash, distinct, fallbackOf, unify } from "./types.js";
+import { areEqual, asSet, clash, distinct, fallbackOf, unify } from "./types.js";
 
 type Items = readonly (readonly [key: Value, item: Value])[];
 type ItemsOf = (value: Value) => Items | undefined;
@@ -365,11 +363,10 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
   [
     "contains",
     ([of = UNKNOWN, item = UNKNOWN], itemsOf) => {
-      const items = itemsOf(of)?.map(([, each]) => toJson(each));
-      const wanted = toJson(item);
-      return items === undefined || wanted === undefined || items.includes(undefined)
+      const found = itemsOf(of)?.map(([, each]) => areEqual(each, item));
+      return found === undefined || found.includes(undefined)
         ? UNKNOWN
-        : known(items.some((each) => jsonencode(each ?? null) === jsonencode(wanted)));
+        : known(found.includes(true));
     },
   ],
   [

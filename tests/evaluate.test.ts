@@ -26,6 +26,9 @@ const OPEN: ReadonlySet<string> = new Set([
   "jsonencode(true ? [1] : compact([]))",
   'jsonencode(lookup(tomap({}), "b", 1))',
   '{ a = 1, b = 2 } == { b = "2", a = 1 }',
+  'contains([["a"]], tolist(["a"]))',
+  'contains([toset(["a"])], ["a"])',
+  'contains([1], "1")',
   // Numbers that need more digits than JavaScript has
   '"${1 / 3}"',
   '"${0.1 + 0.2}"',
