@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { Graph } from "../src/core/graph.js";
+import { explainPlans, parseConfig } from "../src/core/index.js";
+import { planOf } from "./plans.js";
 import { resources, tell } from "./relate.js";
 
 const FILTER = {
@@ -127,6 +130,85 @@ describe("who writes a log group", () => {
     expect(
       relationsOf({ ...FILTER, ...group, "cloudtrail.a": trail, "cloudtrail.b": trail }),
     ).toEqual([]);
+    const f = 'function_name = "f"';
+    expect(
+      relationsOf({
+        ...FILTER,
+        "cloudwatch_log_group.g": 'name = "/aws/lambda/f"',
+        "lambda_function.a": f,
+        "lambda_function.b": f,
+      }),
+    ).toEqual([]);
+  });
+
+  it("is nobody for a name that ends where the function's would start", () => {
+    expect(
+      relationsOf({
+        ...FILTER,
+        "lambda_function.f": 'function_name = ""',
+        "cloudwatch_log_group.g": 'name = "/aws/lambda/"',
+      }),
+    ).toEqual([]);
+  });
+
+  const filterOf = (group: string) => ({
+    [`cloudwatch_log_metric_filter.${group}`]: `log_group_name = aws_cloudwatch_log_group.${group}.name`,
+  });
+
+  it("is the group's own writer among those of several groups", () => {
+    const container = (group: string) =>
+      `{ logConfiguration = { options = { awslogs-group = aws_cloudwatch_log_group.${group}.name } } }`;
+    expect(
+      relationsOf({
+        ...Object.assign({}, ...["a", "b", "c", "d", "e"].map(filterOf)),
+        "cloudwatch_log_group.a": 'name = "/aws/lambda/x"',
+        "cloudwatch_log_group.b": 'name = "/aws/codebuild/x"',
+        "cloudwatch_log_group.c": 'name = "trail"',
+        "cloudwatch_log_group.d": 'name = "app"',
+        "cloudwatch_log_group.e": 'name = "sidecar"',
+        "lambda_function.f": 'function_name = "x"',
+        "codebuild_project.p": 'name = "x"',
+        "cloudtrail.t": 'cloud_watch_logs_group_arn = "${aws_cloudwatch_log_group.c.arn}:*"',
+        "ecs_task_definition.t": `container_definitions = jsonencode([${container("d")}, ${container("e")}])`,
+      }),
+    ).toEqual([
+      "cloudtrailT write cloudwatchLogMetricFilterC (ref, high)",
+      "codebuildProjectP write cloudwatchLogMetricFilterB (ref, high)",
+      "ecsTaskDefinitionT write cloudwatchLogMetricFilterD (ref, high)",
+      "ecsTaskDefinitionT write cloudwatchLogMetricFilterE (ref, high)",
+      "lambdaFunctionF write cloudwatchLogMetricFilterA (ref, high)",
+    ]);
+  });
+
+  it("is found by reading what may write once, however many the groups are", () => {
+    const readsFor = (groups: number) => {
+      const blocks = Array.from({ length: groups }, (_, index) => ({
+        ...filterOf(`g${index}`),
+        [`cloudwatch_log_group.g${index}`]: `name = "/aws/lambda/f${index}"`,
+      }));
+      const spies = [vi.spyOn(Graph.prototype, "matching"), vi.spyOn(Graph.prototype, "text")];
+      try {
+        const relations = relationsOf({
+          ...Object.assign({}, ...blocks),
+          "lambda_function.f": 'function_name = "f0"',
+          "cloudtrail.t": "",
+        });
+        expect(relations).toEqual([
+          "lambdaFunctionF write cloudwatchLogMetricFilterG0 (ref, high)",
+        ]);
+        return spies.map(
+          ({ mock }) =>
+            mock.calls.filter(([{ block }]) =>
+              ["aws_lambda_function", "aws_cloudtrail"].includes(block.type),
+            ).length,
+        );
+      } finally {
+        for (const spy of spies) spy.mockRestore();
+      }
+    };
+    const one = readsFor(1);
+    expect(Math.min(...one)).toBeGreaterThan(0);
+    expect(readsFor(5)).toEqual(one);
   });
 });
 
@@ -274,6 +356,51 @@ describe("what a log group leads to", () => {
     expect(evidence[0]).toEqual([
       "aws_cloudwatch_log_metric_filter.errors: metric_transformation",
       "aws_cloudwatch_metric_alarm.a: metric_name",
+    ]);
+  });
+
+  const metricFilter = (name: string) =>
+    `metric_transformation {\n name = "${name}"\n namespace = "App"\n}`;
+  const alarmOn = (...names: readonly string[]) =>
+    names
+      .map(
+        (name) => `metric_query {
+    id = "${name.toLowerCase()}"
+    metric {
+      metric_name = "${name}"
+      namespace = "App"
+    }
+  }`,
+      )
+      .join("\n");
+
+  it("is an alarm on the metrics of several filters, told in the order of the filters", () => {
+    const main = resources({
+      "cloudwatch_log_metric_filter.a": metricFilter("First"),
+      "cloudwatch_log_metric_filter.b": metricFilter("Second"),
+      "cloudwatch_metric_alarm.on": alarmOn("Second", "First"),
+    });
+    const lines = explainPlans(
+      [planOf({ modules: { "": main } })],
+      ["cloudwatchMetricAlarmOn"],
+      parseConfig({}, "c.ts"),
+    );
+    expect(lines.filter((line) => line.includes("<-["))).toEqual([
+      "    <-[publish]- terraform.cloudwatchLogMetricFilterA (metric, medium)",
+      "    <-[publish]- terraform.cloudwatchLogMetricFilterB (metric, medium)",
+    ]);
+  });
+
+  it("is an alarm on a metric that two filters make", () => {
+    expect(
+      relationsOf({
+        "cloudwatch_log_metric_filter.a": metricFilter("Errors"),
+        "cloudwatch_log_metric_filter.b": metricFilter("Errors"),
+        "cloudwatch_metric_alarm.on": alarmOn("Errors"),
+      }),
+    ).toEqual([
+      "cloudwatchLogMetricFilterA publish cloudwatchMetricAlarmOn (metric, medium)",
+      "cloudwatchLogMetricFilterB publish cloudwatchMetricAlarmOn (metric, medium)",
     ]);
   });
 });

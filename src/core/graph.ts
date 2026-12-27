@@ -3,7 +3,8 @@ import { Evaluator } from "./evaluate.js";
 import type { BlockInstance } from "./evaluate.js";
 import type { ResourcePath } from "./ir.js";
 import { resourcePath } from "./ir.js";
-import { logWritersOf } from "./log-writers.js";
+import { logWriters } from "./log-writers.js";
+import type { LogWriters } from "./log-writers.js";
 import { nameAttributeOf, NameLookup } from "./names.js";
 import type { Notes } from "./notes.js";
 import { expressionsIn } from "./plan.js";
@@ -52,6 +53,7 @@ export class Graph {
   private readonly notes: Notes;
   private texts: readonly string[] | undefined;
   private subscribed: ReadonlySet<BlockInstance> | undefined;
+  private logWriters: LogWriters | undefined;
   private readonly plans: ReadonlyMap<string, Plan>;
 
   constructor(plans: readonly Plan[], notes: Notes) {
@@ -252,8 +254,14 @@ export class Graph {
     return (
       instance.block.type === "aws_cloudwatch_log_group" &&
       this.subscribed.has(instance) &&
-      logWritersOf(this, instance).every((writer) => this.owners(writer).size === 0)
+      this.logWritersOf(instance).every((writer) => this.owners(writer).size === 0)
     );
+  }
+
+  /** What writes a log group. Indexed when first asked, as reading the resources may warn. */
+  logWritersOf(group: BlockInstance): readonly BlockInstance[] {
+    this.logWriters ??= logWriters(this);
+    return this.logWriters(group);
   }
 
   /** Whether the text is an ARN that the configuration has written, and not a value that it is given. */
