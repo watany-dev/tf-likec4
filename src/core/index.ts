@@ -245,6 +245,7 @@ function build(
     naming,
     placementsOf(environments, boxes, hidden),
     new Map([...placeInVpcs(graphs, boxes)].filter(([, { vpc }]) => !hidden.has(vpc))),
+    config.foldModules,
   );
   return {
     result: { model, ...notes.result() },

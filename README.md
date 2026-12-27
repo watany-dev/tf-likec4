@@ -156,6 +156,9 @@ export default defineConfig({
   kinds: { aws_iot_topic_rule: "queue" },
   // 箱と、その関係を描かない。型かアドレス
   hide: ["aws_ecr_repository"],
+  // module の呼び出しを 1 つの箱に畳み、呼び出しごとの図を作る（true）か、枠で囲む（false）か。
+  // 既定では、箱が 50 を超える root module だけ畳む
+  foldModules: true,
   // model.c4 を置くディレクトリ。このファイルからの相対パス。--out が優先
   out: "architecture/generated",
   // これより低い確度の関係を出さない。既定は "medium"
@@ -169,7 +172,7 @@ export default defineConfig({
 - **付属のリソース**（S3 のバケットポリシー、API Gateway のルート、サブネットなど）は持ち主の箱に入り、IAM のロールとポリシー、ロググループは箱にせず矢印にします（購読されていて、書く側が plan にないロググループだけは箱にします）。
   セキュリティグループ、ターゲットグループ、タスク定義のように共有できるものは、使う箱が 1 つならその箱に入り、2 つ以上なら自分の箱になります。
 - **枠**は `module` の呼び出しと、VPC・サブネットの段（public・private・isolated）です。
-- **ビュー**は、全体（`index`）、複数の root module があればそれぞれの図（名前がほかのビューと重なれば `<名前>-root`）、アラーム（`alarms`）、KMS の鍵（`encryption`）、環境ごとのデプロイ図です。
+- **ビュー**は、全体（`index`）、箱が 50 を超える root module では `module` ごとの図（全体図の箱から開ける）、複数の root module があればそれぞれの図（名前がほかのビューと重なれば `<名前>-root`）、アラーム（`alarms`）、KMS の鍵（`encryption`）、環境ごとのデプロイ図です。
 - **確度**は、参照が 1 つに決まるものが high、`each.value` の一部しか分からない、環境変数に名前があるだけ、セキュリティグループで通れるだけ、などが medium です。
 
 どの型がどう描かれるか、どの属性がどの矢印になるかは [仕様](docs/spec.md) にあります。

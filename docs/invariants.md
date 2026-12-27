@@ -21,7 +21,7 @@
 | INV-8  | `count`・`for_each` のインスタンスの数とキーは出力に影響せず、キーは出力に現れない。                                                                                                            | generator.pbt.test.ts                                   |
 | INV-9  | 関係は事実どおり。IAM は使う側 → 対象、イベントソースは出す側 → 受け取る側、統合は振り分ける側 → 振り分け先を向き、事実にない関係を high で出さない。                                           | generator.pbt.test.ts                                   |
 | INV-10 | 付属のリソースは、どの module に書いても持ち主の箱に入る。                                                                                                                                      | generator.pbt.test.ts                                   |
-| INV-11 | 箱が2つ以上ある module の呼び出しごとに枠があり、各箱は1つのビューの枠の中にちょうど1回出る。                                                                                                   | generator.pbt.test.ts                                   |
+| INV-11 | 箱が2つ以上ある module の呼び出しごとに（箱に畳まないとき）枠があり、各箱は1つのビューの枠の中にちょうど1回出る。                                                                               | generator.pbt.test.ts                                   |
 | INV-12 | 関係は書き方によらない。直接の参照、`locals`、module の変数と出力、`for_each` の値、`dynamic` を通しても同じ箱と関係になる。                                                                    | generator.pbt.test.ts                                   |
 | INV-13 | 複数の root module の plan は1つの図になり、`terraform_remote_state` は state の場所が一致する root module の出力にだけ解ける。同じ環境・同じ root module の plan が2つあれば `InputError`。    | generator.pbt.test.ts                                   |
 | INV-14 | 複数の環境の論理モデルは各環境の和集合で、デプロイモデルの環境は、その環境の plan にある要素をちょうど `instanceOf` する。                                                                      | generator.pbt.test.ts                                   |
@@ -42,6 +42,7 @@
 | INV-29 | `kinds` は、指した箱の kind だけを変える。ほかの箱と、すべての関係は変わらない。                                                                                                                | config.pbt.test.ts                                      |
 | INV-30 | `hide` は、指した箱とその関係を、モデル・ビュー・デプロイ図のすべてから外し、ほかの箱と関係を変えない。                                                                                         | config.pbt.test.ts                                      |
 | INV-31 | `diff` は、2つの `model.c4` の片方にしかないか、中身の違う要素と関係を、それぞれちょうど1回ずつ言い、ほかには何も言わない。                                                                     | model-diff.pbt.test.ts                                  |
+| INV-32 | module を箱に畳んでも、要素・関係・`alarms`・`encryption` は変わらず、各箱は1つのビューにちょうど1回、直接出る。                                                                                | folds.pbt.test.ts                                       |
 
 ## 範囲と再現
 
