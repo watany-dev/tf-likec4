@@ -79,12 +79,14 @@ ID は module 呼び出し・型・名前から作る（`module.api.aws_lambda_f
 | `integration`    | API Gateway・AppSync・CloudFront・ALB/NLB・Route 53・RDS Proxy などの振り分け先                                          | high                                              |
 | `pipeline`       | CodePipeline のアクション                                                                                                | high。対象が1つに決まらなければ medium            |
 | `iam`            | ロールを使う箱から、ポリシーの文が指す箱へ。アクションから read・write・readwrite・publish・invoke・trigger などを決める | high。アクションが分からなければ `uses` の medium |
-| `ref`            | 属性が指すもの（DLQ、ログの出力先、証明書、イメージ、KMS の鍵など）                                                      | 表による                                          |
+| `ref`            | 属性が指すもの（DLQ、ログの出力先、証明書、KMS の鍵、DB の認証情報など）                                                 | 表による                                          |
 | `metric`         | ロググループのメトリクスフィルタの指標を見るアラーム                                                                     | medium                                            |
 | `env`            | 環境変数の値にある名前・ARN・エンドポイント                                                                              | medium                                            |
 | `security-group` | 通信を許す規則                                                                                                           | medium                                            |
 
 - 参照先が1つに決まらない（`each.value` の一部しか分からないなど）ときは medium。
+- `data` を指す参照は、その `data` が読むリソースを指すものとする。引数がリソースへの参照なら high、名前か ARN の文字列なら medium。`aws_secretsmanager_secret_version` は `secret_id` のシークレットを読むものとする。
+- `aws_rds_cluster` の `master_username`・`master_password` か、`aws_db_instance` の `username`・`password` がシークレットのバージョンを指せば、データベースからシークレットへ `uses` を引く。文字列で書いた値と、シークレットにも同じものを入れただけの値（`random_password` など）からは、何も引かない。
 - 同じ2つの箱の同じ向きの関係は1本にする。確度の高いものを選び、同じなら `src/core/index.ts` の `inferRelations` の順（イベント・統合、IAM、参照、鍵、セキュリティグループ）で最初のものを選ぶ。kind と via が同じ関係の根拠は足し合わせる。
 - `Resource: "*"` と、`NotAction`・`NotResource` の文は、対象を特定しないので関係にしない。件数を知らせ、`--verbose` で1件ずつ出す。`Deny` は関係にしない。条件（`Condition`）は見ない。
 - イベントソースのポーリングのための IAM 許可は、逆向きの矢印にしない。

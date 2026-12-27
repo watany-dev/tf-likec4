@@ -323,6 +323,9 @@ const REFS: readonly RelationRule[] = [
     { from: ["app_name"] },
   ),
   ref("db_instance", "uses", ["replicate_source_db"]),
+  ref("rds_cluster", "uses", ["master_username", "master_password"], {
+    targets: ["secretsmanager_secret"],
+  }),
   ref("db_instance", "uses", ["username", "password"], { targets: ["secretsmanager_secret"] }),
   ref("db_proxy", "uses", ["auth.secret_arn"]),
   ref("ssm_parameter", "uses", ["value"]),

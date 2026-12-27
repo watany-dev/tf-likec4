@@ -113,6 +113,7 @@ const NAMING_ATTRIBUTES: readonly (readonly [attribute: RegExp, type: Pattern])[
   [/^cluster$/, "ecs_cluster"],
   [/(?:^|\.)kms\w*_(?:id|arn)$/, "kms_alias"],
   [/(?:^|_)roles?$/, "iam_role"],
+  [/^secret_id$/, "secretsmanager_secret"],
 ];
 
 export interface Named {

@@ -96,14 +96,21 @@ export class Graph {
   /** The planned instances that a reference names. */
   private instancesOf({ ref, certain }: Mention): readonly Omit<Target, "attribute">[] {
     const { block, at, key } = ref;
-    if (block.data) return this.behind({ block, at, key, keys: [], values: {} });
+    if (block.data)
+      return this.behind({ block, at, key, keys: [], values: {} }).map((target) => ({
+        ...target,
+        certain: certain && target.certain,
+      }));
     const found = (this.byBlock.get(block) ?? []).filter((each) => each.at === at);
     return found
       .filter((each) => key === undefined || each.key === key)
       .map((instance) => ({ instance, certain }));
   }
 
-  /** What a data source reads: what has the name that it asks for, or what it takes the id or ARN of. */
+  /**
+   * What a data source reads: what has the name that it asks for, or what it takes the id or ARN of. A
+   * version of a secret is a part of the secret, which it takes by an argument of its own.
+   */
   private behind(data: BlockInstance): readonly Omit<Target, "attribute">[] {
     const body = this.body(data);
     const { type } = data.block;
@@ -111,7 +118,7 @@ export class Graph {
     if (byName.length > 0) return byName.map((instance) => ({ instance, certain: false }));
     const names = valuesAt(body, nameAttributeOf(type) ?? "").filter((name) => name.type === "ref");
     return [
-      ...["id", "arn"].flatMap((attribute) => this.at(data, [attribute])),
+      ...["id", "arn", "secret_id"].flatMap((attribute) => this.at(data, [attribute])),
       ...names
         .flatMap((name) => this.targets(name, ""))
         .filter(({ instance }) => instance.block.type === type),
