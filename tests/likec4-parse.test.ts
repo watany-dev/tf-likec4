@@ -12,11 +12,17 @@ import type { ElementKind, Icon } from "../src/core/registry.js";
 import { AWS_TYPES } from "./aws-schema.js";
 import { edge, emitText, pathIn, rootWith } from "./diagrams.js";
 
-function likec4Keywords(): string[] {
+/** The keywords of the grammar, and the names that LikeC4 calls a "Reserved word" once it has parsed them. */
+function likec4Words(): { readonly keywords: string[]; readonly reserved: string[] } {
   const entry = createRequire(import.meta.url).resolve("likec4");
-  const grammar = readFileSync(join(dirname(entry), "chunks", "node.mjs"), "utf8");
-  const words = [...grammar.matchAll(/"\$type":"Keyword","value":"([A-Za-z][A-Za-z0-9]*)"/g)];
-  return [...new Set(words.map((match) => match[1] as string))].sort();
+  const code = readFileSync(join(dirname(entry), "chunks", "node.mjs"), "utf8");
+  const words = [...code.matchAll(/"\$type":"Keyword","value":"([A-Za-z][A-Za-z0-9]*)"/g)];
+  const reserved =
+    /=\[((?:[`"']\w+[`"'],)*[`"']this[`"'](?:,[`"']\w+[`"'])*)\]/.exec(code)?.[1] ?? "";
+  return {
+    keywords: [...new Set(words.map((match) => match[1] as string))].sort(),
+    reserved: reserved.match(/\w+/g) ?? [],
+  };
 }
 
 async function errorsOf(source: string): Promise<string[]> {
@@ -35,11 +41,13 @@ const withElement = (root: Root, more: Partial<Element>): Root => ({
 });
 
 describe("emitted model.c4 is accepted by the LikeC4 parser", () => {
-  const keywords = likec4Keywords();
+  const words = likec4Words();
+  const keywords = [...new Set([...words.keywords, ...words.reserved])];
 
   it("reads the keyword list from the installed LikeC4 grammar", () => {
-    expect(keywords).toEqual(expect.arrayContaining(["model", "title", "tag", "views"]));
-    expect(keywords.length).toBeGreaterThan(100);
+    expect(words.keywords).toEqual(expect.arrayContaining(["model", "title", "tag", "views"]));
+    expect(words.keywords.length).toBeGreaterThan(100);
+    expect(words.reserved).toEqual(expect.arrayContaining(["it", "self", "super"]));
   });
 
   it("for elements, relation ends and root modules with every LikeC4 keyword as their id", async () => {
