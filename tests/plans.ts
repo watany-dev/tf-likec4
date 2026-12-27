@@ -377,6 +377,7 @@ export interface TestElement {
   readonly kind: string;
   readonly title: string;
   readonly address: string;
+  readonly description: string;
   readonly types: readonly string[];
 }
 
@@ -390,10 +391,12 @@ export function elementsOf(model: string): readonly TestElement[] {
     const head = /^ {4}(\w+) = (\w+) '(.*)' \{$/.exec(lines[at] as string);
     if (head === null) continue;
     let address = "";
+    let description = "";
     let types: string[] = [];
     for (at++; lines[at] !== "    }"; at++) {
       const line = lines[at] as string;
       address = /^ +tfAddress '(.*)'$/.exec(line)?.[1] ?? address;
+      description = /^ +description '(.*)'$/.exec(line)?.[1] ?? description;
       types = /^ +tfTypes '(.*)'$/.exec(line)?.[1]?.split(", ") ?? types;
     }
     elements.push({
@@ -401,6 +404,7 @@ export function elementsOf(model: string): readonly TestElement[] {
       kind: head[2] as string,
       title: head[3] as string,
       address: address.replaceAll(/\\(.)/g, "$1"),
+      description: description.replaceAll(/\\(.)/g, "$1"),
       types,
     });
   }
