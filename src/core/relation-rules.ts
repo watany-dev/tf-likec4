@@ -337,7 +337,10 @@ const REFS: readonly RelationRule[] = [
   ref("fsx_ontap_storage_virtual_machine", "uses", ["file_system_id"]),
   ref("fsx_ontap_volume", "uses", ["storage_virtual_machine_id"]),
   ref("fsx_openzfs_volume", "uses", ["parent_volume_id"]),
-  ref("fsx_s3_access_point_attachment", "uses", ["openzfs_configuration.volume_id"]),
+  ref("fsx_s3_access_point_attachment", "uses", [
+    "ontap_configuration.volume_id",
+    "openzfs_configuration.volume_id",
+  ]),
   ref("db_proxy", "uses", ["auth.secret_arn"]),
   ref("ssm_parameter", "uses", ["value"]),
   ref("ecs_task_definition", "uses", ["container_definitions.environment.value"], {

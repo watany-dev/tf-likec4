@@ -331,6 +331,10 @@ describe("the diagram of an app", () => {
     const PARTS: readonly (readonly [type: string, body: (id: string) => string])[] = [
       ["aws_fsx_ontap_storage_virtual_machine", (id) => `file_system_id = ${id}`],
       ["aws_fsx_ontap_volume", (id) => `storage_virtual_machine_id = ${id}`],
+      [
+        "aws_fsx_s3_access_point_attachment",
+        (id) => `ontap_configuration {\n    volume_id = ${id}\n  }`,
+      ],
     ];
     const part = fc.record({
       parents: fc.uniqueArray(fc.nat(2), { maxLength: 2 }),

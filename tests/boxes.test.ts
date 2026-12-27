@@ -255,6 +255,58 @@ describe("volumes of an FSx for OpenZFS file system and their access points", ()
   });
 });
 
+describe("an S3 access point of an FSx for ONTAP volume", () => {
+  const accessPoint = (volume: string) => `ontap_configuration {\n volume_id = ${volume}\n }`;
+  const AP = "fsx_s3_access_point_attachment.ap";
+
+  it("is in the box of the volume", () => {
+    expect(
+      boxesOf({
+        "fsx_ontap_volume.data": "",
+        [AP]: accessPoint("aws_fsx_ontap_volume.data.id"),
+      }),
+    ).toEqual(["fsxOntapVolumeData: fsx_ontap_volume, fsx_s3_access_point_attachment"]);
+  });
+
+  it("is in the box of the volume that it takes from for_each", () => {
+    expect(
+      boxesOf({
+        "fsx_ontap_volume.data": 'for_each = toset(["a", "b"])',
+        [AP]: `for_each = aws_fsx_ontap_volume.data\n${accessPoint("each.value.id")}`,
+      }),
+    ).toEqual(["fsxOntapVolumeData: fsx_ontap_volume, fsx_s3_access_point_attachment"]);
+  });
+
+  it("is a box of its own when the volume is in no plan", () => {
+    const { model, warnings, unlisted } = tell(
+      resources({
+        "fsx_ontap_volume.data": "",
+        [AP]: accessPoint('"fsvol-0123456789abcdef0"'),
+      }),
+    );
+    expect(elementsOf(model).map(({ id }) => id)).toEqual([
+      "fsxOntapVolumeData",
+      "fsxS3AccessPointAttachmentAp",
+    ]);
+    expect([warnings, unlisted]).toEqual([[], []]);
+  });
+
+  it("is a box that uses each volume that it can be of", () => {
+    const { model, relations } = tell(
+      `variable "first" {\n}\n${resources({
+        "fsx_ontap_volume.a": "",
+        "fsx_ontap_volume.b": "",
+        [AP]: accessPoint("var.first ? aws_fsx_ontap_volume.a.id : aws_fsx_ontap_volume.b.id"),
+      })}`,
+    );
+    expect(elementsOf(model)).toHaveLength(3);
+    expect(relations).toEqual([
+      "fsxS3AccessPointAttachmentAp uses fsxOntapVolumeA (ref, medium)",
+      "fsxS3AccessPointAttachmentAp uses fsxOntapVolumeB (ref, medium)",
+    ]);
+  });
+});
+
 describe("shared settings", () => {
   const GROUP = { "security_group.g": "" };
   const uses = "vpc_security_group_ids = [aws_security_group.g.id]";
