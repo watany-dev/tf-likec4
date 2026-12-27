@@ -394,6 +394,13 @@ model {
         evidence 'aws_iam_role_policy.report: sqs:DeleteMessage, sqs:ReceiveMessage'
       }
     }
+    eksClusterPlatform -[write]-> sqsQueueReports {
+      metadata {
+        via 'iam'
+        confidence 'high'
+        evidence 'aws_iam_role_policy.pod: sqs:SendMessage'
+      }
+    }
     lbTargetGroupWeb -[route]-> ecsServiceWeb {
       metadata {
         via 'integration'
@@ -476,8 +483,8 @@ views {
     include *
     exclude terraform
     rank sink {
-      terraform.codedeployAppWeb,
       terraform.ecsClusterMain,
+      terraform.eksClusterPlatform,
       terraform.lbWeb
     }
     autoLayout TopBottom 90 50

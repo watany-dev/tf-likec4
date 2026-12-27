@@ -306,3 +306,97 @@ describe("what triggers a function", () => {
     expect(evidence[0]).toEqual(["aws_iam_role_policy.api: sqs:SendMessage"]);
   });
 });
+
+describe("the pods of an EKS cluster act with the roles that trust its OIDC provider", () => {
+  const CLUSTER = `
+resource "aws_eks_cluster" "main" { name = "main" }
+resource "aws_iam_openid_connect_provider" "eks" {
+  url = aws_eks_cluster.main.identity[0].oidc[0].issuer
+}
+resource "aws_iam_openid_connect_provider" "github" {
+  url  = "https://token.actions.githubusercontent.com"
+  tags = { For = aws_eks_cluster.main.name }
+}
+resource "aws_sns_topic" "other" {}
+resource "aws_sqs_queue" "jobs" {}
+resource "aws_iam_role_policy" "pod" {
+  role   = aws_iam_role.pod.id
+  policy = jsonencode({ Statement = [{ Action = "sqs:SendMessage", Resource = aws_sqs_queue.jobs.arn }] })
+}
+`;
+  const role = (policy: string) =>
+    `resource "aws_iam_role" "pod" {\n  assume_role_policy = ${policy}\n}\n`;
+  const trust = (provider: string) =>
+    role(`jsonencode({ Statement = [{
+    Effect = "Allow", Action = "sts:AssumeRoleWithWebIdentity", Principal = { Federated = ${provider} }
+  }] })`);
+  const document = (name: string, body: string) =>
+    `data "aws_iam_policy_document" "${name}" {\n${body}\n}\n`;
+  const principals = (provider: string) => `statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [${provider}]
+    }
+  }`;
+  const EKS = "aws_iam_openid_connect_provider.eks.arn";
+  const SENDS = ["eksClusterMain write sqsQueueJobs (iam, high)"];
+
+  it.each([
+    ["in JSON", trust(EKS)],
+    ["in a document", document("d", principals(EKS)) + role("data.aws_iam_policy_document.d.json")],
+    [
+      "in the source of a document",
+      document("s", principals(EKS)) +
+        document("d", "source_policy_documents = [data.aws_iam_policy_document.s.json]") +
+        role("data.aws_iam_policy_document.d.json"),
+    ],
+    [
+      "as an ARN made of the issuer",
+      trust(
+        '"arn:aws:iam::123456789012:oidc-provider/${replace(aws_eks_cluster.main.identity[0].oidc[0].issuer, "https://", "")}"',
+      ),
+    ],
+    [
+      "that data sources read",
+      `data "aws_eks_cluster" "d" { name = "main" }
+data "aws_iam_openid_connect_provider" "d" {
+  url = data.aws_eks_cluster.d.identity[0].oidc[0].issuer
+}
+${trust("data.aws_iam_openid_connect_provider.d.arn")}`,
+    ],
+  ])("%s", (_, text) => {
+    const { relations, unlisted } = tell(CLUSTER + text);
+    expect([relations, unlisted]).toEqual([SENDS, []]);
+  });
+
+  it("from the plan alone too", () => {
+    const { relations } = tell({ modules: { "": CLUSTER + trust(EKS) }, planOnly: true });
+    expect(relations).toEqual(["eksClusterMain uses sqsQueueJobs (iam, medium)"]);
+  });
+
+  it("but not with a role for another provider, a service, or nobody", () => {
+    for (const text of [
+      trust("aws_iam_openid_connect_provider.github.arn"),
+      trust("aws_sns_topic.other.arn"),
+      role('jsonencode({ Statement = [{ Principal = { Service = "eks.amazonaws.com" } }] })'),
+      document("d", "source_policy_documents = [data.aws_iam_policy_document.d.json]") +
+        role("data.aws_iam_policy_document.d.json"),
+    ]) {
+      const { relations, unlisted } = tell(CLUSTER + text);
+      expect([relations, unlisted]).toEqual([
+        [],
+        ["aws_iam_role_policy.pod: no resource of the plans has aws_iam_role.pod."],
+      ]);
+    }
+  });
+
+  it("beside what has the role by an attribute", () => {
+    const both = `${CLUSTER}${trust(EKS)}
+resource "aws_lambda_function" "f" { role = aws_iam_role.pod.arn }`;
+    expect(tell(both).relations).toEqual([
+      ...SENDS,
+      "lambdaFunctionF write sqsQueueJobs (iam, high)",
+    ]);
+  });
+});

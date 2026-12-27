@@ -43,6 +43,7 @@ describe("what an ARN written in the configuration names", () => {
       "codedeploy:CreateDeployment",
       "codedeploy:R:A:application:x-1",
     ],
+    ["aws_eks_cluster", 'name = "x-1"', "eks:DescribeCluster", "eks:R:A:cluster/x-1"],
     ["aws_kinesis_stream", 'name = "x-1"', "kinesis:PutRecord", "kinesis:R:A:stream/x-1"],
     [
       "aws_kinesis_firehose_delivery_stream",

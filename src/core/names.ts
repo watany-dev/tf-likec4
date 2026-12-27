@@ -21,6 +21,7 @@ const NAMED: Readonly<Record<string, NamedType>> = {
   aws_dynamodb_table: { attribute: "name", service: "dynamodb", arns: ["table/{}"] },
   aws_ecr_repository: { attribute: "name", service: "ecr", arns: ["repository/{}"] },
   aws_ecs_cluster: { attribute: "name", service: "ecs", arns: ["cluster/{}"] },
+  aws_eks_cluster: { attribute: "name", service: "eks", arns: ["cluster/{}"] },
   aws_glue_catalog_database: {
     attribute: "name",
     service: "glue",

@@ -3,6 +3,7 @@ import { byKey } from "./compare.js";
 import { isPolling, kindFor } from "./iam-actions.js";
 import type { Inference } from "./infer-rules.js";
 import type { Edge, ResourcePath } from "./ir.js";
+import type { ConfigBlock } from "./plan.js";
 import type { Value } from "./value.js";
 import { isClosed, itemsOf, mentionsOf, parsedJson, textOf, valuesAt } from "./value.js";
 
@@ -11,6 +12,7 @@ const ROLE =
   /^(?!environment\.|tags|variables)(?:.*[._])?(?:roles?(?:_arns?|_name)?|iam_instance_profile(?:\.(?:name|arn))?|credentials(?:_arn)?)$/;
 
 const DOCUMENT = "aws_iam_policy_document";
+const OIDC_PROVIDER = "aws_iam_openid_connect_provider";
 
 interface Statement {
   /** Undefined when the policy cannot be read; then `resources` is all that it names. */
@@ -53,6 +55,9 @@ class Iam {
   /** The boxes that act with each role. */
   principals(): ReadonlyMap<BlockInstance, ReadonlySet<ResourcePath>> {
     const principals = new Map<BlockInstance, Set<ResourcePath>>();
+    const add = (role: BlockInstance, boxes: readonly ResourcePath[]) => {
+      principals.set(role, new Set([...(principals.get(role) ?? []), ...boxes]));
+    };
     for (const instance of this.graph.instances) {
       const boxes = this.inference.boxesOf(instance);
       if (boxes.length === 0) continue;
@@ -63,14 +68,33 @@ class Iam {
             : named.block.type === "aws_iam_role"
               ? [named]
               : [];
-        for (const role of roles) {
-          const known = principals.get(role) ?? new Set();
-          for (const box of boxes) known.add(box);
-          principals.set(role, known);
-        }
+        for (const role of roles) add(role, boxes);
       }
     }
+    for (const role of this.graph.ofType("iam_role"))
+      for (const trust of valuesAt(this.graph.body(role), "assume_role_policy"))
+        for (const cluster of this.clustersIn(trust)) add(role, this.inference.boxesOf(cluster));
     return principals;
+  }
+
+  /**
+   * The EKS clusters that a trust policy names, by their OIDC provider or by the issuer of it: their
+   * pods act with the role, and no attribute of a resource says so.
+   */
+  private clustersIn(value: Value, seen: readonly ConfigBlock[] = []): readonly BlockInstance[] {
+    return mentionsOf(value).refs.flatMap(({ ref }) => {
+      const { block, at, key } = ref;
+      if (seen.includes(block)) return [];
+      if (block.type !== DOCUMENT && block.type !== OIDC_PROVIDER)
+        return this.graph
+          .targets(ref, "")
+          .map(({ instance }) => instance)
+          .filter((instance) => instance.block.type === "aws_eks_cluster");
+      const body = this.graph.evaluator.body(block, at, key);
+      return (block.type === DOCUMENT ? [body] : valuesAt(body, "url")).flatMap((each) =>
+        this.clustersIn(each, [...seen, block]),
+      );
+    });
   }
 
   /** The policies of each role: its own, inline ones, and managed ones that something attaches. */

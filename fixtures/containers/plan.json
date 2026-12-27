@@ -949,6 +949,31 @@
      }
     },
     {
+     "address": "aws_iam_openid_connect_provider.platform",
+     "mode": "managed",
+     "type": "aws_iam_openid_connect_provider",
+     "name": "platform",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "client_id_list": [
+       "sts.amazonaws.com"
+      ],
+      "tags": null
+     },
+     "sensitive_values": {
+      "client_id_list": [
+       false
+      ],
+      "tags_all": {},
+      "thumbprint_list": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "arn": null
+     }
+    },
+    {
      "address": "aws_iam_role.apprunner",
      "mode": "managed",
      "type": "aws_iam_role",
@@ -1117,6 +1142,33 @@
      }
     },
     {
+     "address": "aws_iam_role.pod",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "pod",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "description": null,
+      "force_detach_policies": false,
+      "max_session_duration": 3600,
+      "name": "pod",
+      "path": "/",
+      "permissions_boundary": null,
+      "tags": null
+     },
+     "sensitive_values": {
+      "inline_policy": [],
+      "managed_policy_arns": [],
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null
+     }
+    },
+    {
      "address": "aws_iam_role.task[\"report\"]",
      "mode": "managed",
      "type": "aws_iam_role",
@@ -1172,6 +1224,21 @@
      "identity": {
       "account_id": null,
       "name": null
+     }
+    },
+    {
+     "address": "aws_iam_role_policy.pod",
+     "mode": "managed",
+     "type": "aws_iam_role_policy",
+     "name": "pod",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {},
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "role": null
      }
     },
     {
@@ -1565,6 +1632,62 @@
       "account_id": null,
       "id": null,
       "region": null
+     }
+    },
+    {
+     "address": "data.aws_iam_policy_document.pod",
+     "mode": "data",
+     "type": "aws_iam_policy_document",
+     "name": "pod",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "override_json": null,
+      "override_policy_documents": null,
+      "policy_id": null,
+      "source_json": null,
+      "source_policy_documents": null,
+      "statement": [
+       {
+        "actions": [
+         "sts:AssumeRoleWithWebIdentity"
+        ],
+        "condition": [],
+        "effect": null,
+        "not_actions": null,
+        "not_principals": [],
+        "not_resources": null,
+        "principals": [
+         {
+          "identifiers": [
+           null
+          ],
+          "type": "Federated"
+         }
+        ],
+        "resources": null,
+        "sid": null
+       }
+      ],
+      "version": null
+     },
+     "sensitive_values": {
+      "statement": [
+       {
+        "actions": [
+         false
+        ],
+        "condition": [],
+        "not_principals": [],
+        "principals": [
+         {
+          "identifiers": [
+           false
+          ]
+         }
+        ]
+       }
+      ]
      }
     }
    ]
@@ -2327,6 +2450,31 @@
      "schema_version": 0
     },
     {
+     "address": "aws_iam_openid_connect_provider.platform",
+     "mode": "managed",
+     "type": "aws_iam_openid_connect_provider",
+     "name": "platform",
+     "provider_config_key": "aws",
+     "expressions": {
+      "client_id_list": {
+       "constant_value": [
+        "sts.amazonaws.com"
+       ]
+      },
+      "url": {
+       "references": [
+        "aws_eks_cluster.platform.identity[0].oidc[0].issuer",
+        "aws_eks_cluster.platform.identity[0].oidc[0]",
+        "aws_eks_cluster.platform.identity[0].oidc",
+        "aws_eks_cluster.platform.identity[0]",
+        "aws_eks_cluster.platform.identity",
+        "aws_eks_cluster.platform"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
      "address": "aws_iam_role.apprunner",
      "mode": "managed",
      "type": "aws_iam_role",
@@ -2447,6 +2595,25 @@
      "schema_version": 0
     },
     {
+     "address": "aws_iam_role.pod",
+     "mode": "managed",
+     "type": "aws_iam_role",
+     "name": "pod",
+     "provider_config_key": "aws",
+     "expressions": {
+      "assume_role_policy": {
+       "references": [
+        "data.aws_iam_policy_document.pod.json",
+        "data.aws_iam_policy_document.pod"
+       ]
+      },
+      "name": {
+       "constant_value": "pod"
+      }
+     },
+     "schema_version": 0
+    },
+    {
      "address": "aws_iam_role.task",
      "mode": "managed",
      "type": "aws_iam_role",
@@ -2463,6 +2630,28 @@
       "name": {
        "references": [
         "each.key"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_iam_role_policy.pod",
+     "mode": "managed",
+     "type": "aws_iam_role_policy",
+     "name": "pod",
+     "provider_config_key": "aws",
+     "expressions": {
+      "policy": {
+       "references": [
+        "aws_sqs_queue.reports.arn",
+        "aws_sqs_queue.reports"
+       ]
+      },
+      "role": {
+       "references": [
+        "aws_iam_role.pod.id",
+        "aws_iam_role.pod"
        ]
       }
      },
@@ -2705,6 +2894,38 @@
           },
           "type": {
            "constant_value": "Service"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "data.aws_iam_policy_document.pod",
+     "mode": "data",
+     "type": "aws_iam_policy_document",
+     "name": "pod",
+     "provider_config_key": "aws",
+     "expressions": {
+      "statement": [
+       {
+        "actions": {
+         "constant_value": [
+          "sts:AssumeRoleWithWebIdentity"
+         ]
+        },
+        "principals": [
+         {
+          "identifiers": {
+           "references": [
+            "aws_iam_openid_connect_provider.platform.arn",
+            "aws_iam_openid_connect_provider.platform"
+           ]
+          },
+          "type": {
+           "constant_value": "Federated"
           }
          }
         ]
