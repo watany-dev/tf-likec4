@@ -23,12 +23,31 @@ interface Size {
   /** Root modules beside the shared one, each of which reads its state. */
   readonly roots: number;
   readonly servicesPerRoot: number;
+  /** Metrics that each service takes from its log group, each with an alarm on it. */
+  readonly metricsPerService: number;
 }
 /** Only the shared root: gen's time that does not grow with the app, such as Node's start. */
-const SHARED_ONLY: Size = { name: "shared root only", roots: 0, servicesPerRoot: 0 };
-const BASE: Size = { name: "base", roots: 8, servicesPerRoot: 14 };
+const SHARED_ONLY: Size = {
+  name: "shared root only",
+  roots: 0,
+  servicesPerRoot: 0,
+  metricsPerService: 0,
+};
+const BASE: Size = { name: "base", roots: 8, servicesPerRoot: 14, metricsPerService: 1 };
 /** Root modules with little in them, so work per pair of them is not lost in the rest. */
-const SMALL_ROOTS: Size = { name: "small roots", roots: 40, servicesPerRoot: 1 };
+const SMALL_ROOTS: Size = {
+  name: "small roots",
+  roots: 40,
+  servicesPerRoot: 1,
+  metricsPerService: 1,
+};
+/** Services with little but metrics, so work per pair of alarm and filter is not lost in the rest. */
+const MANY_METRICS: Size = {
+  name: "many metrics",
+  roots: 8,
+  servicesPerRoot: 1,
+  metricsPerService: 40,
+};
 /** Each scales one dimension of its base, so a quadratic regression in any shows. */
 const SCALED: readonly { readonly base: Size; readonly scaled: Size }[] = [
   { base: BASE, scaled: { ...BASE, name: `${SCALE}x roots`, roots: BASE.roots * SCALE } },
@@ -43,6 +62,14 @@ const SCALED: readonly { readonly base: Size; readonly scaled: Size }[] = [
   {
     base: SMALL_ROOTS,
     scaled: { ...SMALL_ROOTS, name: `${SCALE}x small roots`, roots: SMALL_ROOTS.roots * SCALE },
+  },
+  {
+    base: MANY_METRICS,
+    scaled: {
+      ...MANY_METRICS,
+      name: `${SCALE}x metrics per service`,
+      metricsPerService: MANY_METRICS.metricsPerService * SCALE,
+    },
   },
 ];
 
@@ -64,6 +91,7 @@ resource "aws_s3_bucket" "data" {
   bucket = "shared-data"
 }
 resource "aws_sns_topic" "events" {}
+resource "aws_kinesis_firehose_delivery_stream" "logs" {}
 output "vpc_id" {
   value = aws_vpc.main.id
 }
@@ -76,6 +104,9 @@ output "bucket_arn" {
 output "topic_arn" {
   value = aws_sns_topic.events.arn
 }
+output "log_stream_arn" {
+  value = aws_kinesis_firehose_delivery_stream.logs.arn
+}
 `;
 
 /** One service: a function with what it reads and writes, how it is invoked, and its settings. */
@@ -83,6 +114,7 @@ const service = (
   name: string,
   previous: string | undefined,
   shared: (output: string) => string,
+  metrics: readonly string[],
 ) => `
 resource "aws_dynamodb_table" "${name}" {
   name = "table-\${local.stage}-${name}"
@@ -144,12 +176,34 @@ resource "aws_lambda_function" "${name}" {
     security_group_ids = [aws_security_group.${name}.id]
   }
 }
-`;
+resource "aws_cloudwatch_log_subscription_filter" "${name}" {
+  log_group_name  = aws_cloudwatch_log_group.${name}.name
+  destination_arn = ${shared("log_stream_arn")}
+}
+${metrics
+  .map(
+    (metric, index) => `resource "aws_cloudwatch_log_metric_filter" "${name}_${index}" {
+  log_group_name = aws_cloudwatch_log_group.${name}.name
+  metric_transformation {
+    namespace = "app"
+    name      = "${metric}"
+  }
+}
+resource "aws_cloudwatch_metric_alarm" "${name}_${index}" {
+  namespace   = "app"
+  metric_name = "${metric}"
+}
+`,
+  )
+  .join("")}`;
 
 /** The modules of a root: every other service is in a module of its own. */
-function modulesOf(root: number, services: number): Record<string, string> {
+function modulesOf(
+  root: number,
+  { servicesPerRoot, metricsPerService }: Size,
+): Record<string, string> {
   const state = (output: string) => `data.terraform_remote_state.shared.outputs.${output}`;
-  const inputs = ["topic_arn", "vpc_id", "subnet_ids", "bucket_arn"];
+  const inputs = ["topic_arn", "vpc_id", "subnet_ids", "bucket_arn", "log_stream_arn"];
   const locals = 'locals {\n  stage = "prod"\n}\n';
   const modules: Record<string, string> = {};
   let main = `
@@ -168,10 +222,15 @@ data "terraform_remote_state" "shared" {
 }
 ${locals}`;
   let previous: string | undefined;
-  for (let index = 0; index < services; index++) {
+  for (let index = 0; index < servicesPerRoot; index++) {
     const name = `s${index}`;
+    // Unique in the whole app: an alarm is on every filter that shares its metric's name.
+    const metrics = Array.from(
+      { length: metricsPerService },
+      (_, metric) => `svc${root}-${name}-${metric}`,
+    );
     if (index % 2 === 0) {
-      main += service(name, previous, state);
+      main += service(name, previous, state, metrics);
       previous = name;
       continue;
     }
@@ -180,7 +239,7 @@ ${locals}`;
       .join("")}}\n`;
     modules[name] =
       `${locals}${inputs.map((input) => `variable "${input}" {}\n`).join("")}` +
-      service("this", undefined, (input) => `var.${input}`);
+      service("this", undefined, (input) => `var.${input}`, metrics);
   }
   return { "": main, ...modules };
 }
@@ -204,7 +263,7 @@ function measure(size: Size): { median: number; resources: number } {
     const names = ["shared", ...Array.from({ length: size.roots }, (_, root) => `svc${root}`)];
     const resources = names
       .map((name, at) =>
-        writeRoot(join(dir, name), at === 0 ? { "": SHARED } : modulesOf(at, size.servicesPerRoot)),
+        writeRoot(join(dir, name), at === 0 ? { "": SHARED } : modulesOf(at, size)),
       )
       .reduce((sum, count) => sum + count, 0);
     const args = names.flatMap((name) => ["--plan", `${name}=${name}/plan.json`]);
