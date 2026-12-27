@@ -65,7 +65,7 @@ Terraform の言語の部分集合を、値が分かる範囲で評価する。�
 
 - **描く**: どの表にもない AWS の型も含めて箱になる。kind とアイコンは `KIND_RULES` の最初の行。
 - **付属**（`ATTACH_RULES`）: 名前で指した持ち主の箱に入る。`aws_s3_bucket_policy`、`aws_lambda_permission`、`aws_apigatewayv2_route`、`aws_subnet` など。持ち主がどの plan にもなければ描かず、件数だけ知らせる。
-  - FSx の部品（`aws_fsx_ontap_storage_virtual_machine`、`aws_fsx_ontap_volume`）は、cdk-likec4 と同じく、親がちょうど1つに決まるときだけ親の箱に入る。親がどの plan にもないか、1つに決まらなければ、自分の箱になり、親の候補があれば `uses` を引く（INV-33）。
+  - FSx の部品（`aws_fsx_ontap_storage_virtual_machine`、`aws_fsx_ontap_volume`、`aws_fsx_openzfs_volume`、OpenZFS のボリュームに付けた `aws_fsx_s3_access_point_attachment`）は、cdk-likec4 と同じく、親がちょうど1つに決まるときだけ親の箱に入る。親がどの plan にもないか、1つに決まらなければ、自分の箱になり、親の候補があれば `uses` を引く（INV-33）。親も部品なら、その親が入る箱までたどる。OpenZFS の `root_volume_id` を指すボリュームとアクセスポイントは、ファイルシステムを親とする。
 - **共有**（`SHARED_RULES`）: セキュリティグループ、ターゲットグループ、タスク定義など。使う箱が1つだけで、その箱が持ってよいものなら入り、そうでなければ自分の箱になって使う側から `uses` を引く（INV-17）。Blue/Green で入れ替わるターゲットグループは、いつも自分の箱。
 - **隠す**（`HIDDEN`）: IAM のロールとポリシー（関係になる）、ロググループ（書く側と読む側の関係になる。Lambda などが購読していて、書く側が plan にないものだけは箱にする）、アカウント全体の設定など。
 
@@ -87,7 +87,7 @@ ID は module 呼び出し・型・名前から作る（`module.api.aws_lambda_f
 
 - 参照先が1つに決まらない（`each.value` の一部しか分からないなど）ときは medium。
 - `data` を指す参照は、その `data` が読むリソースを指すものとする。引数がリソースへの参照なら high、名前か ARN の文字列なら medium。`aws_secretsmanager_secret_version` は `secret_id` のシークレットを読むものとする。
-- `aws_rds_cluster` の `master_username`・`master_password` がシークレットのバージョンを指せば、クラスタからシークレットへ `uses` を引く。文字列で書いた値と、シークレットにも同じものを入れただけの値（`random_password` など）からは、何も引かない。
+- `aws_rds_cluster` の `master_username`・`master_password` か、`aws_db_instance` の `username`・`password` がシークレットのバージョンを指せば、データベースからシークレットへ `uses` を引く。文字列で書いた値と、シークレットにも同じものを入れただけの値（`random_password` など）からは、何も引かない。
 - 同じ2つの箱の同じ向きの関係は1本にする。確度の高いものを選び、同じなら `src/core/index.ts` の `inferRelations` の順（イベント・統合、IAM、参照、鍵、セキュリティグループ）で最初のものを選ぶ。kind と via が同じ関係の根拠は足し合わせる。
 - `Resource: "*"` と、`NotAction`・`NotResource` の文は、対象を特定しないので関係にしない。件数を知らせ、`--verbose` で1件ずつ出す。`Deny` は関係にしない。条件（`Condition`）は見ない。
 - イベントソースのポーリングのための IAM 許可は、逆向きの矢印にしない。

@@ -284,6 +284,44 @@ resource "aws_fsx_ontap_volume" "documents" {
   storage_virtual_machine_id = aws_fsx_ontap_storage_virtual_machine.documents.id
 }
 
+resource "aws_fsx_openzfs_file_system" "home" {
+  deployment_type     = "SINGLE_AZ_1"
+  storage_capacity    = 64
+  throughput_capacity = 64
+  subnet_ids          = [aws_subnet.data[local.zones[0]].id]
+  security_group_ids  = [aws_security_group.data["files"].id]
+}
+
+resource "aws_fsx_openzfs_volume" "users" {
+  name             = "users"
+  parent_volume_id = aws_fsx_openzfs_file_system.home.root_volume_id
+}
+
+resource "aws_fsx_openzfs_volume" "user" {
+  for_each         = toset(["alice", "bob"])
+  name             = each.key
+  parent_volume_id = aws_fsx_openzfs_volume.users.id
+}
+
+resource "aws_fsx_s3_access_point_attachment" "user" {
+  for_each = aws_fsx_openzfs_volume.user
+  name     = each.key
+  type     = "OPENZFS"
+
+  openzfs_configuration {
+    volume_id = each.value.id
+
+    file_system_identity {
+      type = "POSIX"
+
+      posix_user {
+        uid = 1001
+        gid = 1001
+      }
+    }
+  }
+}
+
 resource "aws_iam_role" "function" {
   name               = "data-function"
   assume_role_policy = data.aws_iam_policy_document.assume["lambda"].json

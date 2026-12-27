@@ -308,6 +308,7 @@ const REFS: readonly RelationRule[] = [
     "additional_authentication_provider.user_pool_config.user_pool_id",
   ]),
   ref("cognito_identity_pool", "uses", ["cognito_identity_providers.provider_name"]),
+  ref("kendra_index", "uses", ["user_token_configurations.jwt_token_type_configuration.url"]),
   ref("wafv2_web_acl_association", "uses", ["web_acl_arn"], { from: ["resource_arn"] }),
   ref("bedrockagent_agent_knowledge_base_association", "uses", ["knowledge_base_id"], {
     from: ["agent_id"],
@@ -327,11 +328,14 @@ const REFS: readonly RelationRule[] = [
     { from: ["app_name"] },
   ),
   ref("db_instance", "uses", ["replicate_source_db"]),
+  ref("db_instance", "uses", ["username", "password"], { targets: ["secretsmanager_secret"] }),
   ref("rds_cluster", "uses", ["master_username", "master_password"], {
     targets: ["secretsmanager_secret"],
   }),
   ref("fsx_ontap_storage_virtual_machine", "uses", ["file_system_id"]),
   ref("fsx_ontap_volume", "uses", ["storage_virtual_machine_id"]),
+  ref("fsx_openzfs_volume", "uses", ["parent_volume_id"]),
+  ref("fsx_s3_access_point_attachment", "uses", ["openzfs_configuration.volume_id"]),
   ref("db_proxy", "uses", ["auth.secret_arn"]),
   ref("ssm_parameter", "uses", ["value"]),
   ref("ecs_task_definition", "uses", ["container_definitions.environment.value"], {
