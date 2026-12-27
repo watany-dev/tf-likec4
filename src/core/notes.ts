@@ -1,4 +1,5 @@
 import { maskAccountIds } from "./mask.js";
+import type { ConfigBlock } from "./plan.js";
 
 /** What a summary line counts, instead of a warning for each. */
 type Category = keyof typeof SUMMARIES;
@@ -21,6 +22,18 @@ export class Notes {
   private readonly warnings = new Set<string>();
   /** The warnings of each category by what they count, which may be a value and is not told. */
   private readonly unlisted = new Map<Category, Map<string, string>>();
+
+  /** Whether the plans are of several root modules, which an address alone does not tell apart. */
+  private readonly several: boolean;
+
+  constructor(several: boolean) {
+    this.several = several;
+  }
+
+  /** How a warning names a block: `<root>/<address>`, as in `rename`, or the address in a sole root. */
+  nameOf({ root, address }: Pick<ConfigBlock, "root" | "address">): string {
+    return this.several ? `${root}/${address}` : address;
+  }
 
   warn(warning: string): void {
     this.warnings.add(maskAccountIds(warning));

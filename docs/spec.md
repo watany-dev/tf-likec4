@@ -95,6 +95,7 @@ ID は module 呼び出し・型・名前から作る（`module.api.aws_lambda_f
 - plan に `<環境>/<root module>` の名前を付ける。名前が1つもなければ root module は `terraform`、環境は `default`。
 - root module ごとに LikeC4 の module を作る。`terraform_remote_state` は、backend の種類と場所（`.tf` の `backend` ブロック）が一致する root module の出力に解く（INV-13）。
 - ほかの root module のリソースを名前・ARN で指す設定も、同じ環境の中で解く。
+- root module が2つ以上なら、警告はリソースを `rename` と同じ `<root>/<アドレス>` で指す。
 - 論理モデルは環境の和集合、デプロイモデルは環境 → リージョン → root module の入れ子に `instanceOf` を置く（INV-14）。
 
 ## 7. 出力

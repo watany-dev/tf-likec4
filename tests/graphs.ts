@@ -12,7 +12,7 @@ export function graphsOf(...given: readonly (string | TestPlan)[]): {
   readonly boxes: Boxes;
   readonly notes: Notes;
 } {
-  const notes = new Notes();
+  const notes = new Notes(false);
   const graphs = given.map(planOf).map(({ plan, file, root, sources }) => {
     const read = readPlan(plan, file, root, overlayOf(sources));
     return new Graph([read], notes);

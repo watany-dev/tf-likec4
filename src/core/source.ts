@@ -329,7 +329,8 @@ function parseModule(files: readonly SourceFile[]): ParsedModule | string {
   };
 }
 
-export function overlayOf(sources: Sources): Overlay {
+/** `before` is what messages have before an address. */
+export function overlayOf(sources: Sources, before = ""): Overlay {
   const warnings = new Set<string>();
   // Every call of one module gives the same array, so each file is read once.
   const parsed = new Map<readonly SourceFile[], ParsedModule | string>();
@@ -346,7 +347,7 @@ export function overlayOf(sources: Sources): Overlay {
   const differs = (path: readonly string[], what: string) => {
     const address = [...path.map((name) => `module.${name}`), what].join(".");
     warnings.add(
-      `${address}: the .tf files do not match the plan, and what the plan has is read instead. ` +
+      `${before}${address}: the .tf files do not match the plan, and what the plan has is read instead. ` +
         "Run `terraform plan` and `terraform show -json` again.",
     );
   };

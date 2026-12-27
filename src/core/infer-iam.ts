@@ -137,8 +137,8 @@ class Iam {
     this.graph.warnOfLocals(holder.block, "policy", document);
     if (mentionsOf(document).refs.some(({ ref }) => !ref.block.data))
       this.inference.notes.warn(
-        `${holder.block.address}: the plan does not tell what its policy allows; what it names is ` +
-          "drawn as used, with confidence medium. Pass the directory of the .tf files with --source.",
+        `${this.inference.notes.nameOf(holder.block)}: the plan does not tell what its policy ` +
+          "allows; what it names is drawn as used, with confidence medium. Pass the directory of the .tf files with --source.",
       );
     return [{ actions: undefined, resources: [document] }];
   }
@@ -184,7 +184,8 @@ class Iam {
       if (names.not.some((name) => attribute(statement, name).length > 0)) {
         this.inference.notes.unlist(
           "wildcard",
-          `${holder.block.address}: a statement allows all but what it names; no relation inferred.`,
+          `${this.inference.notes.nameOf(holder.block)}: a statement allows all but what it ` +
+            "names; no relation inferred.",
         );
         return [];
       }
@@ -225,9 +226,10 @@ export function inferIam(inference: Inference, events: readonly Edge[]): readonl
   const grants = new Map<string, Grant>();
   for (const { role, holder, document } of iam.policies()) {
     const { address } = holder.block;
+    const named = notes.nameOf(holder.block);
     const actors = principals.get(role);
     if (actors === undefined) {
-      notes.unlist("roles", `${address}: no resource of the plans has ${role.block.address}.`);
+      notes.unlist("roles", `${named}: no resource of the plans has ${notes.nameOf(role.block)}.`);
       continue;
     }
     for (const { actions, resources } of iam.statements(document, holder))
@@ -235,7 +237,7 @@ export function inferIam(inference: Inference, events: readonly Edge[]): readonl
         const allowed = actions === undefined ? "its actions" : actions.join(", ");
         const text = textOf(resource);
         if (text === "*") {
-          notes.unlist("wildcard", `${address}: resource "*" for ${allowed}.`);
+          notes.unlist("wildcard", `${named}: resource "*" for ${allowed}.`);
           continue;
         }
         const targets = graph.targets(resource, "");
@@ -243,9 +245,9 @@ export function inferIam(inference: Inference, events: readonly Edge[]): readonl
           notes.unlist(
             "outside",
             graph.isWrittenArn(text)
-              ? `${address}: ${text} for ${allowed} is in no plan.`
-              : `${address}: a resource for ${allowed} is in no plan; its value is not shown.`,
-            `${address}: ${text} for ${allowed}`,
+              ? `${named}: ${text} for ${allowed} is in no plan.`
+              : `${named}: a resource for ${allowed} is in no plan; its value is not shown.`,
+            `${named}: ${text} for ${allowed}`,
           );
         for (const target of targets)
           for (const to of inference.boxesOf(target.instance))
