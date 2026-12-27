@@ -744,6 +744,11 @@
   "split(\",\", \"\")": [
     ""
   ],
+  "split(\"\", \"𠮷野\")": [
+    "𠮷",
+    "野"
+  ],
+  "split(\"\", \"\")": [],
   "lower(local.text)": "shop.orders",
   "upper(local.text)": "SHOP.ORDERS",
   "title(\"hello world\")": "Hello World",
@@ -762,6 +767,8 @@
   "replace(\"a/b/c\", \"a/b/\", \"x\")": "xc",
   "replace(\"a/b/c\", \"/b/c\", \"x\")": "ax",
   "replace(\"abc\", \"\", \"-\")": "-a-b-c-",
+  "replace(\"𠮷野\", \"\", \"-\")": "-𠮷-野-",
+  "replace(\"\", \"\", \"-\")": "-",
   "substr(\"orders\", 1, 3)": "rde",
   "max(1, 3, 2)": 3,
   "core::upper(\"a\")": "A",
