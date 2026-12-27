@@ -111,6 +111,26 @@ describe("rules that name both ends in one block", () => {
       ],
     ],
     [
+      "an event API with a user pool among its ways to sign in",
+      {
+        "cognito_user_pool.users": 'name = "users"',
+        "appsync_api.events": `name = "events"
+  event_config {
+    auth_provider {
+      auth_type = "API_KEY"
+    }
+    auth_provider {
+      auth_type = "AMAZON_COGNITO_USER_POOLS"
+      cognito_config {
+        user_pool_id = aws_cognito_user_pool.users.id
+        aws_region = "ap-northeast-1"
+      }
+    }
+  }`,
+      },
+      ["appsyncApiEvents uses cognitoUserPoolUsers (ref, high)"],
+    ],
+    [
       "an alarm, what it is on and what it tells",
       {
         "sqs_queue.dead": 'name = "dead"',

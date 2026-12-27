@@ -307,6 +307,7 @@ const REFS: readonly RelationRule[] = [
     "user_pool_config.user_pool_id",
     "additional_authentication_provider.user_pool_config.user_pool_id",
   ]),
+  ref("appsync_api", "uses", ["event_config.auth_provider.cognito_config.user_pool_id"]),
   ref("cognito_identity_pool", "uses", ["cognito_identity_providers.provider_name"]),
   ref("kendra_index", "uses", ["user_token_configurations.jwt_token_type_configuration.url"]),
   ref("wafv2_web_acl_association", "uses", ["web_acl_arn"], { from: ["resource_arn"] }),
