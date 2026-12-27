@@ -140,10 +140,13 @@ async function check(
     committed === undefined
       ? "does not exist."
       : `is out of date (first difference at line ${firstDifferentLine(committed.toString("latin1"), generated.toString("latin1"))}).`;
+  // Without its account ID the command would not run.
+  const command =
+    maskAccountIds(fix) === fix
+      ? `\`tf-likec4 ${fix}\``
+      : "`tf-likec4 gen` with the options of this check, whose paths have an account ID,";
   io.stderr(
-    maskAccountIds(
-      `tf-likec4: ${file} ${cause}\nFix: Run \`tf-likec4 ${fix}\` and commit the result.`,
-    ),
+    `${maskAccountIds(`tf-likec4: ${file} ${cause}`)}\nFix: Run ${command} and commit the result.`,
   );
   return 1;
 }

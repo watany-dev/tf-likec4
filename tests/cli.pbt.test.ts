@@ -133,7 +133,7 @@ describe("tf-likec4 check invariants", () => {
     );
   });
 
-  it("INV-28: the Fix line of check is a gen command that sh runs on the same paths, whatever characters they hold", async () => {
+  it("INV-28: the Fix line of check is a gen command that sh runs on the same paths, whatever characters they hold, or says that they have an account ID", async () => {
     // Characters that sh treats specially and a leading dash. Without `.` and a leading `/`, --out
     // stays inside the working directory.
     // Windows allows only some of them in a name.
@@ -141,9 +141,13 @@ describe("tf-likec4 check invariants", () => {
     const unit = fc.constantFrom(
       ...Array.from(" \t'\"\\$`*?~#;&|()<>!=-aé").filter((char) => !unusable.test(char)),
     );
-    const nameArb = fc.string({ unit, minLength: 1, maxLength: 8 });
+    const part = fc.oneof(
+      { weight: 9, arbitrary: unit },
+      { weight: 1, arbitrary: fc.constant("123456789012") },
+    );
+    const nameArb = fc.string({ unit: part, minLength: 1, maxLength: 8 });
     const outArb = fc
-      .array(fc.string({ unit, maxLength: 4 }), { maxLength: 3 })
+      .array(fc.string({ unit: part, maxLength: 4 }), { maxLength: 3 })
       .map((segments) => segments.join("/"))
       .filter((path) => !path.startsWith("/"));
     await fc.assert(
@@ -157,7 +161,14 @@ describe("tf-likec4 check invariants", () => {
         const args = [`--plan=./plan${plan}`, `--source=./source${source}`];
         const { code, err } = await cli(dir, "check", ...args, `--out=${out}`);
         expect(code).toBe(1);
-        const fix = fixCommand(err);
+        const hasAccount = [plan, source, out].some((path) => /\d{12}/.test(path));
+        if (hasAccount) {
+          expect(err.join("\n")).not.toMatch(/\d{12}/);
+          expect(err.join("\n")).toContain(
+            "\nFix: Run `tf-likec4 gen` with the options of this check, whose paths have an account ID, and",
+          );
+        }
+        const fix = hasAccount ? ["gen", ...args, `--out=${out}`] : fixCommand(err);
         expect((await cli(dir, ...fix)).code).toBe(0);
         expect(existsSync(resolve(dir, out, "model.c4"))).toBe(true);
         rmSync(cwd, { recursive: true });
