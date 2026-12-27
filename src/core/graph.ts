@@ -51,6 +51,7 @@ export class Graph {
   private readonly owned = new Map<BlockInstance, ReadonlyMap<ResourcePath, BlockInstance>>();
   private readonly notes: Notes;
   private texts: readonly string[] | undefined;
+  private readonly writtenArns = new Map<string, boolean>();
   private subscribed: ReadonlySet<BlockInstance> | undefined;
   private readonly plans: ReadonlyMap<string, Plan>;
 
@@ -258,10 +259,14 @@ export class Graph {
 
   /** Whether the text is an ARN that the configuration has written, and not a value that it is given. */
   isWrittenArn(text: string): boolean {
+    const known = this.writtenArns.get(text);
+    if (known !== undefined) return known;
     this.texts ??= [...this.plans.values()].flatMap(({ modules }) =>
       [...expressionsIn(modules)].flatMap((each) => [...textsIn(each)]),
     );
-    return text.startsWith("arn:") && this.texts.some((each) => each.includes(text));
+    const written = text.startsWith("arn:") && this.texts.some((each) => each.includes(text));
+    this.writtenArns.set(text, written);
+    return written;
   }
 
   /** The first value at an attribute. */
