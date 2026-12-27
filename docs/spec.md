@@ -88,6 +88,7 @@ ID は module 呼び出し・型・名前から作る（`module.api.aws_lambda_f
 - 同じ2つの箱の同じ向きの関係は1本にする。確度の高いものを選び、同じなら `src/core/index.ts` の `inferRelations` の順（イベント・統合、IAM、参照、鍵、セキュリティグループ）で最初のものを選ぶ。kind と via が同じ関係の根拠は足し合わせる。
 - `Resource: "*"` と、`NotAction`・`NotResource` の文は、対象を特定しないので関係にしない。件数を知らせ、`--verbose` で1件ずつ出す。`Deny` は関係にしない。条件（`Condition`）は見ない。
 - イベントソースのポーリングのための IAM 許可は、逆向きの矢印にしない。
+- 信頼ポリシーが EKS クラスタの OIDC provider を指すロール（IRSA）は、クラスタの箱が使うものとする。Pod は plan にないので、どの Pod かは分からない。GitHub Actions など、ほかの provider のロールは対象にしない。
 - `relations.minConfidence`（既定 `medium`）より低い関係は出さない。
 
 ## 6. 複数の root module と環境

@@ -358,6 +358,39 @@ resource "aws_eks_addon" "coredns" {
   addon_name   = "coredns"
 }
 
+# The pods of the cluster send reports with a role that trusts its OIDC provider.
+resource "aws_iam_openid_connect_provider" "platform" {
+  url            = aws_eks_cluster.platform.identity[0].oidc[0].issuer
+  client_id_list = ["sts.amazonaws.com"]
+}
+
+data "aws_iam_policy_document" "pod" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.platform.arn]
+    }
+  }
+}
+
+resource "aws_iam_role" "pod" {
+  name               = "pod"
+  assume_role_policy = data.aws_iam_policy_document.pod.json
+}
+
+resource "aws_iam_role_policy" "pod" {
+  role = aws_iam_role.pod.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "sqs:SendMessage"
+      Resource = aws_sqs_queue.reports.arn
+    }]
+  })
+}
+
 resource "aws_iam_role" "apprunner" {
   name               = "apprunner"
   assume_role_policy = data.aws_iam_policy_document.assume["build.apprunner"].json
