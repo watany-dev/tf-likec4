@@ -49,9 +49,9 @@ export type Value =
    */
   | { readonly type: "some"; readonly of: readonly Value[]; readonly unplaced?: true }
   /**
-   * Nothing is known of it. `local` is a local that the plan JSON names and does not describe;
-   * `depends` is whether what it was made from has something in it that only AWS knows, and `missing`
-   * whether Terraform fails on it, as for an attribute that an object does not have.
+   * Nothing is known of it. `local` is a local or an `ephemeral` block that the plan JSON names
+   * and does not describe; `depends` is whether what it was made from has something in it that only AWS
+   * knows, and `missing` whether Terraform fails on it, as for an attribute that an object does not have.
    */
   | {
       readonly type: "unknown";
@@ -264,7 +264,7 @@ export interface Mention {
 export interface Mentions {
   /** One for each instance of a block, in the order of the value. */
   readonly refs: readonly Mention[];
-  /** Locals that the plan JSON names and does not describe. */
+  /** Locals and `ephemeral` blocks that the plan JSON names and does not describe. */
   readonly locals: ReadonlySet<string>;
 }
 

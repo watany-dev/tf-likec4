@@ -6,7 +6,7 @@ import { isJsonObject } from "./ir.js";
 import type { Json, JsonObject } from "./ir.js";
 import type { Overlay } from "./source.js";
 
-/** One `resource` or `data` block. `count` and `for_each` do not split it. */
+/** One `resource`, `data` or `ephemeral` block. `count` and `for_each` do not split it. */
 export interface ConfigBlock {
   readonly root: string;
   readonly module: ConfigModule;
@@ -14,6 +14,7 @@ export interface ConfigBlock {
   readonly address: string;
   readonly type: string;
   readonly name: string;
+  /** Whether it reads something, as `data` and `ephemeral` blocks do, and is no resource. */
   readonly data: boolean;
   readonly body: Body;
   readonly forEach: Expr | undefined;
@@ -202,6 +203,18 @@ function moduleOf(root: string, path: readonly string[], config: JsonObject, ove
         typeof resource.provider_config_key === "string" ? resource.provider_config_key : undefined,
     });
   }
+  for (const { type, name, body, forEach } of source?.ephemerals ?? [])
+    blocks.push({
+      root,
+      module,
+      address: addressOf(path, `ephemeral.${type}.${name}`),
+      type,
+      name,
+      data: true,
+      body,
+      forEach,
+      providerKey: undefined,
+    });
   blocks.sort((a, b) => compare(a.address, b.address));
   for (const [name, call] of Object.entries(objectAt(config, "module_calls")).sort(([a], [b]) =>
     compare(a, b),

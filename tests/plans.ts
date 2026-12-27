@@ -29,8 +29,8 @@ function references(expression: Expr, own: ReadonlySet<string> = new Set(["*"]))
   if (found !== undefined) {
     if (own.has(found.head)) return [];
     const { head, steps } = found;
-    // A resource is `type.name`, `data.type.name` and a module's output `module.name.output`.
-    const least = head === "data" ? 2 : head === "module" ? 1 : 1;
+    // A resource is `type.name`, `data.type.name` or `ephemeral.type.name`.
+    const least = head === "data" || head === "ephemeral" ? 2 : 1;
     const names: string[] = [];
     for (let length = steps.length; length >= least; length--)
       names.push([head, ...steps.slice(0, length)].join(""));

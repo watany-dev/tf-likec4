@@ -116,8 +116,9 @@ export class Graph {
   }
 
   /**
-   * What a data source reads: what has the name that it asks for, or what it takes the id or ARN of. A
-   * version of a secret is a part of the secret, which it takes by an argument of its own.
+   * What a `data` or `ephemeral` block reads: what has the name that it asks for, or what it
+   * takes the id or ARN of. A version of a secret is a part of the secret, which it takes by an
+   * argument of its own.
    */
   private behind(data: BlockInstance): readonly Omit<Target, "attribute">[] {
     const body = this.body(data);
@@ -153,7 +154,10 @@ export class Graph {
     return this.names.lookup(value, attribute);
   }
 
-  /** What the attributes of an instance name, and a warning for each local that they go through. */
+  /**
+   * What the attributes of an instance name, and a warning for each local or `ephemeral` block on the
+   * way that the plan does not describe.
+   */
   at(instance: BlockInstance, attributes: readonly string[]): readonly Target[] {
     return attributes.flatMap((attribute) =>
       valuesAt(this.body(instance), attribute).flatMap((value) => {

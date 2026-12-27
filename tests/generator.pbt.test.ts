@@ -240,6 +240,11 @@ describe("the diagram of an app", () => {
                 `  master_password = data.aws_secretsmanager_secret_version.${path}r9.secret_string\n}\n`,
             )
             .concat(
+              `ephemeral "aws_secretsmanager_secret_version" "${path}r7" {\n  secret_id = var.hidden\n}\n` +
+                `resource "aws_rds_cluster" "${path}r7" {\n` +
+                `  master_password_wo = ephemeral.aws_secretsmanager_secret_version.${path}r7.secret_string\n}\n`,
+            )
+            .concat(
               `resource "aws_lambda_function" "${path}r8" {\n  role = aws_iam_role.${path}r8.arn\n}\n` +
                 `resource "aws_iam_role" "${path}r8" {\n}\n` +
                 `resource "aws_iam_role_policy" "${path}r8" {\n  role = aws_iam_role.${path}r8.id\n` +
@@ -406,23 +411,28 @@ describe("the diagram of an app", () => {
     );
   });
 
-  it("INV-33: has OpenZFS volumes nested to any depth, and their access points, in the box where their parents end", () => {
+  it("INV-33: has OpenZFS volumes nested to any depth, their access points and snapshots, in the box where their parents end", () => {
     const FS = "aws_fsx_openzfs_file_system";
     const VOLUME = "aws_fsx_openzfs_volume";
     const POINT = "aws_fsx_s3_access_point_attachment";
+    const SNAPSHOT = "aws_fsx_openzfs_snapshot";
     const parent = fc.oneof(
       fc.constantFrom("a", "b", "none"),
       // One of the volumes before it, or else of no plan.
       fc.nat({ max: 5 }),
     );
-    const volume = fc.record({ parents: fc.tuple(parent, parent), hasPoint: fc.boolean() });
+    const volume = fc.record({
+      parents: fc.tuple(parent, parent),
+      hasPoint: fc.boolean(),
+      hasSnapshot: fc.boolean(),
+    });
     fc.assert(
       fc.property(fc.array(volume, { minLength: 1, maxLength: 6 }), (volumes) => {
         const boxes: string[] = [];
         const uses: string[] = [];
         const types = new Map([`${FS}.a`, `${FS}.b`].map((box) => [box, new Set([FS])]));
         let source = `variable "first" {\n}\nresource "${FS}" "a" {\n}\nresource "${FS}" "b" {\n}\n`;
-        for (const [index, { parents, hasPoint }] of volumes.entries()) {
+        for (const [index, { parents, hasPoint, hasSnapshot }] of volumes.entries()) {
           const named = parents.map((each) => {
             if (each === "a" || each === "b")
               return { id: `${FS}.${each}.root_volume_id`, box: `${FS}.${each}` };
@@ -441,9 +451,14 @@ describe("the diagram of an app", () => {
           boxes.push(box);
           types.get(box)?.add(VOLUME);
           source += `resource "${VOLUME}" "v${index}" {\n  parent_volume_id = ${id === other ? id : `var.first ? ${id} : ${other}`}\n}\n`;
-          if (!hasPoint) continue;
-          types.get(box)?.add(POINT);
-          source += `resource "${POINT}" "p${index}" {\n  openzfs_configuration {\n    volume_id = ${own}.id\n  }\n}\n`;
+          if (hasPoint) {
+            types.get(box)?.add(POINT);
+            source += `resource "${POINT}" "p${index}" {\n  openzfs_configuration {\n    volume_id = ${own}.id\n  }\n}\n`;
+          }
+          if (hasSnapshot) {
+            types.get(box)?.add(SNAPSHOT);
+            source += `resource "${SNAPSHOT}" "s${index}" {\n  volume_id = ${own}.id\n}\n`;
+          }
         }
         const { model, warnings } = generate([planOf({ modules: { "": source } })]);
         const elements = elementsOf(model);

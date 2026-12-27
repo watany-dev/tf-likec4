@@ -270,7 +270,7 @@ export class Evaluator {
     });
   }
 
-  /** Whether the block is in the plan: a data block, or a managed one with an instance. */
+  /** Whether the block is in the plan: one that only reads, or a managed one with an instance. */
   private isPlanned(block: ConfigBlock): boolean {
     return block.data || must(this.plans.get(block.root)).planned.has(block);
   }
@@ -485,6 +485,9 @@ export class Evaluator {
   private reference(at: ModuleInstance, address: string): Value {
     const local = [...at.module.path.map((name) => `module.${name}`), address].join(".");
     const block = at.module.blocks.find((each) => each.address === local);
+    // The plan JSON has no `ephemeral` blocks. Those of other providers read nothing of a plan.
+    if (block === undefined && address.startsWith("ephemeral.aws_"))
+      return { type: "unknown", local };
     return block === undefined || !this.isPlanned(block)
       ? UNKNOWN
       : { type: "ref", block, at, key: undefined, path: [] };
@@ -604,10 +607,14 @@ export class Evaluator {
     { of, name }: Extract<Expr, { type: "attribute" }>,
     scope: Scope,
   ): Value | undefined {
-    if (of.type === "attribute" && of.of.type === "variable" && of.of.name === "data")
-      return scope.names.has("data")
+    if (
+      of.type === "attribute" &&
+      of.of.type === "variable" &&
+      (of.of.name === "data" || of.of.name === "ephemeral")
+    )
+      return scope.names.has(of.of.name)
         ? undefined
-        : this.reference(scope.at, `data.${of.name}.${name}`);
+        : this.reference(scope.at, `${of.of.name}.${of.name}.${name}`);
     if (of.type !== "variable" || scope.names.has(of.name)) return undefined;
     switch (of.name) {
       case "var":
