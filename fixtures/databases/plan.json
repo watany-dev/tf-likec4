@@ -416,6 +416,58 @@
      }
     },
     {
+     "address": "aws_fsx_ontap_file_system.documents",
+     "mode": "managed",
+     "type": "aws_fsx_ontap_file_system",
+     "name": "documents",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "automatic_backup_retention_days": 0,
+      "deployment_type": "SINGLE_AZ_1",
+      "fsx_admin_password": null,
+      "region": "ap-northeast-1",
+      "storage_capacity": 1024,
+      "storage_type": "SSD",
+      "tags": null,
+      "throughput_capacity": 128,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "disk_iops_configuration": [],
+      "endpoints": [],
+      "fsx_admin_password": true,
+      "network_interface_ids": [],
+      "route_table_ids": [],
+      "security_group_ids": [],
+      "subnet_ids": [],
+      "tags_all": {}
+     }
+    },
+    {
+     "address": "aws_fsx_ontap_storage_virtual_machine.documents",
+     "mode": "managed",
+     "type": "aws_fsx_ontap_storage_virtual_machine",
+     "name": "documents",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "values": {
+      "active_directory_configuration": [],
+      "name": "documents",
+      "region": "ap-northeast-1",
+      "root_volume_security_style": null,
+      "svm_admin_password": null,
+      "tags": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "active_directory_configuration": [],
+      "endpoints": [],
+      "svm_admin_password": true,
+      "tags_all": {}
+     }
+    },
+    {
      "address": "aws_iam_policy.function",
      "mode": "managed",
      "type": "aws_iam_policy",
@@ -1863,6 +1915,71 @@
       }
      },
      "schema_version": 0
+    },
+    {
+     "address": "aws_fsx_ontap_file_system.documents",
+     "mode": "managed",
+     "type": "aws_fsx_ontap_file_system",
+     "name": "documents",
+     "provider_config_key": "aws",
+     "expressions": {
+      "deployment_type": {
+       "constant_value": "SINGLE_AZ_1"
+      },
+      "kms_key_id": {
+       "references": [
+        "aws_kms_key.data.arn",
+        "aws_kms_key.data"
+       ]
+      },
+      "preferred_subnet_id": {
+       "references": [
+        "aws_subnet.data",
+        "local.zones[0]",
+        "local.zones"
+       ]
+      },
+      "security_group_ids": {
+       "references": [
+        "aws_security_group.data[\"files\"].id",
+        "aws_security_group.data[\"files\"]",
+        "aws_security_group.data"
+       ]
+      },
+      "storage_capacity": {
+       "constant_value": 1024
+      },
+      "subnet_ids": {
+       "references": [
+        "aws_subnet.data",
+        "local.zones[0]",
+        "local.zones"
+       ]
+      },
+      "throughput_capacity": {
+       "constant_value": 128
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_fsx_ontap_storage_virtual_machine.documents",
+     "mode": "managed",
+     "type": "aws_fsx_ontap_storage_virtual_machine",
+     "name": "documents",
+     "provider_config_key": "aws",
+     "expressions": {
+      "file_system_id": {
+       "references": [
+        "aws_fsx_ontap_file_system.documents.id",
+        "aws_fsx_ontap_file_system.documents"
+       ]
+      },
+      "name": {
+       "constant_value": "documents"
+      }
+     },
+     "schema_version": 1
     },
     {
      "address": "aws_iam_policy.function",

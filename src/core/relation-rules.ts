@@ -326,6 +326,7 @@ const REFS: readonly RelationRule[] = [
   ref("rds_cluster", "uses", ["master_username", "master_password"], {
     targets: ["secretsmanager_secret"],
   }),
+  ref("fsx_ontap_storage_virtual_machine", "uses", ["file_system_id"]),
   ref("db_proxy", "uses", ["auth.secret_arn"]),
   ref("ssm_parameter", "uses", ["value"]),
   ref("ecs_task_definition", "uses", ["container_definitions.environment.value"], {
