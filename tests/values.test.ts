@@ -188,7 +188,7 @@ describe("what the evaluator leaves of an expression", () => {
     ["1[0]", "?"],
     ['format(var.none, "a")', 'some(?, "a")'],
     ['format("%s")', "text(?)"],
-    ['format("%05d-%d", "x", 3)', 'text(?, "-", 3)'],
+    ['format("%05d-%d", "x", 3)', 'text(?, "-", "3")'],
     ['formatlist("%s", var.none)', 'some("%s", ?)'],
     [
       'formatlist("%s/%s", ["a", aws_sqs_queue.a.arn], "x")',
