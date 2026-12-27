@@ -597,6 +597,7 @@ export const EXPRESSIONS: readonly string[] = [
   "upper(local.text)",
   'title("hello world")',
   'trimspace("  a b  ")',
+  'trimspace("a b")',
   'trimspace("\\u0085\\u00a0a\\u3000\\u0085")',
   'trimspace("\\ufeffa\\ufeff")',
   'trimspace(" \\t ")',

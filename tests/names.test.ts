@@ -126,6 +126,23 @@ describe("what an ARN written in the configuration names", () => {
     expect(granted(blocks, "dynamodb:GetItem", here)).toEqual(["read dynamodbTableT"]);
   });
 
+  it("is a resource of any region when it is a name and no ARN", () => {
+    const blocks = `provider "aws" {
+  region = "eu-west-1"
+}
+resource "aws_lambda_function" "f" {
+  function_name = "worker"
+}
+resource "aws_sqs_queue" "jobs" {}
+resource "aws_lambda_event_source_mapping" "jobs" {
+  event_source_arn = aws_sqs_queue.jobs.arn
+  function_name    = "worker"
+}
+`;
+    const { model } = generate([planOf({ modules: { "": blocks } })]);
+    expect(arrows(model)).toEqual(["sqsQueueJobs trigger lambdaFunctionF"]);
+  });
+
   it("is a resource of a region that a wildcard stands for", () => {
     const at = (region: string, written: string) =>
       granted(
