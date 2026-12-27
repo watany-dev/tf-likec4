@@ -12,6 +12,7 @@ import {
   partsOf,
   textOf,
   toJson,
+  truth,
   tuple,
   UNKNOWN,
 } from "./value.js";
@@ -269,7 +270,8 @@ function scalarAs(value: Value, type: string | undefined): Value | undefined {
   if (!isScalar(value) && !isText(value)) return undefined;
   const text = textOf(value);
   if (type === "string") return asText(value);
-  if (type === "bool" && (text === "true" || text === "false")) return known(text === "true");
+  const flag = type === "bool" ? truth(value) : undefined;
+  if (flag !== undefined) return known(flag);
   return type === "number" && text !== undefined && /^-?\d+(?:\.\d+)?$/.test(text)
     ? known(Number(text))
     : undefined;
