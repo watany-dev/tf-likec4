@@ -421,6 +421,13 @@ export const EXPRESSIONS: readonly string[] = [
   'jsonencode("<a> & \\u2028")',
   "can(local.rows[9])",
   "sort([3, 10])",
+  // In the order of the code points, which UTF-16 does not have
+  'sort(["😀", "ａ", "\\ud7ff", "a", "ab", ""])',
+  'keys({ "ａ" = 1, "😀" = 2 })',
+  'values({ "😀" = 1, "ａ" = 2 })',
+  'toset(["😀", "ａ"])',
+  '[for key, each in { "😀" = 1, "ａ" = 2 } : each]',
+  'jsonencode({ "😀" = 1, "ａ" = 2 })',
   'formatlist("%s-x", ["a", "b"])',
   'join(",", local.names)',
   'join("-", [])',
