@@ -259,22 +259,14 @@ const boxIn = (ref: string, end: End): string =>
   boxesAround(end).find((box) => box !== ref && !ref.startsWith(`${box}.`)) ?? fullId(end);
 
 /**
- * The boxes that LikeC4 draws in a view with no drawn box inside, and the arrows of the view by the
- * full ids of their ends; `splitRow` reads only the arrows between two of the boxes.
+ * The relations of a view, by the full ids of the boxes that it draws for their ends. None of these
+ * boxes has another drawn box inside; both ends can be in one.
  */
-function leafGraph(
-  drawn: readonly string[],
-  arrows: readonly (readonly [string, string])[],
-): ViewGraph {
-  const nodes = [...new Set(drawn)].filter(
-    (id) => !drawn.some((other) => other.startsWith(`${id}.`)),
-  );
-  return { nodes, edges: arrows };
-}
+type Arrows = ViewGraph["edges"];
 
 /** A `rank` rule that moves half of a wide top or bottom row to the other end, if one. */
-function rankLines(graph: ViewGraph): string[] {
-  const split = splitRow(graph);
+function rankLines(arrows: Arrows): string[] {
+  const split = splitRow({ nodes: arrows.flat(), edges: arrows });
   if (split === undefined) return [];
   const { ids, rank } = split;
   return [
@@ -625,7 +617,7 @@ function modelLines(
 type Split = (typeof SPLIT_VIEWS)[number] & {
   /** `include` lines for the relations into its feeders. */
   readonly feeding: readonly string[];
-  readonly graph: ViewGraph;
+  readonly arrows: Arrows;
   /** The modules with an element of the kind. */
   readonly owners: readonly Module[];
   /** The `exclude` lines that keep its relations out of later views. */
@@ -675,18 +667,13 @@ function splitViews(
       ),
       ...fed,
     ].map(({ source, target }) => [fullId(source), fullId(target)] as const);
-    const elements = owners.flatMap((module) =>
-      module.elements
-        .filter(({ kind }) => kind === split.kind)
-        .map(({ id }) => `${module.id}.${id}`),
-    );
     return {
       ...split,
       // LikeC4 adds the module boxes of a relation between modules that two includes match, and of a
       // module with two elements in a view that takes elements from another module.
       hidesModules: several && split.hidesModules,
       feeding,
-      graph: leafGraph([...elements, ...arrows.flat()], arrows),
+      arrows,
       owners,
       claimed:
         owners.length === 0
@@ -699,7 +686,7 @@ function splitViews(
 /** A view of the logical model: what follows `view`, its rules, and what it draws for `rank`. */
 interface View {
   readonly head: string;
-  readonly graph: ViewGraph;
+  readonly arrows: Arrows;
   readonly body: readonly string[];
 }
 
@@ -753,20 +740,9 @@ function moduleView(
   );
   const framed = root.groups.length > 0;
   const left = splits.filter((split) => split.owners.includes(module));
-  const arrows = drawable.map(
-    ({ source, target }) => [boxIn(ref, source), boxIn(ref, target)] as const,
-  );
   return {
     head: `${view} of ${ref}`,
-    graph: leafGraph(
-      [
-        ref,
-        ...elements.map(({ id }) => `${ref}.${id}`),
-        ...folds.map((fold) => fold.ref),
-        ...arrows.flat(),
-      ],
-      arrows,
-    ),
+    arrows: drawable.map(({ source, target }) => [boxIn(ref, source), boxIn(ref, target)]),
     body: [
       ...(framed ? groupLines(ref, root) : []),
       "include *",
@@ -781,7 +757,7 @@ function moduleView(
 function splitView(split: Split, earlier: readonly Split[], several: boolean): View {
   return {
     head: several ? split.view : `${split.view} of ${must(split.owners[0]).id}`,
-    graph: split.graph,
+    arrows: split.arrows,
     body: [
       `title '${split.title}'`,
       ...split.owners.flatMap(({ id }) => [
@@ -820,10 +796,7 @@ function viewLines(
       ? [
           {
             head: "index",
-            graph: leafGraph(
-              modules.map(({ id }) => id),
-              drawable.map(({ source, target }) => [source.module, target.module]),
-            ),
+            arrows: drawable.map(({ source, target }) => [source.module, target.module] as const),
             body: ["include *", ...crossModule],
           },
         ]
@@ -837,10 +810,10 @@ function viewLines(
       split.owners.length === 0 ? [] : [splitView(split, splits.slice(0, index), several)],
     ),
   ];
-  return views.flatMap(({ head, body, graph }, index) => [
+  return views.flatMap(({ head, body, arrows }, index) => [
     ...(index > 0 ? [""] : []),
     `  view ${head} {`,
-    ...[...body, ...rankLines(graph), "autoLayout TopBottom 90 50"].map((line) => `    ${line}`),
+    ...[...body, ...rankLines(arrows), "autoLayout TopBottom 90 50"].map((line) => `    ${line}`),
     "  }",
   ]);
 }
