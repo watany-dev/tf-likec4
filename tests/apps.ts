@@ -16,6 +16,7 @@ const TYPES = {
   topic: "aws_sns_topic",
   key: "aws_kms_key",
   secret: "aws_secretsmanager_secret",
+  agent: "aws_bedrockagent_agent",
 } as const;
 
 export type Kind = keyof typeof TYPES;
@@ -36,7 +37,8 @@ export interface Link {
     | "source"
     | "subscribe"
     | "redrive"
-    | "encrypt";
+    | "encrypt"
+    | "parse";
   readonly from: string;
   readonly to: string;
 }
@@ -57,6 +59,7 @@ const ENDS: Readonly<Record<Link["how"], readonly [from: readonly Kind[], to: re
   subscribe: [["topic"], ["function", "queue"]],
   redrive: [["queue"], ["queue"]],
   encrypt: [["bucket", "queue", "topic", "secret", "table"], ["key"]],
+  parse: [["agent"], ["function"]],
 };
 
 const ACTIONS: Readonly<
@@ -106,9 +109,9 @@ export const appOf = (size = 6): fc.Arbitrary<App> =>
         resources: fc.constant(resources),
         links: fc.subarray(possible).map((links) =>
           links.filter(
-            // One block, one queue for its dead letters and one key.
+            // A block has one queue for its dead letters, one key and one parser.
             (link, index) =>
-              !["redrive", "encrypt"].includes(link.how) ||
+              !["redrive", "encrypt", "parse"].includes(link.how) ||
               links.findIndex((each) => each.how === link.how && each.from === link.from) === index,
           ),
         ),
@@ -125,6 +128,7 @@ export function expectedArrows({ links }: App): readonly string[] {
     if (has("source", from, to) || has("subscribe", from, to)) arrow("trigger");
     else if (has("redrive", from, to)) arrow("write");
     else if (has("encrypt", from, to)) arrow("uses");
+    else if (has("parse", from, to)) arrow("invoke");
     else {
       const polls = has("poll", from, to) && !has("source", to, from);
       const reads = has("read", from, to) || polls;
@@ -309,6 +313,11 @@ export function render(app: App, style: Style = PLAIN): TestPlan["modules"] {
     if (dead !== undefined)
       lines.push(
         `redrive_policy = jsonencode({ deadLetterTargetArn = ${use(module, dead, "arn")}, maxReceiveCount = 3 })`,
+      );
+    const [parser] = to("parse");
+    if (parser !== undefined)
+      lines.push(
+        `prompt_override_configuration = [{ override_lambda = ${use(module, parser, "arn")} }]`,
       );
     if (kind === "function") {
       lines.push(`function_name = "${name}-function"`, `role = aws_iam_role.${name}.arn`);

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { Evaluator } from "../src/core/evaluate.js";
 import { readPlan } from "../src/core/plan.js";
 import { overlayOf } from "../src/core/source.js";
-import { attributesOf, mentionsOf, valuesAt } from "../src/core/value.js";
+import { attributesOf, mentionsOf, unplacedAt, valuesAt } from "../src/core/value.js";
 import type { Value } from "../src/core/value.js";
 import { planOf } from "./plans.js";
 import type { TestPlan } from "./plans.js";
@@ -374,6 +374,46 @@ describe("valuesAt", () => {
     expect(at(value, "a.b")).toEqual([]);
     const quoted = object({ a: { type: "text", parts: [...parts.slice(0, 2), text('/*"}')] } });
     expect(at(quoted, "a.b")).toEqual(['text("x-", aws_sqs_queue.a.arn, "/*")']);
+  });
+});
+
+describe("unplacedAt", () => {
+  const at = (value: Value, path = "a.b.c") =>
+    unplacedAt(value, path).map(([attribute, each]) => `${attribute}: ${shown(each)}`);
+  const object = (entries: Record<string, Value>): Value => ({
+    type: "object",
+    entries: new Map(Object.entries(entries)),
+  });
+  const list = (...items: readonly Value[]): Value => ({ type: "list", items });
+  const mentioned = (...of: readonly Value[]): Value => ({ type: "some", unplaced: true, of });
+  const [x, y] = [ref("a.arn"), ref("b.arn")];
+
+  it("is what the plan names in the attribute that the path goes through", () => {
+    expect(at(object({ a: mentioned(x, list(y)) }))).toEqual([
+      "a: aws_sqs_queue.a.arn",
+      "a: aws_sqs_queue.b.arn",
+    ]);
+    expect(at(object({ a: list(object({ b: mentioned(x) })) }))).toEqual([
+      "a.b: aws_sqs_queue.a.arn",
+    ]);
+    expect(at(object({ a: mentioned({ type: "some", of: [x] }) }))).toEqual([
+      "a: aws_sqs_queue.a.arn",
+    ]);
+  });
+
+  it("is not what has a place, at the path or beside it", () => {
+    expect(at(object({ a: object({ b: object({ c: mentioned(x) }) }) }))).toEqual([]);
+    expect(at(object({ a: mentioned(object({ b: object({ d: x }) })) }))).toEqual([]);
+    expect(at(object({ other: mentioned(x) }))).toEqual([]);
+  });
+
+  it("is not what an expression of the .tf files gives", () => {
+    expect(at(object({ a: x }))).toEqual([]);
+    expect(at(object({ a: { type: "some", of: [x, list(y)] } }))).toEqual([]);
+  });
+
+  it("is an object as a whole when it does not have the key", () => {
+    expect(at(object({ a: mentioned(object({ web: x })) }))).toHaveLength(1);
   });
 });
 

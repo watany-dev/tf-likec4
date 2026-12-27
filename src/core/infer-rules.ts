@@ -14,6 +14,10 @@ interface End {
   readonly attributes: readonly string[];
 }
 
+type EndOptions = {
+  readonly [Name in "targets" | "except" | "unplaced"]?: RelationRule[Name] | undefined;
+};
+
 export class Inference {
   readonly graph: Graph;
   readonly boxes: Boxes;
@@ -33,7 +37,7 @@ export class Inference {
   private ends(
     instance: BlockInstance,
     attributes: readonly string[],
-    { targets, except = [] }: Pick<RelationRule, "targets" | "except"> = {},
+    { targets, except = [], unplaced }: EndOptions = {},
   ): readonly End[] {
     if (attributes.length === 0)
       return this.boxesOf(instance).map((box) => ({ box, certain: true, attributes: [] }));
@@ -44,7 +48,11 @@ export class Inference {
       return (targets === undefined || isOne(targets)) && !isOne(except);
     };
     const ends = new Map<ResourcePath, End>();
-    for (const target of this.graph.at(instance, attributes).filter(isTarget))
+    const named = [
+      ...this.graph.at(instance, attributes),
+      ...(unplaced === undefined ? [] : this.graph.unplaced(instance, attributes, unplaced)),
+    ];
+    for (const target of named.filter(isTarget))
       for (const box of this.boxesOf(target.instance)) {
         const known = ends.get(box);
         ends.set(box, {
@@ -67,11 +75,10 @@ export class Inference {
     if (rule.when !== undefined && this.graph.text(instance, rule.when[0]) !== rule.when[1])
       return [];
     if (rule.unless !== undefined && this.ends(instance, [rule.unless]).length > 0) return [];
-    const from = this.ends(
-      instance,
-      rule.from,
-      rule.sources === undefined ? {} : { targets: rule.sources },
-    );
+    const from = this.ends(instance, rule.from, {
+      targets: rule.sources,
+      unplaced: rule.unplaced,
+    });
     const to = this.ends(instance, rule.to, rule);
     if (from.length > 0 && to.length === 0) this.noteOutside(instance, rule.to);
     // Each side is one of several, and which goes with which is not known: any pair may be wrong.

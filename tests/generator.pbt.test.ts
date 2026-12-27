@@ -620,6 +620,26 @@ describe("the diagram of an app", () => {
     );
   });
 
+  it("INV-15: from the plan alone has less sure relations, or a warning, for what it names without the key", () => {
+    fc.assert(
+      fc.property(appOf(), styleOf(), (app, style) => {
+        const { model, warnings } = generate([inputOf(app, style, { planOnly: true })]);
+        const told = relationsOf(model).map(
+          ({ from, kind, to, confidence }) => `${nameOf(from)} ${kind} ${nameOf(to)} ${confidence}`,
+        );
+        for (const { from, to } of app.links.filter(({ how }) => how === "parse"))
+          if (!told.includes(`${from} invoke ${to} medium`))
+            expect(warnings).toContainEqual(
+              expect.stringMatching(
+                new RegExp(
+                  `aws_bedrockagent_agent\\.${from}: prompt_override_configuration refers`,
+                ),
+              ),
+            );
+      }),
+    );
+  });
+
   it("INV-16: reads no .tf file of a module whose blocks are not those of the plan", () => {
     fc.assert(
       fc.property(appOf(), styleOf({ modules: [""] }), fc.boolean(), (app, style, isMore) => {

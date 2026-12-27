@@ -47,4 +47,44 @@ describe("the plans that tests make are those of Terraform", () => {
     const real = root(jsonOf(readFileSync(join(dir, plan?.plan ?? ""), "utf8")));
     expect(root(planJson({ modules }))).toEqual(real);
   });
+
+  // The references are as Terraform 1.17.3 writes them with version 6.75.0 of the provider, for a
+  // configuration that declares what this one refers to.
+  it("what is in an attribute that takes objects is named without its key", () => {
+    const modules = {
+      "": `resource "aws_security_group" "db" {
+  ingress {
+    from_port       = 5432
+    security_groups = [aws_security_group.app.id]
+  }
+}
+resource "aws_bedrockagent_agent" "a" {
+  prompt_override_configuration = [{
+    override_lambda       = aws_lambda_function.parser.arn
+    prompt_configurations = [{ prompt_type = "PRE_PROCESSING" }]
+  }]
+}
+`,
+    };
+    expect(planJson({ modules })).toMatchObject({
+      configuration: {
+        root_module: {
+          resources: [
+            {
+              expressions: {
+                ingress: { references: ["aws_security_group.app.id", "aws_security_group.app"] },
+              },
+            },
+            {
+              expressions: {
+                prompt_override_configuration: {
+                  references: ["aws_lambda_function.parser.arn", "aws_lambda_function.parser"],
+                },
+              },
+            },
+          ],
+        },
+      },
+    });
+  });
 });

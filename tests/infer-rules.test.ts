@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { elementsOf } from "./plans.js";
+import { generate } from "./output-contract.js";
+import { arrows, elementsOf, planOf } from "./plans.js";
 import { resources, tell } from "./relate.js";
 
 /** The relations of blocks by `<type>.<name>`, each with its arguments. */
@@ -690,6 +691,132 @@ data "aws_security_group" "cluster" {
         "instanceWeb2 uses securityGroupWeb (ref, high)",
       ].sort(),
     );
+  });
+});
+
+describe("what the plan alone names in an attribute without its key", () => {
+  const alone = (text: string, full: readonly string[]) => {
+    expect(tell(text).relations).toEqual(full);
+    return tell({ modules: { "": text }, planOnly: true });
+  };
+  const RULE = 'from_port = 5432\n to_port = 5432\n protocol = "tcp"';
+
+  it.each([
+    ["ingress", "securityGroupApp connect securityGroupDb"],
+    ["egress", "securityGroupDb connect securityGroupApp"],
+  ])("%s of a security group connects the groups", (direction, relation) => {
+    const text = resources({
+      "security_group.app": "",
+      "security_group.db": `${direction} {
+    ${RULE}
+    security_groups = [aws_security_group.app.id]
+  }`,
+    });
+    const relations = [`${relation} (security-group, medium)`];
+    const told = alone(text, relations);
+    expect(told.relations).toEqual(relations);
+    expect(told.evidence).toEqual([[`aws_security_group.db: ${direction}`]]);
+    expect(told.warnings).toEqual([]);
+    expect(tell(text).evidence).toEqual([[`aws_security_group.db: ${direction}.security_groups`]]);
+  });
+
+  it("the function that parses the output of an agent's model is invoked, with less confidence", () => {
+    const text = resources({
+      "lambda_function.parser": "",
+      "lambda_alias.live": "function_name = aws_lambda_function.parser.arn",
+      "s3_bucket.prompts": "",
+      "bedrockagent_agent.a": `prompt_override_configuration = [{
+    override_lambda = aws_lambda_alias.live.arn
+    prompt_configurations = [{ base_prompt_template = "See \${aws_s3_bucket.prompts.id}" }]
+  }]`,
+    });
+    const told = alone(text, ["bedrockagentAgentA invoke lambdaFunctionParser (ref, high)"]);
+    expect(told.relations).toEqual([
+      "bedrockagentAgentA invoke lambdaFunctionParser (ref, medium)",
+    ]);
+    expect(told.evidence).toEqual([["aws_bedrockagent_agent.a: prompt_override_configuration"]]);
+    expect(told.warnings).toEqual([]);
+  });
+
+  it("a group is one by its type or by the attribute that has it, and nothing else is", () => {
+    const text = `${resources({
+      "eks_cluster.c": "",
+      "eks_cluster.read": "",
+      "db_instance.port": "",
+      "instance.security_group_host": "",
+      "security_group.db": `ingress {
+    from_port = aws_db_instance.port.port
+    to_port = aws_db_instance.port.port
+    protocol = "tcp"
+    cidr_blocks = ["\${aws_instance.security_group_host.private_ip}/32"]
+    security_groups = [
+      aws_eks_cluster.c.vpc_config[0].cluster_security_group_id,
+      data.aws_security_group.read.id,
+    ]
+  }`,
+    })}data "aws_security_group" "read" {
+  id = aws_eks_cluster.read.vpc_config[0].cluster_security_group_id
+}
+`;
+    const relations = [
+      "eksClusterC connect securityGroupDb (security-group, medium)",
+      "eksClusterRead connect securityGroupDb (security-group, medium)",
+    ];
+    expect(alone(text, relations).relations).toEqual(relations);
+  });
+
+  it("a rule that does not say what it can be tells nothing of it", () => {
+    const text = resources({
+      "secretsmanager_secret.s": "",
+      "ecs_task_definition.t": `container_definitions = jsonencode([{
+    secrets = [{ name = "S", valueFrom = aws_secretsmanager_secret.s.arn }]
+  }])`,
+    });
+    const told = alone(text, ["ecsTaskDefinitionT read secretsmanagerSecretS (ref, high)"]);
+    expect(told.relations).toEqual(["ecsTaskDefinitionT uses secretsmanagerSecretS (ref, medium)"]);
+  });
+
+  it("a local is a warning", () => {
+    const text = `locals {
+  app = aws_security_group.app.id
+}
+${resources({
+  "security_group.app": "",
+  "security_group.db": `ingress {\n ${RULE}\n security_groups = [local.app]\n }`,
+})}`;
+    const told = alone(text, ["securityGroupApp connect securityGroupDb (security-group, medium)"]);
+    expect(told.relations).toEqual([]);
+    expect(told.warnings).toEqual([
+      "aws_security_group.db: ingress refers to local.app, which the plan does not describe; " +
+        "relations through it are missing. Pass the directory of the .tf files with --source.",
+    ]);
+  });
+
+  it("is told by its key where the files of the calling module have the key", () => {
+    const modules = {
+      "": `${resources({ "security_group.app": "", "security_group.other": "" })}module "db" {
+  source = "./db"
+  rules = [{
+    description = aws_security_group.other.name
+    security_groups = [aws_security_group.app.id]
+  }]
+  groups = { other = aws_security_group.other.id }
+}
+`,
+      db: `variable "rules" {}
+variable "groups" {}
+${resources({ "security_group.by_rules": "ingress = var.rules", "security_group.by_groups": "ingress {\n security_groups = values(var.groups)\n }" })}`,
+    };
+    const relations = [
+      "securityGroupApp connect dbSecurityGroupByRules (security-group, medium)",
+      "securityGroupOther connect dbSecurityGroupByGroups (security-group, medium)",
+    ];
+    const input = planOf({ modules });
+    expect(tell({ modules }).relations).toEqual(relations);
+    const { model } = generate([
+      { ...input, sources: new Map([...input.sources].filter(([path]) => path === "")) },
+    ]);
+    expect(arrows(model)).toEqual(relations.map((relation) => relation.replace(/ \(.*/, "")));
   });
 });
 

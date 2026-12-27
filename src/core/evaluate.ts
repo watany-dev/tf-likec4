@@ -592,7 +592,13 @@ export class Evaluator {
         );
       case "mentions":
         if (expression.value !== undefined) return this.evaluate(expression.value, scope);
-        return some(expression.refs.map((ref) => this.evaluate(ref, scope)));
+        return expression.refs.length === 0
+          ? UNKNOWN
+          : {
+              type: "some",
+              unplaced: true,
+              of: expression.refs.map((ref) => this.evaluate(ref, scope)),
+            };
     }
   }
 

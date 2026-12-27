@@ -16,6 +16,12 @@ export interface RelationRule {
   readonly sources?: readonly Pattern[];
   /** What the attributes of the far end name that is no end. */
   readonly except?: readonly Pattern[];
+  /**
+   * For a key in an attribute that the provider's schema gives objects, even if it is written as a block.
+   * The plan JSON lists the references of the whole attribute and not their keys; this matches those that
+   * the key can have, as `<block type with aws_>.<attribute>`.
+   */
+  readonly unplaced?: RegExp;
   /** An attribute that says the far end better: the rule holds when it names none. */
   readonly unless?: string;
   /** The value that an attribute has when the rule holds. */
@@ -43,7 +49,7 @@ const ref = (
   type: Pattern,
   kind: EdgeKind,
   to: Ends,
-  rest: Partial<Pick<RelationRule, "from" | "confidence" | "targets" | "via">> = {},
+  rest: Partial<Pick<RelationRule, "from" | "confidence" | "targets" | "unplaced" | "via">> = {},
 ): RelationRule => ({ type, from: SELF, to, kind, via: "ref", ...rest });
 
 const connect = (type: Pattern, from: Ends, to: Ends): RelationRule => ({
@@ -213,7 +219,9 @@ const REFS: readonly RelationRule[] = [
   ref("bedrockagent_agent_action_group", "invoke", ["action_group_executor.lambda"], {
     from: ["agent_id"],
   }),
-  ref("bedrockagent_agent", "invoke", ["prompt_override_configuration.override_lambda"]),
+  ref("bedrockagent_agent", "invoke", ["prompt_override_configuration.override_lambda"], {
+    unplaced: /^aws_lambda_(?:function|alias|version)\./,
+  }),
   ref("kinesis_firehose_delivery_stream", "invoke", [
     "extended_s3_configuration.processing_configuration.processors.parameters.parameter_value",
   ]),
@@ -373,6 +381,9 @@ const REFS: readonly RelationRule[] = [
   ref("ecs_task_definition", "uses", ["container_definitions"], { confidence: "medium" }),
 ];
 
+/** A security group, or an attribute that names one, such as `cluster_security_group_id` of an EKS cluster. */
+const SECURITY_GROUP = /security_group/;
+
 const SECURITY_GROUPS: readonly RelationRule[] = [
   {
     ...connect("security_group_rule", ["source_security_group_id"], ["security_group_id"]),
@@ -382,8 +393,8 @@ const SECURITY_GROUPS: readonly RelationRule[] = [
     ...connect("security_group_rule", ["security_group_id"], ["source_security_group_id"]),
     when: ["type", "egress"],
   },
-  connect("security_group", ["ingress.security_groups"], SELF),
-  connect("security_group", SELF, ["egress.security_groups"]),
+  { ...connect("security_group", ["ingress.security_groups"], SELF), unplaced: SECURITY_GROUP },
+  { ...connect("security_group", SELF, ["egress.security_groups"]), unplaced: SECURITY_GROUP },
   connect(
     "vpc_security_group_ingress_rule",
     ["referenced_security_group_id"],

@@ -43,8 +43,11 @@ export type Value =
     }
   /** The JSON text of a value: `jsonencode(of)`. */
   | { readonly type: "json"; readonly of: Value }
-  /** Made from some of these, which ones only the plan's own evaluation knew. */
-  | { readonly type: "some"; readonly of: readonly Value[] }
+  /**
+   * Made from some of these, which ones only the plan's own evaluation knew. `unplaced` is for what the
+   * plan JSON lists as references: they can be anywhere in the value, under any key.
+   */
+  | { readonly type: "some"; readonly of: readonly Value[]; readonly unplaced?: true }
   /**
    * Nothing is known of it. `local` is a local or an `ephemeral` block that the plan JSON names
    * and does not describe; `depends` is whether what it was made from has something in it that only AWS
@@ -349,6 +352,28 @@ export function valuesAt(value: Value, path: string): readonly Value[] {
     return json === undefined ? [] : dig(json, keys);
   };
   return dig(value, path.split("."));
+}
+
+/**
+ * What can be at a dotted path because the plan JSON does not tell under which key it is, each with the
+ * path of the attribute that has it. What does have the key is left to `valuesAt`.
+ */
+export function unplacedAt(
+  value: Value,
+  path: string,
+): readonly (readonly [attribute: string, value: Value])[] {
+  const keys = path.split(".");
+  const dig = (at: Value, depth: number, isUnplaced: boolean): ReturnType<typeof unplacedAt> => {
+    const key = keys[depth];
+    if (key === undefined) return [];
+    if (at.type === "list") return at.items.flatMap((item) => dig(item, depth, isUnplaced));
+    if (at.type === "some")
+      return at.of.flatMap((each) => dig(each, depth, isUnplaced || at.unplaced === true));
+    const next = at.type === "object" ? at.entries.get(key) : undefined;
+    if (next !== undefined) return dig(next, depth + 1, false);
+    return isUnplaced ? [[keys.slice(0, depth).join("."), at]] : [];
+  };
+  return dig(value, 0, false);
 }
 
 /** Every attribute at any depth that is no nested block, by its dotted path. */
