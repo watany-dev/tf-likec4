@@ -2,13 +2,12 @@ import type { BlockInstance } from "./evaluate.js";
 import type { Target } from "./graph.js";
 import type { Inference } from "./infer-rules.js";
 import type { Edge, ResourcePath } from "./ir.js";
-import { logWritersOf } from "./log-writers.js";
 import type { Value } from "./value.js";
 import { itemsOf, textOf, valuesAt } from "./value.js";
 
 /** The one box that writes a log group, or the group's own when it is one because nothing does. */
 function writerOf(inference: Inference, group: BlockInstance): ResourcePath | undefined {
-  const writers = logWritersOf(inference.graph, group);
+  const writers = inference.graph.logWritersOf(group);
   const boxes = new Set([...writers, group].flatMap((each) => inference.boxesOf(each)));
   const [only] = boxes;
   return boxes.size === 1 ? only : undefined;
