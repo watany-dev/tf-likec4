@@ -416,6 +416,64 @@
      }
     },
     {
+     "address": "aws_fsx_data_repository_association.training",
+     "mode": "managed",
+     "type": "aws_fsx_data_repository_association",
+     "name": "training",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "batch_import_meta_data_on_create": false,
+      "data_repository_path": "s3://tf-likec4-training",
+      "delete_data_in_filesystem": false,
+      "file_system_path": "/training",
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "s3": [],
+      "tags_all": {}
+     }
+    },
+    {
+     "address": "aws_fsx_lustre_file_system.training",
+     "mode": "managed",
+     "type": "aws_fsx_lustre_file_system",
+     "name": "training",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "backup_id": null,
+      "copy_tags_to_backups": false,
+      "data_compression_type": "NONE",
+      "data_read_cache_configuration": [],
+      "deployment_type": "PERSISTENT_2",
+      "drive_cache_type": null,
+      "final_backup_tags": null,
+      "import_path": null,
+      "per_unit_storage_throughput": 125,
+      "region": "ap-northeast-1",
+      "root_squash_configuration": [],
+      "skip_final_backup": true,
+      "storage_capacity": 1200,
+      "storage_type": "SSD",
+      "tags": null,
+      "throughput_capacity": null,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "data_read_cache_configuration": [],
+      "log_configuration": [],
+      "metadata_configuration": [],
+      "network_interface_ids": [],
+      "root_squash_configuration": [],
+      "security_group_ids": [],
+      "subnet_ids": [],
+      "tags_all": {}
+     }
+    },
+    {
      "address": "aws_fsx_ontap_file_system.documents",
      "mode": "managed",
      "type": "aws_fsx_ontap_file_system",
@@ -2204,6 +2262,61 @@
       "subnet_ids": {
        "references": [
         "aws_subnet.data"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_fsx_data_repository_association.training",
+     "mode": "managed",
+     "type": "aws_fsx_data_repository_association",
+     "name": "training",
+     "provider_config_key": "aws",
+     "expressions": {
+      "data_repository_path": {
+       "constant_value": "s3://tf-likec4-training"
+      },
+      "file_system_id": {
+       "references": [
+        "aws_fsx_lustre_file_system.training.id",
+        "aws_fsx_lustre_file_system.training"
+       ]
+      },
+      "file_system_path": {
+       "constant_value": "/training"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_fsx_lustre_file_system.training",
+     "mode": "managed",
+     "type": "aws_fsx_lustre_file_system",
+     "name": "training",
+     "provider_config_key": "aws",
+     "expressions": {
+      "deployment_type": {
+       "constant_value": "PERSISTENT_2"
+      },
+      "per_unit_storage_throughput": {
+       "constant_value": 125
+      },
+      "security_group_ids": {
+       "references": [
+        "aws_security_group.data[\"files\"].id",
+        "aws_security_group.data[\"files\"]",
+        "aws_security_group.data"
+       ]
+      },
+      "storage_capacity": {
+       "constant_value": 1200
+      },
+      "subnet_ids": {
+       "references": [
+        "aws_subnet.data",
+        "local.zones[0]",
+        "local.zones"
        ]
       }
      },
