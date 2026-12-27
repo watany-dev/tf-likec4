@@ -206,6 +206,12 @@ export const EXPRESSIONS: readonly string[] = [
   'jsonencode(reverse([1, "a"]))',
   'jsonencode(slice([1, "a"], 0, 1))',
   'contains(tolist([1, "a"]), "1")',
+  // An item is equal only in the type that it has
+  'contains([["a"]], tolist(["a"]))',
+  'contains([toset(["a"])], ["a"])',
+  'contains([["a"]], ["a"])',
+  'contains([1], "1")',
+  'contains([null, "a"], "a")',
   "var.roles",
   "[for key, role in var.roles : key]",
   "jsonencode(var.ports)",
