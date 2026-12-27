@@ -270,6 +270,20 @@ const withDescendants = (module: ConfigModule): ConfigModule[] => [
   ...[...module.calls.values()].flatMap((call) => withDescendants(call.module)),
 ];
 
+/** Every expression that the modules have, without the defaults of variables, which are values. */
+export function* expressionsIn(modules: readonly ConfigModule[]): Generator<Expr> {
+  const inBody = function* ({ attributes, blocks }: Body): Generator<Expr> {
+    yield* attributes.values();
+    for (const { body } of blocks) yield* inBody(body);
+  };
+  for (const { blocks, calls, outputs, locals } of modules) {
+    for (const { body } of blocks) yield* inBody(body);
+    for (const { inputs } of calls.values()) yield* inputs.values();
+    yield* outputs.values();
+    if (locals !== undefined) yield* locals.values();
+  }
+}
+
 /** Throws unless `json` is what `terraform show -json <plan file>` writes. */
 export function assertPlan(json: Json, file: string): asserts json is JsonObject {
   if (

@@ -232,9 +232,17 @@ describe("the diagram of an app", () => {
               `resource "aws_secretsmanager_secret" "${path}r9" {\n  name = "${SECRET}"\n}\n` +
                 `resource "aws_secretsmanager_secret_version" "${path}r9" {\n` +
                 `  secret_id = aws_secretsmanager_secret.${path}r9.id\n  secret_string = local.token\n}\n`,
+            )
+            .concat(
+              `resource "aws_lambda_function" "${path}r8" {\n  role = aws_iam_role.${path}r8.arn\n}\n` +
+                `resource "aws_iam_role" "${path}r8" {\n}\n` +
+                `resource "aws_iam_role_policy" "${path}r8" {\n  role = aws_iam_role.${path}r8.id\n` +
+                '  policy = jsonencode({ Statement = [{ Action = "s3:GetObject", ' +
+                'Resource = [var.hidden, "arn:aws:s3:::${var.hidden}/*", local.token] }] })\n}\n',
             );
         const result = generate([applied(planOf({ modules, variables: { hidden: SECRET } }))]);
         expect(JSON.stringify(result)).not.toContain(SECRET);
+        expect(result.unlisted.join("\n")).toContain("a resource for s3:GetObject is in no plan");
       }),
     );
   });

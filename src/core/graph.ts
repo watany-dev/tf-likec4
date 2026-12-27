@@ -5,8 +5,10 @@ import type { ResourcePath } from "./ir.js";
 import { resourcePath } from "./ir.js";
 import { NameLookup } from "./names.js";
 import type { Notes } from "./notes.js";
+import { expressionsIn } from "./plan.js";
 import type { ConfigBlock, Plan } from "./plan.js";
 import { matchesAny, roleOf } from "./registry.js";
+import { textsIn } from "./source.js";
 import type { Mention, Value } from "./value.js";
 import { attributesOf, isKnown, mentionsOf, textOf, UNKNOWN, valuesAt } from "./value.js";
 
@@ -39,6 +41,7 @@ export class Graph {
   private readonly byBlock = new Map<ConfigBlock, readonly BlockInstance[]>();
   private readonly owned = new Map<BlockInstance, ReadonlyMap<ResourcePath, BlockInstance>>();
   private readonly notes: Notes;
+  private texts: readonly string[] | undefined;
   private readonly plans: ReadonlyMap<string, Plan>;
 
   constructor(plans: readonly Plan[], notes: Notes) {
@@ -179,6 +182,14 @@ export class Graph {
     }
     this.owned.set(instance, owners);
     return owners;
+  }
+
+  /** Whether the text is an ARN that the configuration has written, and not a value that it is given. */
+  isWrittenArn(text: string): boolean {
+    this.texts ??= [...this.plans.values()].flatMap(({ modules }) =>
+      [...expressionsIn(modules)].flatMap((each) => [...textsIn(each)]),
+    );
+    return text.startsWith("arn:") && this.texts.some((each) => each.includes(text));
   }
 
   /** The first value at an attribute. */

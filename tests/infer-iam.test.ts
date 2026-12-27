@@ -83,6 +83,46 @@ data "aws_caller_identity" "me" {}
     ]);
   });
 
+  it("tells an ARN that is in no plan only when the configuration has it written", () => {
+    const { warnings, unlisted } = tell({
+      modules: {
+        "": `${BASE}
+variable "name" { default = "arn:aws:s3:::of-default" }
+locals { written = "arn:aws:s3:::of-local" }
+module "m" {
+  source = "./m"
+  arn    = "arn:aws:s3:::of-call"
+}
+${policy(
+  'Action = "s3:GetObject", Resource = [var.name, "${var.name}/*", "of-text", "${local.written}/x", local.written, module.m.arn, module.m.own]',
+)}
+resource "aws_iam_role_policy" "text" {
+  role   = aws_iam_role.api.id
+  policy = "{\\"Statement\\":{\\"Action\\":\\"s3:PutObject\\",\\"Resource\\":\\"arn:aws:s3:::of-json\\"}}"
+}
+resource "aws_iam_role_policy" "for" {
+  role   = aws_iam_role.api.id
+  policy = jsonencode({ Statement = [for each in ["arn:aws:s3:::of-for"] : { Action = "s3:PutObject", Resource = each }] })
+}`,
+        m: `variable "arn" {}
+output "arn" { value = var.arn }
+output "own" { value = "arn:aws:s3:::of-output" }`,
+      },
+    });
+    expect(unlisted).toEqual([
+      "aws_iam_role_policy.api: a resource for s3:GetObject is in no plan; its value is not shown.",
+      "aws_iam_role_policy.api: arn:aws:s3:::of-call for s3:GetObject is in no plan.",
+      "aws_iam_role_policy.api: arn:aws:s3:::of-local for s3:GetObject is in no plan.",
+      "aws_iam_role_policy.api: arn:aws:s3:::of-output for s3:GetObject is in no plan.",
+      "aws_iam_role_policy.for: arn:aws:s3:::of-for for s3:PutObject is in no plan.",
+      "aws_iam_role_policy.text: arn:aws:s3:::of-json for s3:PutObject is in no plan.",
+    ]);
+    // Those that are not shown count one by one.
+    expect(warnings).toEqual([
+      "Resources that a policy or a setting names and that no plan has are not listed (9). Run with --verbose to list them.",
+    ]);
+  });
+
   it("names each action once, whatever its case, and each policy", () => {
     const { evidence } = tell(
       `${BASE}

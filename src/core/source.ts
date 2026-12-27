@@ -175,6 +175,13 @@ export function subjectsOf(
   return into;
 }
 
+/** The texts that an expression has written in it. */
+export function* textsIn(expression: Expr): Generator<string> {
+  if (expression.type === "literal" && typeof expression.value === "string") yield expression.value;
+  if (expression.type === "for") yield* textsIn(expression.in);
+  for (const child of childrenOf(expression)) yield* textsIn(child);
+}
+
 const same = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
   a.size === b.size && [...a].every((each) => b.has(each));
 
