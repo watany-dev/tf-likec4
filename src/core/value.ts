@@ -355,8 +355,8 @@ export function valuesAt(value: Value, path: string): readonly Value[] {
 }
 
 /**
- * What can be at a dotted path because the plan JSON does not tell under which key it is, by the
- * attribute that has it. What does have the key is left to `valuesAt`.
+ * What can be at a dotted path because the plan JSON does not tell under which key it is, each with the
+ * path of the attribute that has it. What does have the key is left to `valuesAt`.
  */
 export function unplacedAt(
   value: Value,

@@ -17,8 +17,9 @@ export interface RelationRule {
   /** What the attributes of the far end name that is no end. */
   readonly except?: readonly Pattern[];
   /**
-   * For attributes in one that takes objects, not blocks. The plan JSON tells what all of that one refers
-   * to and not by which key, and this is what can be meant, as `<type of the block>.<attribute>`.
+   * For a key in an attribute that the provider's schema gives objects, even if it is written as a block.
+   * The plan JSON lists the references of the whole attribute and not their keys; this matches those that
+   * the key can have, as `<block type with aws_>.<attribute>`.
    */
   readonly unplaced?: RegExp;
   /** An attribute that says the far end better: the rule holds when it names none. */
@@ -376,7 +377,7 @@ const REFS: readonly RelationRule[] = [
   ref("ecs_task_definition", "uses", ["container_definitions"], { confidence: "medium" }),
 ];
 
-/** A security group, or what has one of its own, such as `cluster_security_group_id` of an EKS cluster. */
+/** A security group, or an attribute that names one, such as `cluster_security_group_id` of an EKS cluster. */
 const SECURITY_GROUP = /security_group/;
 
 const SECURITY_GROUPS: readonly RelationRule[] = [

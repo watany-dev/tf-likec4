@@ -164,8 +164,9 @@ export class Graph {
   }
 
   /**
-   * What can be at the attributes of an instance that the plan JSON describes only as a whole, of what
-   * it refers to in a way that `names` matches: `<type of the block>.<attribute>`.
+   * What the attributes of an instance may name, where the plan JSON lists the references of an
+   * attribute around them and not their keys: those that `names` matches, as `<block type>.<attribute>`.
+   * None is certain. Warns of each local, as `at` does.
    */
   unplaced(
     instance: BlockInstance,

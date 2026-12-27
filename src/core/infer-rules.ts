@@ -14,8 +14,7 @@ interface End {
   readonly attributes: readonly string[];
 }
 
-/** What of the things that attributes name can be an end, as a rule has it. */
-type Filters = {
+type EndOptions = {
   readonly [Name in "targets" | "except" | "unplaced"]?: RelationRule[Name] | undefined;
 };
 
@@ -38,7 +37,7 @@ export class Inference {
   private ends(
     instance: BlockInstance,
     attributes: readonly string[],
-    { targets, except = [], unplaced }: Filters = {},
+    { targets, except = [], unplaced }: EndOptions = {},
   ): readonly End[] {
     if (attributes.length === 0)
       return this.boxesOf(instance).map((box) => ({ box, certain: true, attributes: [] }));

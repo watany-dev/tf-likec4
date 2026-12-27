@@ -59,7 +59,6 @@ const ENDS: Readonly<Record<Link["how"], readonly [from: readonly Kind[], to: re
   subscribe: [["topic"], ["function", "queue"]],
   redrive: [["queue"], ["queue"]],
   encrypt: [["bucket", "queue", "topic", "secret", "table"], ["key"]],
-  // From the agent to the function that parses the output of its model.
   parse: [["agent"], ["function"]],
 };
 
@@ -110,7 +109,7 @@ export const appOf = (size = 6): fc.Arbitrary<App> =>
         resources: fc.constant(resources),
         links: fc.subarray(possible).map((links) =>
           links.filter(
-            // One block, one queue for its dead letters, one key and one parser.
+            // A block has one queue for its dead letters, one key and one parser.
             (link, index) =>
               !["redrive", "encrypt", "parse"].includes(link.how) ||
               links.findIndex((each) => each.how === link.how && each.from === link.from) === index,

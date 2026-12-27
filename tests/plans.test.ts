@@ -48,7 +48,8 @@ describe("the plans that tests make are those of Terraform", () => {
     expect(root(planJson({ modules }))).toEqual(real);
   });
 
-  // What Terraform 1.17.3 wrote with version 6.75.0 of the provider.
+  // The references are as Terraform 1.17.3 writes them with version 6.75.0 of the provider, for a
+  // configuration that declares what this one refers to.
   it("what is in an attribute that takes objects is named without its key", () => {
     const modules = {
       "": `resource "aws_security_group" "db" {

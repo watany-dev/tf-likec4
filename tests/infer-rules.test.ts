@@ -659,7 +659,6 @@ data "aws_security_group" "cluster" {
 });
 
 describe("what the plan alone names in an attribute without its key", () => {
-  /** What the plan alone tells of `blocks`, after checking what the .tf files tell. */
   const alone = (text: string, full: readonly string[]) => {
     expect(tell(text).relations).toEqual(full);
     return tell({ modules: { "": text }, planOnly: true });
