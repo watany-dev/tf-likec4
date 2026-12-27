@@ -362,7 +362,10 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
     "coalesce",
     (args, itemsOf) =>
       clash(args) && !args.some(isCollection)
-        ? MISSING
+        ? // Beside a null with no type Terraform converts nothing, and gives the first.
+          args.some(isNull)
+          ? madeFrom(args.filter((arg) => !isBlank(arg)))
+          : MISSING
         : first(
             isBlank,
             // Of collections of several types Terraform can skip the first.
