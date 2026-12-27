@@ -2,7 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { generate } from "../src/core/index.js";
 import type { SourceFile } from "../src/core/index.js";
 import { moduleCalls } from "../src/core/source.js";
-import { planOf, relationsOf } from "./plans.js";
+import { elementsOf, planOf, relationsOf } from "./plans.js";
+import type { TestPlan } from "./plans.js";
 import { tell } from "./relate.js";
 
 const QUEUES = `
@@ -195,6 +196,107 @@ output "o" {
     expect(
       told(plan, { "main.tf": text("aws_sqs_queue.b.arn", "aws_sqs_queue.b.arn") }).warnings,
     ).toEqual([stale("module.m"), stale("output.o")]);
+  });
+});
+
+describe("ephemeral blocks", () => {
+  const SECRET = `
+resource "aws_secretsmanager_secret" "db" {
+  name = "zQ7/db"
+}
+`;
+  const read = (secretId: string, name = "db") =>
+    `ephemeral "aws_secretsmanager_secret_version" "${name}" {\n  secret_id = ${secretId}\n}\n`;
+  const cluster = (password: string) =>
+    `resource "aws_rds_cluster" "c" {\n  master_password = ${password}\n}\n`;
+  const ID = "aws_secretsmanager_secret.db.id";
+  const VALUE = "ephemeral.aws_secretsmanager_secret_version.db.secret_string";
+  const missing = (refers: string) =>
+    `aws_rds_cluster.c: master_password refers to ${refers}, which the plan does not describe; ` +
+    "relations through it are missing. Pass the directory of the .tf files with --source.";
+  const EPHEMERAL = "ephemeral.aws_secretsmanager_secret_version.db";
+
+  it.each<[string, TestPlan["modules"], string]>([
+    ["a reference", { "": SECRET + read(ID) + cluster(VALUE) }, "high"],
+    [
+      "a part of the JSON",
+      { "": SECRET + read(ID) + cluster(`jsondecode(${VALUE})["password"]`) },
+      "high",
+    ],
+    [
+      "a local",
+      { "": `${SECRET + read(ID) + cluster("local.p")}locals {\n  p = ${VALUE}\n}\n` },
+      "high",
+    ],
+    ["the name of the secret", { "": SECRET + read('"zQ7/db"') + cluster(VALUE) }, "medium"],
+    [
+      "for_each",
+      {
+        "":
+          SECRET +
+          read(`each.value\n  for_each = { a = ${ID} }`) +
+          cluster(VALUE.replace(".db.", '.db["a"].')),
+      },
+      "high",
+    ],
+    [
+      "a module",
+      {
+        "": `${SECRET + cluster("module.m.password")}module "m" {\n  source = "./m"\n  id = ${ID}\n}\n`,
+        m: `variable "id" {}\n${read("var.id")}output "password" {\n  value = ${VALUE}\n}\n`,
+      },
+      "high",
+    ],
+  ])("lead to what they read by %s, and are no boxes", (_, modules, confidence) => {
+    const { relations, warnings, unlisted, model } = tell({ modules });
+    expect(relations).toEqual([`rdsClusterC uses secretsmanagerSecretDb (ref, ${confidence})`]);
+    expect([warnings, unlisted]).toEqual([[], []]);
+    expect(elementsOf(model).map(({ id }) => id)).toEqual([
+      "rdsClusterC",
+      "secretsmanagerSecretDb",
+    ]);
+  });
+
+  it("are missing from the plan alone, which says so", () => {
+    const text = SECRET + read(ID) + cluster(VALUE);
+    const { relations, warnings, model } = tell({ modules: { "": text }, planOnly: true });
+    expect([relations, warnings]).toEqual([[], [missing(EPHEMERAL)]]);
+    expect(model).not.toContain("zQ7");
+    const inModule = tell({
+      modules: {
+        "": `${SECRET}module "m" {\n  source = "./m"\n}\n${cluster("module.m.password")}`,
+        m: `${read('"zQ7/db"')}output "password" {\n  value = ${VALUE}\n}\n`,
+      },
+      planOnly: true,
+    });
+    expect(inModule.warnings).toEqual([missing(`module.m.${EPHEMERAL}`)]);
+  });
+
+  it("of other providers name nothing that a plan has", () => {
+    const text =
+      'ephemeral "random_password" "p" {\n  length = 16\n}\n' +
+      cluster("ephemeral.random_password.p.result");
+    for (const planOnly of [false, true])
+      expect(tell({ modules: { "": text }, planOnly })).toMatchObject({
+        relations: [],
+        warnings: [],
+      });
+  });
+
+  it("are told apart by their names when the .tf files are of another version", () => {
+    const text = (name: string) =>
+      SECRET + read(ID) + read(ID, "other") + cluster(VALUE.replace(".db.", `.${name}.`));
+    expect(told(text("db"), { "main.tf": text("other") }).warnings).toEqual([
+      stale("aws_rds_cluster.c"),
+    ]);
+  });
+
+  it("are missing when the .tf files are not those of the plan", () => {
+    const text = SECRET + read(ID) + cluster(VALUE);
+    expect(told(text, { "main.tf": `${text}resource "aws_sqs_queue" "q" {}\n` })).toEqual({
+      relations: [],
+      warnings: [missing(EPHEMERAL), stale("aws_sqs_queue.q")].sort(),
+    });
   });
 });
 
