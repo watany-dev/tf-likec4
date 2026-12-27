@@ -177,6 +177,52 @@ describe("parts of an FSx file system", () => {
   });
 });
 
+describe("volumes of an FSx for OpenZFS file system and their access points", () => {
+  const VOLUME = "fsx_openzfs_volume";
+  const POINT = "fsx_s3_access_point_attachment";
+  const under = (id: string) => `parent_volume_id = ${id}`;
+  const on = (id: string) => `openzfs_configuration {\n volume_id = ${id}\n }`;
+  const NESTED = {
+    "fsx_openzfs_file_system.fs": "",
+    [`${VOLUME}.home`]: under("aws_fsx_openzfs_file_system.fs.root_volume_id"),
+    [`${VOLUME}.users`]: under(`aws_${VOLUME}.home.id`),
+    [`${VOLUME}.alice`]: under(`aws_${VOLUME}.users.id`),
+    [`${POINT}.alice`]: on(`aws_${VOLUME}.alice.id`),
+  };
+
+  it("are in its box at every depth under the root volume", () => {
+    expect(boxesOf(NESTED)).toEqual([
+      `fsxOpenzfsFileSystemFs: fsx_openzfs_file_system, ${VOLUME}, ${POINT}`,
+    ]);
+    expect(tell(resources(NESTED)).relations).toEqual([]);
+  });
+
+  it("are in its box when the access point is on the root volume", () => {
+    expect(
+      boxesOf({
+        "fsx_openzfs_file_system.fs": "",
+        [`${POINT}.root`]: on("aws_fsx_openzfs_file_system.fs.root_volume_id"),
+      }),
+    ).toEqual([`fsxOpenzfsFileSystemFs: fsx_openzfs_file_system, ${POINT}`]);
+  });
+
+  it("are in the box of the first volume whose parent is in no plan", () => {
+    const blocks = { ...NESTED, [`${VOLUME}.home`]: under('"fsvol-0123456789abcdef0"') };
+    expect(boxesOf(blocks)).toEqual([
+      "fsxOpenzfsFileSystemFs: fsx_openzfs_file_system",
+      `fsxOpenzfsVolumeHome: ${VOLUME}, ${POINT}`,
+    ]);
+    const { relations, warnings, unlisted } = tell(resources(blocks));
+    expect([relations, warnings, unlisted]).toEqual([[], [], []]);
+  });
+
+  it("have an access point in the box of a volume without a parent, as in issue 76", () => {
+    expect(
+      boxesOf({ [`${VOLUME}.data`]: "", [`${POINT}.ap`]: on(`aws_${VOLUME}.data.id`) }),
+    ).toEqual([`fsxOpenzfsVolumeData: ${VOLUME}, ${POINT}`]);
+  });
+});
+
 describe("shared settings", () => {
   const GROUP = { "security_group.g": "" };
   const uses = "vpc_security_group_ids = [aws_security_group.g.id]";
