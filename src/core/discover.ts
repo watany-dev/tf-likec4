@@ -1,5 +1,5 @@
 import { compare } from "./compare.js";
-import { asError, InputError } from "./errors.js";
+import { InputError, jsonProblem } from "./errors.js";
 import type { Json } from "./ir.js";
 import { isJsonObject, jsonOf } from "./ir.js";
 import { maskAccountIds } from "./mask.js";
@@ -56,7 +56,7 @@ function read(text: string): { readonly json: Json } | { readonly reason: string
   try {
     return { json: jsonOf(text) };
   } catch (error) {
-    return { reason: asError(error).message };
+    return { reason: jsonProblem(error) };
   }
 }
 

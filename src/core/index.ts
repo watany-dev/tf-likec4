@@ -36,7 +36,7 @@ export { compare } from "./compare.js";
 export { diffModels } from "./model-diff.js";
 export { findPlans, isPlan } from "./discover.js";
 export type { App, Discovery, Entry, Tree } from "./discover.js";
-export { asError, InputError } from "./errors.js";
+export { asError, InputError, jsonProblem } from "./errors.js";
 export { maskAccountIds } from "./mask.js";
 export type { ExplainIndex } from "./explain.js";
 export { jsonOf } from "./ir.js";
