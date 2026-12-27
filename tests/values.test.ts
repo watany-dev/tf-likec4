@@ -231,7 +231,7 @@ describe("what the evaluator leaves of an expression", () => {
     ['lookup({ a = aws_sqs_queue.a.arn }, "b")', "?"],
     ['lookup({ a = 1 }, "b", 2)', "2"],
     ["element(var.none, 0)", "some(?)"],
-    ["element([], 0)", "some([])"],
+    ["element([], 0)", "?"],
     ['element(["a", "b"], 3)', '"b"'],
     ['element(["a", "b"], var.none)', 'some(["a", "b"])'],
     ['contains([aws_sqs_queue.a.name], "x")', "?!"],
