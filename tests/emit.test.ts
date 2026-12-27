@@ -197,13 +197,23 @@ views {
 });
 
 describe("ids that would name two things", () => {
-  it("INV-3: are an error for a root module with the name of a view of several", () => {
-    const roots = [rootWith("index", { q: "queue" }), rootWith("app", { q: "queue" })];
-    expect(failure(() => emitText(roots))).toMatch(
-      /^The root module index has the LikeC4 module id index, which names a view of several root modules\.\nFix: /,
-    );
-    expect(emitText([rootWith("index", { q: "queue" })])).toContain("index = module 'index'");
-  });
+  it.each(["index", "alarms", "encryption"])(
+    "INV-3: are the view of a root module %s and one of several, which keeps its id",
+    (name) => {
+      const kinds = { q: "queue", a: "alarm", k: "key" } as const;
+      const text = emitText([rootWith(name, kinds), rootWith("app", kinds)]);
+      const views = [...text.matchAll(/^ {2}view (.*) \{$/gm)].map(([, head]) => head);
+      expect(views).toEqual([
+        "index",
+        `${name}-root of ${name}`,
+        "app of app",
+        "alarms",
+        "encryption",
+      ]);
+      expect(text).toContain(`  ${name} = module '${name}' {`);
+      expect(emitText([rootWith(name, kinds)])).toContain(`  view index of ${name} {`);
+    },
+  );
   it("INV-3: are an error for two environments, and for an environment with the name of a view", () => {
     const root = rootWith("app", { q: "queue" });
     const placements = [place(root, undefined, "dev-1"), place(root, undefined, "dev_1")];

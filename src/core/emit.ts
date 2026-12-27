@@ -142,6 +142,10 @@ function groupLines(moduleId: string, group: Group): string[] {
 /** View names that `emit` writes beside one view per module when there are several root modules. */
 const SEVERAL_ROOT_VIEWS: readonly string[] = ["index", ...SPLIT_VIEWS.map(({ view }) => view)];
 
+/** The view of one root module of several. No module id has a `-`, so none has the id made here. */
+const viewIdOf = (moduleId: string): string =>
+  SEVERAL_ROOT_VIEWS.includes(moduleId) ? `${moduleId}-root` : moduleId;
+
 function quote(value: string): string {
   const escaped = value
     .replace(CONTROL_CHARACTERS, " ")
@@ -306,12 +310,6 @@ function resolveModules(
         `The root modules ${other} and ${root} both get the LikeC4 module id ${name.id}.`,
         "Give one another name in --plan <root>=<file>, or another module id with rename in " +
           "tf-likec4.config.ts; ids are never numbered because numbering would change with their order.",
-      );
-    if (roots.length > 1 && SEVERAL_ROOT_VIEWS.includes(name.id))
-      throw new InputError(
-        `The root module ${root} has the LikeC4 module id ${name.id}, which names a view of several root modules.`,
-        "Give it another name in --plan <root>=<file>, or another module id with rename in " +
-          "tf-likec4.config.ts.",
       );
     rootOfId.set(name.id, root);
     const addressOfId = new Map<string, string>();
@@ -654,7 +652,9 @@ function viewLines(
             ),
             body: ["include *", ...crossModule],
           },
-          ...modules.map((module) => moduleView(module.id, module, splits, drawable, crossModule)),
+          ...modules.map((module) =>
+            moduleView(viewIdOf(module.id), module, splits, drawable, crossModule),
+          ),
         ]
       : modules.map((module) => moduleView("index", module, splits, drawable, crossModule))),
     ...splits.flatMap((split, index) =>
