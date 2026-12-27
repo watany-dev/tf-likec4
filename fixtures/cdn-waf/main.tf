@@ -301,3 +301,19 @@ resource "aws_cognito_user_pool_client" "site" {
   name         = "site"
   user_pool_id = aws_cognito_user_pool.customers.id
 }
+
+resource "aws_ses_domain_identity" "mail" {
+  domain = var.domain
+}
+
+resource "aws_ses_domain_dkim" "mail" {
+  domain = aws_ses_domain_identity.mail.domain
+}
+
+resource "aws_route53_record" "mail" {
+  zone_id = aws_route53_zone.this.zone_id
+  name    = "_amazonses.${var.domain}"
+  type    = "TXT"
+  records = [aws_ses_domain_identity.mail.verification_token]
+  ttl     = 600
+}

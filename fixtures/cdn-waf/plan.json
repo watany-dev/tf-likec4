@@ -764,6 +764,48 @@
      }
     },
     {
+     "address": "aws_route53_record.mail",
+     "mode": "managed",
+     "type": "aws_route53_record",
+     "name": "mail",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 2,
+     "values": {
+      "alias": [],
+      "cidr_routing_policy": [],
+      "failover_routing_policy": [],
+      "geolocation_routing_policy": [],
+      "geoproximity_routing_policy": [],
+      "health_check_id": null,
+      "latency_routing_policy": [],
+      "multivalue_answer_routing_policy": null,
+      "name": "_amazonses.shop.example.com",
+      "set_identifier": null,
+      "timeouts": null,
+      "ttl": 600,
+      "type": "TXT",
+      "weighted_routing_policy": []
+     },
+     "sensitive_values": {
+      "alias": [],
+      "cidr_routing_policy": [],
+      "failover_routing_policy": [],
+      "geolocation_routing_policy": [],
+      "geoproximity_routing_policy": [],
+      "latency_routing_policy": [],
+      "records": [],
+      "weighted_routing_policy": []
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "set_identifier": null,
+      "type": null,
+      "zone_id": null
+     }
+    },
+    {
      "address": "aws_route53_record.site[\"A\"]",
      "mode": "managed",
      "type": "aws_route53_record",
@@ -1011,6 +1053,34 @@
       "bucket": null,
       "region": null
      }
+    },
+    {
+     "address": "aws_ses_domain_dkim.mail",
+     "mode": "managed",
+     "type": "aws_ses_domain_dkim",
+     "name": "mail",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "domain": "shop.example.com",
+      "region": "ap-northeast-1"
+     },
+     "sensitive_values": {
+      "dkim_tokens": []
+     }
+    },
+    {
+     "address": "aws_ses_domain_identity.mail",
+     "mode": "managed",
+     "type": "aws_ses_domain_identity",
+     "name": "mail",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "domain": "shop.example.com",
+      "region": "ap-northeast-1"
+     },
+     "sensitive_values": {}
     },
     {
      "address": "aws_wafv2_ip_set.blocked",
@@ -1894,6 +1964,39 @@
      "schema_version": 0
     },
     {
+     "address": "aws_route53_record.mail",
+     "mode": "managed",
+     "type": "aws_route53_record",
+     "name": "mail",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "references": [
+        "var.domain"
+       ]
+      },
+      "records": {
+       "references": [
+        "aws_ses_domain_identity.mail.verification_token",
+        "aws_ses_domain_identity.mail"
+       ]
+      },
+      "ttl": {
+       "constant_value": 600
+      },
+      "type": {
+       "constant_value": "TXT"
+      },
+      "zone_id": {
+       "references": [
+        "aws_route53_zone.this.zone_id",
+        "aws_route53_zone.this"
+       ]
+      }
+     },
+     "schema_version": 2
+    },
+    {
      "address": "aws_route53_record.site",
      "mode": "managed",
      "type": "aws_route53_record",
@@ -2033,6 +2136,37 @@
        "references": [
         "data.aws_iam_policy_document.site.json",
         "data.aws_iam_policy_document.site"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_ses_domain_dkim.mail",
+     "mode": "managed",
+     "type": "aws_ses_domain_dkim",
+     "name": "mail",
+     "provider_config_key": "aws",
+     "expressions": {
+      "domain": {
+       "references": [
+        "aws_ses_domain_identity.mail.domain",
+        "aws_ses_domain_identity.mail"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_ses_domain_identity.mail",
+     "mode": "managed",
+     "type": "aws_ses_domain_identity",
+     "name": "mail",
+     "provider_config_key": "aws",
+     "expressions": {
+      "domain": {
+       "references": [
+        "var.domain"
        ]
       }
      },
