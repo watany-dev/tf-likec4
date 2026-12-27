@@ -474,7 +474,12 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
       return (isAll ? rest : rest.slice(0, count)).join("");
     }),
   ],
-  ["trimspace", onTexts((text: string) => text.trim())],
+  [
+    "trimspace",
+    onTexts((text: string) =>
+      text.replace(/^\p{White_Space}+/u, "").replace(/\p{White_Space}+$/u, ""),
+    ),
+  ],
   [
     "trimprefix",
     onTexts((text: string, prefix: string) =>
