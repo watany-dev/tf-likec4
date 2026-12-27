@@ -1,2 +1,4 @@
 # どの OS でも LF で checkout する。期待図はバイト単位で比べ、oxfmt も LF を求める
 * text=auto eol=lf
+# 上流のまま取り込んだ pstack。GitHub の言語の集計と PR の差分表示から外す
+.claude/pstack/** linguist-vendored linguist-generated
