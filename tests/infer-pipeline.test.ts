@@ -49,6 +49,12 @@ describe("the actions of a pipeline", () => {
     ).toEqual([`${id} trigger codepipelineP (pipeline, high)`]);
   });
 
+  it("name a CodeDeploy application by its name alone", () => {
+    expect(
+      relationsOf("codedeploy_app.a", action("Deploy", "CodeDeploy", 'ApplicationName = "t"')),
+    ).toEqual(["codepipelineP deploy codedeployAppA (pipeline, medium)"]);
+  });
+
   it("are left out when they are of another kind, or name what no plan has", () => {
     expect(
       relationsOf("s3_bucket.t", action("Deploy", "ServiceCatalog", "X = aws_s3_bucket.t.id")),

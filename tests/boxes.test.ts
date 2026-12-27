@@ -60,6 +60,18 @@ describe("settings are in the box of what they belong to", () => {
       ],
     ],
     [
+      "by its name alone",
+      {
+        "codedeploy_app.a": 'name = "a"',
+        "codedeploy_app.b": 'name = "b"',
+        "codedeploy_deployment_group.g": 'app_name = "b"',
+      },
+      [
+        "codedeployAppA: codedeploy_app",
+        "codedeployAppB: codedeploy_app, codedeploy_deployment_group",
+      ],
+    ],
+    [
       "and nowhere when it is in no plan, or itself",
       {
         "s3_bucket.b": "",
