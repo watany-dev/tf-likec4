@@ -18,14 +18,20 @@ export interface RelationRule {
   readonly except?: readonly Pattern[];
   /**
    * For a key in an attribute that the provider's schema gives objects, even if it is written as a block.
-   * The plan JSON lists the references of the whole attribute and not their keys; this matches those that
-   * the key can have, as `<block type with aws_>.<attribute>`.
+   * The plan JSON lists the references of the whole attribute and not their keys.
    */
-  readonly unplaced?: RegExp;
+  readonly unplaced?: Unplaced;
   /** An attribute that says the far end better: the rule holds when it names none. */
   readonly unless?: string;
   /** The value that an attribute has when the rule holds. */
   readonly when?: readonly [attribute: string, value: string];
+}
+
+export interface Unplaced {
+  /** Matches the references that the key can have, as `<block type with aws_>.<attribute>`. */
+  readonly names: RegExp;
+  /** The key can also have the ARN of a target as text, which the plan JSON does not list. */
+  readonly literal?: true;
 }
 
 type Ends = readonly string[];
@@ -220,7 +226,7 @@ const REFS: readonly RelationRule[] = [
     from: ["agent_id"],
   }),
   ref("bedrockagent_agent", "invoke", ["prompt_override_configuration.override_lambda"], {
-    unplaced: /^aws_lambda_(?:function|alias|version)\./,
+    unplaced: { names: /^aws_lambda_(?:function|alias|version)\./, literal: true },
   }),
   ref("kinesis_firehose_delivery_stream", "invoke", [
     "extended_s3_configuration.processing_configuration.processors.parameters.parameter_value",
@@ -383,7 +389,7 @@ const REFS: readonly RelationRule[] = [
 ];
 
 /** A security group, or an attribute that names one, such as `cluster_security_group_id` of an EKS cluster. */
-const SECURITY_GROUP = /security_group/;
+const SECURITY_GROUP: Unplaced = { names: /security_group/ };
 
 const SECURITY_GROUPS: readonly RelationRule[] = [
   {

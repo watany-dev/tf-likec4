@@ -120,6 +120,67 @@ function applied(input: PlanInput): PlanInput {
   };
 }
 
+/**
+ * An agent whose `override_lambda` is written in one of several ways, beside a template that refers to a
+ * bucket or not, and the values that Terraform plans for it before and after it is applied.
+ */
+const agentOf = () => {
+  const ARN = "arn:aws:lambda:ap-northeast-1:123456789012:function:parser";
+  const OTHER = "arn:aws:ssm:ap-northeast-1:123456789012:parameter/p";
+  // Terraform leaves out a key whose value it does not know yet.
+  const WAYS: Readonly<Record<string, readonly [before: JsonObject, after: JsonObject]>> = {
+    null: [{ override_lambda: null }, { override_lambda: null }],
+    [`"${ARN}"`]: [{ override_lambda: ARN }, { override_lambda: ARN }],
+    "aws_lambda_function.parser.arn": [{}, { override_lambda: ARN }],
+    "var.fn": [{ override_lambda: ARN }, { override_lambda: ARN }],
+    "local.fn": [{ override_lambda: ARN }, { override_lambda: ARN }],
+    "aws_ssm_parameter.p.arn": [{}, { override_lambda: OTHER }],
+  };
+  return fc
+    .record({ override: fc.constantFrom(...Object.keys(WAYS)), hasBucket: fc.boolean() })
+    .map(({ override, hasBucket }) => {
+      const template = hasBucket ? "See ${aws_s3_bucket.prompts.id}" : "x";
+      const text = `variable "fn" {
+}
+locals {
+  fn = "${ARN}"
+}
+resource "aws_lambda_function" "parser" {
+  function_name = "parser"
+}
+resource "aws_ssm_parameter" "p" {
+}
+resource "aws_s3_bucket" "prompts" {
+}
+resource "aws_bedrockagent_agent" "a" {
+  prompt_override_configuration = [{
+    override_lambda = ${override}
+    prompt_configurations = [{ base_prompt_template = "${template}" }]
+  }]
+}
+`;
+      const [before, after] = must(WAYS[override]);
+      const plan = (own: JsonObject, configuration: JsonObject, planOnly: boolean) =>
+        planOf({
+          modules: { "": text },
+          variables: { fn: ARN },
+          planOnly,
+          values: {
+            "aws_bedrockagent_agent.a": {
+              prompt_override_configuration: [{ ...own, prompt_configurations: [configuration] }],
+            },
+          },
+        });
+      return {
+        override,
+        before: (planOnly: boolean) =>
+          plan(before, hasBucket ? {} : { base_prompt_template: "x" }, planOnly),
+        after: (planOnly: boolean) =>
+          applied(plan(after, { base_prompt_template: hasBucket ? "See prompts" : "x" }, planOnly)),
+      };
+    });
+};
+
 describe("the diagram of an app", () => {
   it("INV-1: is the same bytes for every order of the plan's JSON and of the .tf files", () => {
     fc.assert(
@@ -263,6 +324,14 @@ describe("the diagram of an app", () => {
       fc.property(appOf(), styleOf(), fc.boolean(), (app, style, planOnly) => {
         const input = inputOf(app, style, { planOnly });
         expect(generate([applied(input)])).toEqual(generate([input]));
+      }),
+    );
+  });
+
+  it("INV-7: is the same before and after an agent is applied, however its function is written", () => {
+    fc.assert(
+      fc.property(agentOf(), fc.boolean(), ({ before, after }, planOnly) => {
+        expect(generate([after(planOnly)])).toEqual(generate([before(planOnly)]));
       }),
     );
   });
@@ -653,6 +722,22 @@ describe("the diagram of an app", () => {
                 ),
               ),
             );
+      }),
+    );
+  });
+
+  it("INV-15: from the plan alone has the function of an agent less surely, or asks for the .tf files", () => {
+    fc.assert(
+      fc.property(agentOf(), ({ override, before }) => {
+        const invokes = (model: string) =>
+          relationsOf(model).filter(({ kind }) => kind === "invoke");
+        const full = invokes(generate([before(false)]).model);
+        const { model, warnings } = generate([before(true)]);
+        const alone = invokes(model);
+        expect(alone.map(({ confidence }) => confidence)).toEqual(alone.map(() => "medium"));
+        if (full.length > 0 && alone.length === 0)
+          expect(warnings).toEqual([expect.stringContaining("with --source.")]);
+        if (override === "null") expect(warnings).toEqual([]);
       }),
     );
   });

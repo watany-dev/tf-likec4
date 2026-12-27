@@ -1,8 +1,8 @@
 import { compare } from "./compare.js";
 import { Evaluator } from "./evaluate.js";
 import type { BlockInstance } from "./evaluate.js";
-import type { ResourcePath } from "./ir.js";
-import { resourcePath } from "./ir.js";
+import type { Json, ResourcePath } from "./ir.js";
+import { isJsonObject, resourcePath } from "./ir.js";
 import { logWriters } from "./log-writers.js";
 import type { LogWriters } from "./log-writers.js";
 import { nameAttributeOf, NameLookup } from "./names.js";
@@ -10,6 +10,7 @@ import type { Notes } from "./notes.js";
 import { expressionsIn } from "./plan.js";
 import type { ConfigBlock, Plan } from "./plan.js";
 import { matchesAny, roleOf } from "./registry.js";
+import type { Unplaced } from "./relation-rules.js";
 import { textsIn } from "./source.js";
 import type { Mention, Value } from "./value.js";
 import {
@@ -39,6 +40,18 @@ const isAws = ({ type }: ConfigBlock) => type.startsWith("aws_");
 /** Providers whose resources are values for others, and nothing that runs. */
 const HELPERS =
   /^(?:random|null|time|tls|local|archive|terraform|external|http|cloudinit|template)_/;
+
+/**
+ * What is not known before the plan is applied, Terraform leaves out of an object, and has null for it in
+ * a list.
+ */
+function canBeSet(planned: Json | undefined, keys: readonly string[]): boolean {
+  if (Array.isArray(planned)) return planned.some((item) => item === null || canBeSet(item, keys));
+  const [key, ...rest] = keys;
+  return key !== undefined && isJsonObject(planned)
+    ? canBeSet(planned[key], rest)
+    : planned !== null;
+}
 
 const sum = (count: Map<string, number>, key: string) => count.set(key, (count.get(key) ?? 0) + 1);
 
@@ -173,22 +186,36 @@ export class Graph {
   /**
    * What the attributes of an instance may name, where the plan JSON lists the references of an
    * attribute around them and not their keys: those that `names` matches, as `<block type>.<attribute>`.
-   * None is certain. Warns of each local, as `at` does.
+   * None is certain. Warns of each local, as `at` does, and of a `literal` key that can be set and that
+   * none of the references tells.
    */
   unplaced(
     instance: BlockInstance,
     attributes: readonly string[],
-    names: RegExp,
+    { names, literal }: Unplaced,
   ): readonly Target[] {
-    return attributes
-      .flatMap((path) => unplacedAt(this.body(instance), path))
-      .flatMap(([attribute, value]) => {
+    return attributes.flatMap((path) => {
+      const found = unplacedAt(this.body(instance), path).map(([attribute, value]) => {
         this.warnOfLocals(instance.block, attribute, value);
-        return mentionsOf(value)
-          .refs.filter(({ ref }) => names.test([ref.block.type, ...ref.path].join(".")))
+        const { refs, locals } = mentionsOf(value);
+        const named = refs.filter(({ ref }) => names.test([ref.block.type, ...ref.path].join(".")));
+        const targets = named
           .flatMap((mention) => this.instancesOf(mention))
           .map((target) => ({ ...target, certain: false, attribute }));
+        return { targets, isTold: named.length > 0 || locals.size > 0 };
       });
+      if (
+        literal === true &&
+        found.length > 0 &&
+        !found.some(({ isTold }) => isTold) &&
+        canBeSet(instance.values, path.split("."))
+      )
+        this.notes.warn(
+          `${this.notes.nameOf(instance.block)}: the plan does not tell what ${path} names; a ` +
+            "relation through it may be missing. Pass the directory of the .tf files with --source.",
+        );
+      return found.flatMap(({ targets }) => targets);
+    });
   }
 
   warnOfLocals(block: ConfigBlock, attribute: string, value: Value): void {

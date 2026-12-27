@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import type { Json } from "../src/core/ir.js";
 import { generate } from "./output-contract.js";
 import { arrows, elementsOf, planOf } from "./plans.js";
 import { resources, tell } from "./relate.js";
@@ -735,6 +736,125 @@ describe("what the plan alone names in an attribute without its key", () => {
       "bedrockagentAgentA invoke lambdaFunctionParser (ref, medium)",
     ]);
     expect(told.evidence).toEqual([["aws_bedrockagent_agent.a: prompt_override_configuration"]]);
+    expect(told.warnings).toEqual([]);
+  });
+
+  describe("the function of an agent, which can be written as an ARN that the plan does not list", () => {
+    const ARN = "arn:aws:lambda:ap-northeast-1:123456789012:function:parser";
+    const WARNING =
+      "aws_bedrockagent_agent.a: the plan does not tell what " +
+      "prompt_override_configuration.override_lambda names; a relation through it may be missing. " +
+      "Pass the directory of the .tf files with --source.";
+    const agent = (override: string) =>
+      `variable "fn" {}
+locals {
+  fn = "${ARN}"
+}
+${resources({
+  "lambda_function.parser": 'function_name = "parser"',
+  "ssm_parameter.p": "",
+  "s3_bucket.prompts": "",
+  "bedrockagent_agent.a": `prompt_override_configuration = [{
+    override_lambda = ${override}
+    prompt_configurations = [{ base_prompt_template = "See \${aws_s3_bucket.prompts.id}" }]
+  }]`,
+})}`;
+    const planned = (override: string, value?: Json) =>
+      tell({
+        modules: { "": agent(override) },
+        planOnly: true,
+        variables: { fn: ARN },
+        values:
+          value === undefined
+            ? {}
+            : { "aws_bedrockagent_agent.a": { prompt_override_configuration: value } },
+      });
+    const REST = { prompt_configurations: [{}] };
+
+    it("is a warning, and a relation where the .tf files have the ARN", () => {
+      const full = tell(agent(`"${ARN}"`));
+      expect(full.relations).toEqual([
+        "bedrockagentAgentA invoke lambdaFunctionParser (ref, medium)",
+      ]);
+      expect(full.warnings).toEqual([]);
+      const told = planned(`"${ARN}"`, [{ override_lambda: ARN, ...REST }]);
+      expect(told.relations).toEqual([]);
+      expect(told.warnings).toEqual([WARNING]);
+    });
+
+    it.each<readonly [string, string, Json | undefined]>([
+      ["a variable has it", "var.fn", [{ override_lambda: ARN, ...REST }]],
+      ["the plan leaves out the key", "aws_ssm_parameter.p.arn", [REST]],
+      ["the plan leaves out the attribute", "aws_ssm_parameter.p.arn", undefined],
+      // Terraform writes null for an item that is not known yet.
+      ["the plan does not have the item yet", "aws_ssm_parameter.p.arn", [null]],
+      [
+        "one of two items has it",
+        `"${ARN}"`,
+        [{ override_lambda: null }, { override_lambda: ARN }],
+      ],
+    ])("is the same warning where %s", (_, override, value) => {
+      const told = planned(override, value);
+      expect(told.relations).toEqual([]);
+      expect(told.warnings).toEqual([WARNING]);
+    });
+
+    it.each<readonly [string, string, Json]>([
+      ["the key is null", "null", [{ override_lambda: null, ...REST }]],
+      ["the attribute is null", "null", null],
+      ["the list is empty", "null", []],
+    ])("is no warning where %s", (_, override, value) => {
+      const told = planned(override, value);
+      expect(told.relations).toEqual([]);
+      expect(told.warnings).toEqual([]);
+    });
+
+    it("is no warning where the plan lists a function, drawn or not", () => {
+      const told = planned("aws_lambda_function.parser.arn", [REST]);
+      expect(told.relations).toEqual([
+        "bedrockagentAgentA invoke lambdaFunctionParser (ref, medium)",
+      ]);
+      expect(told.warnings).toEqual([]);
+      const outside = tell({
+        modules: {
+          "": `${agent("data.aws_lambda_function.other.arn")}data "aws_lambda_function" "other" {
+  function_name = "other"
+}
+`,
+        },
+        planOnly: true,
+        values: { "aws_bedrockagent_agent.a": { prompt_override_configuration: [REST] } },
+      });
+      expect(outside.relations).toEqual([]);
+      expect(outside.warnings).toEqual([]);
+    });
+
+    it("is only the warning of a local where it is one", () => {
+      const told = planned("local.fn", [{ override_lambda: ARN, ...REST }]);
+      expect(told.relations).toEqual([]);
+      expect(told.warnings).toEqual([
+        "aws_bedrockagent_agent.a: prompt_override_configuration refers to local.fn, which the plan " +
+          "does not describe; relations through it are missing. Pass the directory of the .tf files " +
+          "with --source.",
+      ]);
+    });
+  });
+
+  it("a literal id of a group is no warning, since no plan has what it names", () => {
+    const text = resources({
+      "instance.host": "",
+      "security_group.db": `ingress {
+    ${RULE}
+    description = aws_instance.host.id
+    security_groups = ["sg-0123"]
+  }`,
+    });
+    const told = tell({
+      modules: { "": text },
+      planOnly: true,
+      values: { "aws_security_group.db": { ingress: [{ security_groups: ["sg-0123"] }] } },
+    });
+    expect(told.relations).toEqual([]);
     expect(told.warnings).toEqual([]);
   });
 
