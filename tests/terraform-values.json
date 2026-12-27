@@ -655,6 +655,12 @@
     "b-x"
   ],
   "substr(\"orders\", -3, 2)": "er",
+  "substr(\"abc\", -5, 2)": "ab",
+  "substr(\"007\", -8, 5)": "007",
+  "substr(\"abc\", -5, -1)": "abc",
+  "substr(\"abc\", -1, 0)": "c",
+  "substr(\"abc\", -5, 0)": "abc",
+  "substr(\"abc\", 5, 1)": "",
   "substr(\"e\\u0301xy\", 1, 1)": "x",
   "substr(\"orders\", 2, -1)": "ders",
   "substr(\"orders\", 2, 100)": "ders",
