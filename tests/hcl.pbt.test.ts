@@ -35,7 +35,10 @@ function stringEnd(text: string, start: number): number {
   return at + 1;
 }
 
-/** An expression with a text of `blanks` after each comma and bracket that is in no string. */
+/**
+ * An expression with a text of `blanks` after each comma and bracket that is in no string, and a
+ * comment before each `=`.
+ */
 function spaced(expression: string, blanks: readonly string[]): string {
   let result = "";
   let next = 0;
@@ -47,6 +50,7 @@ function spaced(expression: string, blanks: readonly string[]): string {
       at = end;
       continue;
     }
+    if (expression.startsWith(" = ", at)) result += "/* = */";
     result += char;
     at++;
     if ("([,".includes(char)) result += blanks[next++ % blanks.length] ?? "";
