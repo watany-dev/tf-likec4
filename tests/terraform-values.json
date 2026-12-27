@@ -943,6 +943,7 @@
   "upper(local.text)": "SHOP.ORDERS",
   "title(\"hello world\")": "Hello World",
   "trimspace(\"  a b  \")": "a b",
+  "trimspace(\"a b\")": "a b",
   "trimspace(\"\\u0085\\u00a0a\\u3000\\u0085\")": "a",
   "trimspace(\"\\ufeffa\\ufeff\")": "﻿a﻿",
   "trimspace(\" \\t \")": "",
