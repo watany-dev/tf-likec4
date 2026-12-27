@@ -16,7 +16,7 @@
 | INV-3  | 要素と module の ID は重複しない。2つのものが同じ ID になる入力（`rename` を含む）は、両方のアドレスを示す `InputError` で止め、連番を付けない。                                                | generator.pbt.test.ts、config.pbt.test.ts、emit.test.ts |
 | INV-4  | 出力に、12桁続く数字（account ID）、改行以外の制御文字、CR、作業ディレクトリなどの絶対パスがない。                                                                                              | generator.pbt.test.ts                                   |
 | INV-5  | すべての関係が via・confidence・evidence を持ち、根拠は plan にあるブロックのアドレスで始まる。両端は出力にある要素。                                                                           | generator.pbt.test.ts                                   |
-| INV-6  | plan と設定にある値（変数、パスワード、環境変数の値、タグなど）を `model.c4` にも警告にも出さない。出すのはアドレス・属性名・IAM アクション・リージョン・設定に書いた ARN だけ。                | generator.pbt.test.ts                                   |
+| INV-6  | plan と設定にある値（変数、パスワード、環境変数など）を `model.c4` にも警告（`--verbose` も）にも出さない。出すのはアドレス・属性名・IAM アクション・リージョン・設定に書いた ARN だけ。        | generator.pbt.test.ts                                   |
 | INV-7  | 同じ構成なら、適用前の plan と適用後の plan から同じバイト列を出す。`.tf` があってもなくても成り立つ。形式モデルでは、main を適用しただけでは `check` が失敗しない。                            | generator.pbt.test.ts、formal/src/deployment.ts         |
 | INV-8  | `count`・`for_each` のインスタンスの数とキーは出力に影響せず、キーは出力に現れない。                                                                                                            | generator.pbt.test.ts                                   |
 | INV-9  | 関係は事実どおり。IAM は使う側 → 対象、イベントソースは出す側 → 受け取る側、統合は振り分ける側 → 振り分け先を向き、事実にない関係を high で出さない。                                           | generator.pbt.test.ts                                   |

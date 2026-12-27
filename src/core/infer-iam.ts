@@ -240,7 +240,13 @@ export function inferIam(inference: Inference, events: readonly Edge[]): readonl
         }
         const targets = graph.targets(resource, "");
         if (targets.length === 0 && text !== undefined)
-          notes.unlist("outside", `${address}: ${text} for ${allowed} is in no plan.`);
+          notes.unlist(
+            "outside",
+            graph.isWrittenArn(text)
+              ? `${address}: ${text} for ${allowed} is in no plan.`
+              : `${address}: a resource for ${allowed} is in no plan; its value is not shown.`,
+            `${address}: ${text} for ${allowed}`,
+          );
         for (const target of targets)
           for (const to of inference.boxesOf(target.instance))
             for (const from of actors) {
