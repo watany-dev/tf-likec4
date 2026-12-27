@@ -97,6 +97,56 @@ describe("placeInVpcs", () => {
     ).toEqual(["db: v isolated", "t: v -"]);
   });
 
+  it("puts a VPC in itself, and in it what names it in a block or is in the account's default one", () => {
+    const { graphs, boxes } = graphsOf(resources({ "vpc.v": "" }));
+    expect([...placeInVpcs(graphs, boxes)]).toEqual([
+      ["terraform/aws_vpc.v", { vpc: "terraform/aws_vpc.v", tier: undefined }],
+    ]);
+    expect(
+      placed({
+        "vpc.v": "",
+        "default_vpc.d": "",
+        "subnet.d": "vpc_id = aws_default_vpc.d.id",
+        "codebuild_project.p": 'vpc_config {\n vpc_id = aws_vpc.v.id\n subnets = ["subnet-1"]\n }',
+        "lambda_function.f": inSubnets("d"),
+        // Those that may reach it are not in it.
+        "redshift_endpoint_authorization.a": "vpc_ids = [aws_vpc.v.id]",
+      }),
+    ).toEqual(["f: d isolated", "p: v -"]);
+  });
+
+  it("takes a default route of IPv6 alone as one", () => {
+    const route = `route_table_id = aws_route_table.app.id
+  destination_ipv6_cidr_block = "::/0"
+  egress_only_gateway_id = "eigw-1"`;
+    expect(
+      placed({ ...NETWORK, "route.app": route, "lambda_function.app": inSubnets("app") }),
+    ).toEqual(["app: v private"]);
+  });
+
+  it("leaves a file system in its VPC when an access point of its volume takes requests from another", () => {
+    const accessPoint = (volume: string) => `ontap_configuration {
+    volume_id = ${volume}
+  }
+  s3_access_point {
+    vpc_configuration {
+      vpc_id = aws_vpc.w.id
+    }
+  }`;
+    expect(
+      placed({
+        ...NETWORK,
+        "vpc.w": "",
+        "fsx_ontap_file_system.fs": "subnet_ids = [aws_subnet.data.id]",
+        "fsx_ontap_storage_virtual_machine.svm": "file_system_id = aws_fsx_ontap_file_system.fs.id",
+        "fsx_ontap_volume.v":
+          "storage_virtual_machine_id = aws_fsx_ontap_storage_virtual_machine.svm.id",
+        "fsx_s3_access_point_attachment.in": accessPoint("aws_fsx_ontap_volume.v.id"),
+        "fsx_s3_access_point_attachment.out": accessPoint('"fsvol-0123456789abcdef0"'),
+      }),
+    ).toEqual(["fs: v isolated"]);
+  });
+
   it("puts what an ECS target runs in the subnets, and not the rule", () => {
     expect(
       placed({

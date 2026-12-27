@@ -95,6 +95,24 @@ resource "aws_bedrockagent_agent" "assistant" {
   agent_resource_role_arn = aws_iam_role.this["bedrock"].arn
   foundation_model        = "anthropic.claude-sonnet-4-5-20250929-v1:0"
   instruction             = "Answer questions about the documents of the customer, and say so when they have no answer."
+
+  prompt_override_configuration = [{
+    override_lambda = aws_lambda_function.parser.arn
+    prompt_configurations = [{
+      base_prompt_template = "$instruction$ $question$ $agent_scratchpad$"
+      inference_configuration = [{
+        max_length     = 2048
+        stop_sequences = ["</answer>"]
+        temperature    = 0
+        top_k          = 250
+        top_p          = 1
+      }]
+      parser_mode          = "OVERRIDDEN"
+      prompt_creation_mode = "OVERRIDDEN"
+      prompt_state         = "ENABLED"
+      prompt_type          = "ORCHESTRATION"
+    }]
+  }]
 }
 
 resource "aws_bedrockagent_agent_knowledge_base_association" "documents" {
@@ -125,6 +143,19 @@ resource "aws_bedrockagent_agent_action_group" "orders" {
 resource "aws_lambda_function" "orders" {
   function_name = "assistant-orders"
   role          = aws_iam_role.this["lambda"].arn
+  runtime       = "python3.14"
+  handler       = "index.handler"
+  filename      = "function.zip"
+}
+
+resource "aws_iam_role" "parser" {
+  name               = "assistant-parser"
+  assume_role_policy = data.aws_iam_policy_document.assume["lambda"].json
+}
+
+resource "aws_lambda_function" "parser" {
+  function_name = "assistant-parser"
+  role          = aws_iam_role.parser.arn
   runtime       = "python3.14"
   handler       = "index.handler"
   filename      = "function.zip"

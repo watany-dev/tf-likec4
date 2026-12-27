@@ -175,6 +175,136 @@ describe("parts of an FSx file system", () => {
     ]);
     expect(relations).toEqual(["fsxOntapStorageVirtualMachineS uses ssmParameterId (ref, high)"]);
   });
+
+  const VOLUME = "fsx_ontap_volume";
+  const volume = {
+    [`${VOLUME}.v`]: `storage_virtual_machine_id = aws_${SVM}.s.id`,
+  };
+
+  it("are in its box through each other", () => {
+    expect(
+      boxesOf({
+        ...FS,
+        [`${SVM}.s`]: "file_system_id = aws_fsx_ontap_file_system.a.id",
+        ...volume,
+      }),
+    ).toEqual([`fsxOntapFileSystemA: fsx_ontap_file_system, ${SVM}, ${VOLUME}`, apart[1]]);
+  });
+
+  it("are in the box of the part that stands alone, when the file system is in no plan", () => {
+    const blocks = { ...FS, [`${SVM}.s`]: 'file_system_id = "fs-0123456789abcdef0"', ...volume };
+    expect(boxesOf(blocks)).toEqual([...apart.slice(0, 2), `${apart[2]}, ${VOLUME}`]);
+    const { relations, warnings, unlisted } = tell(resources(blocks));
+    expect([relations, warnings, unlisted]).toEqual([[], [], []]);
+  });
+
+  it("are a box of their own when the part that they belong to is in no plan", () => {
+    const blocks = {
+      ...FS,
+      [`${VOLUME}.v`]: 'storage_virtual_machine_id = "svm-0123456789abcdef0"',
+    };
+    expect(boxesOf(blocks)).toEqual([...apart.slice(0, 2), `fsxOntapVolumeV: ${VOLUME}`]);
+    const { relations, warnings, unlisted } = tell(resources(blocks));
+    expect([relations, warnings, unlisted]).toEqual([[], [], []]);
+  });
+});
+
+describe("volumes of an FSx for OpenZFS file system and their access points", () => {
+  const VOLUME = "fsx_openzfs_volume";
+  const POINT = "fsx_s3_access_point_attachment";
+  const under = (id: string) => `parent_volume_id = ${id}`;
+  const on = (id: string) => `openzfs_configuration {\n volume_id = ${id}\n }`;
+  const NESTED = {
+    "fsx_openzfs_file_system.fs": "",
+    [`${VOLUME}.home`]: under("aws_fsx_openzfs_file_system.fs.root_volume_id"),
+    [`${VOLUME}.users`]: under(`aws_${VOLUME}.home.id`),
+    [`${VOLUME}.alice`]: under(`aws_${VOLUME}.users.id`),
+    [`${POINT}.alice`]: on(`aws_${VOLUME}.alice.id`),
+  };
+
+  it("are in its box at every depth under the root volume", () => {
+    expect(boxesOf(NESTED)).toEqual([
+      `fsxOpenzfsFileSystemFs: fsx_openzfs_file_system, ${VOLUME}, ${POINT}`,
+    ]);
+    expect(tell(resources(NESTED)).relations).toEqual([]);
+  });
+
+  it("are in its box when the access point is on the root volume", () => {
+    expect(
+      boxesOf({
+        "fsx_openzfs_file_system.fs": "",
+        [`${POINT}.root`]: on("aws_fsx_openzfs_file_system.fs.root_volume_id"),
+      }),
+    ).toEqual([`fsxOpenzfsFileSystemFs: fsx_openzfs_file_system, ${POINT}`]);
+  });
+
+  it("are in the box of the first volume whose parent is in no plan", () => {
+    const blocks = { ...NESTED, [`${VOLUME}.home`]: under('"fsvol-0123456789abcdef0"') };
+    expect(boxesOf(blocks)).toEqual([
+      "fsxOpenzfsFileSystemFs: fsx_openzfs_file_system",
+      `fsxOpenzfsVolumeHome: ${VOLUME}, ${POINT}`,
+    ]);
+    const { relations, warnings, unlisted } = tell(resources(blocks));
+    expect([relations, warnings, unlisted]).toEqual([[], [], []]);
+  });
+
+  it("have an access point in the box of a volume without a parent, as in issue 76", () => {
+    expect(
+      boxesOf({ [`${VOLUME}.data`]: "", [`${POINT}.ap`]: on(`aws_${VOLUME}.data.id`) }),
+    ).toEqual([`fsxOpenzfsVolumeData: ${VOLUME}, ${POINT}`]);
+  });
+});
+
+describe("an S3 access point of an FSx for ONTAP volume", () => {
+  const accessPoint = (volume: string) => `ontap_configuration {\n volume_id = ${volume}\n }`;
+  const AP = "fsx_s3_access_point_attachment.ap";
+
+  it("is in the box of the volume", () => {
+    expect(
+      boxesOf({
+        "fsx_ontap_volume.data": "",
+        [AP]: accessPoint("aws_fsx_ontap_volume.data.id"),
+      }),
+    ).toEqual(["fsxOntapVolumeData: fsx_ontap_volume, fsx_s3_access_point_attachment"]);
+  });
+
+  it("is in the box of the volume that it takes from for_each", () => {
+    expect(
+      boxesOf({
+        "fsx_ontap_volume.data": 'for_each = toset(["a", "b"])',
+        [AP]: `for_each = aws_fsx_ontap_volume.data\n${accessPoint("each.value.id")}`,
+      }),
+    ).toEqual(["fsxOntapVolumeData: fsx_ontap_volume, fsx_s3_access_point_attachment"]);
+  });
+
+  it("is a box of its own when the volume is in no plan", () => {
+    const { model, warnings, unlisted } = tell(
+      resources({
+        "fsx_ontap_volume.data": "",
+        [AP]: accessPoint('"fsvol-0123456789abcdef0"'),
+      }),
+    );
+    expect(elementsOf(model).map(({ id }) => id)).toEqual([
+      "fsxOntapVolumeData",
+      "fsxS3AccessPointAttachmentAp",
+    ]);
+    expect([warnings, unlisted]).toEqual([[], []]);
+  });
+
+  it("is a box that uses each volume that it can be of", () => {
+    const { model, relations } = tell(
+      `variable "first" {\n}\n${resources({
+        "fsx_ontap_volume.a": "",
+        "fsx_ontap_volume.b": "",
+        [AP]: accessPoint("var.first ? aws_fsx_ontap_volume.a.id : aws_fsx_ontap_volume.b.id"),
+      })}`,
+    );
+    expect(elementsOf(model)).toHaveLength(3);
+    expect(relations).toEqual([
+      "fsxS3AccessPointAttachmentAp uses fsxOntapVolumeA (ref, medium)",
+      "fsxS3AccessPointAttachmentAp uses fsxOntapVolumeB (ref, medium)",
+    ]);
+  });
 });
 
 describe("shared settings", () => {

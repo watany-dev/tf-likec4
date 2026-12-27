@@ -174,7 +174,17 @@ model {
       icon aws:fsx
       metadata {
         tfAddress 'aws_fsx_ontap_file_system.documents'
-        tfTypes 'aws_fsx_ontap_file_system, aws_fsx_ontap_storage_virtual_machine'
+        tfTypes 'aws_fsx_ontap_file_system, aws_fsx_ontap_storage_virtual_machine, aws_fsx_ontap_volume, aws_fsx_s3_access_point_attachment'
+      }
+    }
+
+    fsxOpenzfsFileSystemHome = filesystem 'home' {
+      #generated
+      description 'aws_fsx_openzfs_file_system.home'
+      icon aws:fsx
+      metadata {
+        tfAddress 'aws_fsx_openzfs_file_system.home'
+        tfTypes 'aws_fsx_openzfs_file_system, aws_fsx_openzfs_volume, aws_fsx_s3_access_point_attachment'
       }
     }
 
@@ -352,6 +362,13 @@ model {
         evidence 'aws_fsx_ontap_file_system.documents: security_group_ids'
       }
     }
+    fsxOpenzfsFileSystemHome -[uses]-> securityGroupData {
+      metadata {
+        via 'ref'
+        confidence 'high'
+        evidence 'aws_fsx_openzfs_file_system.home: security_group_ids'
+      }
+    }
     lambdaFunctionRotate -[uses]-> dbProxyAurora {
       metadata {
         via 'env'
@@ -458,6 +475,7 @@ deployment {
         instanceOf terraform.efsFileSystemShared
         instanceOf terraform.elasticacheReplicationGroupSessions
         instanceOf terraform.fsxOntapFileSystemDocuments
+        instanceOf terraform.fsxOpenzfsFileSystemHome
         instanceOf terraform.kmsKeyData
         instanceOf terraform.lambdaFunctionRotate
         instanceOf terraform.opensearchDomainProducts
@@ -492,6 +510,7 @@ views {
             terraform.efsFileSystemShared,
             terraform.elasticacheReplicationGroupSessions,
             terraform.fsxOntapFileSystemDocuments,
+            terraform.fsxOpenzfsFileSystemHome,
             terraform.lambdaFunctionRotate,
             terraform.opensearchDomainProducts,
             terraform.rdsClusterAurora
@@ -502,6 +521,7 @@ views {
     exclude terraform
     exclude terraform.* where kind is key
     rank sink {
+      terraform.fsxOpenzfsFileSystemHome,
       terraform.lambdaFunctionRotate,
       terraform.rdsClusterAurora,
       terraform.secretsmanagerSecretAurora

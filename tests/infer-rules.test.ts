@@ -111,6 +111,26 @@ describe("rules that name both ends in one block", () => {
       ],
     ],
     [
+      "an event API with a user pool among its ways to sign in",
+      {
+        "cognito_user_pool.users": 'name = "users"',
+        "appsync_api.events": `name = "events"
+  event_config {
+    auth_provider {
+      auth_type = "API_KEY"
+    }
+    auth_provider {
+      auth_type = "AMAZON_COGNITO_USER_POOLS"
+      cognito_config {
+        user_pool_id = aws_cognito_user_pool.users.id
+        aws_region = "ap-northeast-1"
+      }
+    }
+  }`,
+      },
+      ["appsyncApiEvents uses cognitoUserPoolUsers (ref, high)"],
+    ],
+    [
       "an alarm, what it is on and what it tells",
       {
         "sqs_queue.dead": 'name = "dead"',
@@ -162,6 +182,20 @@ describe("rules that name both ends in one block", () => {
       ],
     ],
     [
+      "an agent with the function that parses the output of its model",
+      {
+        "lambda_function.parser": "",
+        "lambda_function.named": "",
+        "bedrockagent_agent.a": `prompt_override_configuration = [{
+    override_lambda = aws_lambda_function.parser.arn
+    prompt_configurations = [{
+      base_prompt_template = "Ask \${aws_lambda_function.named.function_name}"
+    }]
+  }]`,
+      },
+      ["bedrockagentAgentA invoke lambdaFunctionParser (ref, high)"],
+    ],
+    [
       "a distribution with a bucket, a certificate and a firewall",
       {
         "s3_bucket.site": "",
@@ -180,6 +214,19 @@ describe("rules that name both ends in one block", () => {
         "cloudfrontDistributionD route s3BucketSite (integration, high)",
         "cloudfrontDistributionD uses wafv2WebAclW (ref, high)",
       ],
+    ],
+    [
+      "a search index and the user pool whose keys prove its users' tokens",
+      {
+        "cognito_user_pool.users": 'name = "users"',
+        "kendra_index.docs": `user_token_configurations {
+    jwt_token_type_configuration {
+      key_location = "URL"
+      url = "https://\${aws_cognito_user_pool.users.endpoint}/.well-known/jwks.json"
+    }
+  }`,
+      },
+      ["kendraIndexDocs uses cognitoUserPoolUsers (ref, high)"],
     ],
     [
       "Service Catalog products in a portfolio",
@@ -228,6 +275,121 @@ describe("parts of an FSx file system", () => {
         "fsxOntapStorageVirtualMachineSvm uses fsxOntapFileSystemB (ref, medium)",
       ],
     });
+  });
+
+  const volumeOfEither = (one: string, other: string) => {
+    const SVM = "fsx_ontap_storage_virtual_machine";
+    const { model, relations } = tell(
+      `variable "first" {\n}\n${resources({
+        ...FS,
+        [`${SVM}.one`]: `file_system_id = ${one}`,
+        [`${SVM}.other`]: `file_system_id = ${other}`,
+        "fsx_ontap_volume.data": `storage_virtual_machine_id = var.first ? aws_${SVM}.one.id : aws_${SVM}.other.id`,
+      })}`,
+    );
+    return { boxes: elementsOf(model).map(({ id: box }) => box), relations };
+  };
+
+  it("use each box that the part that may be theirs is in", () => {
+    expect(volumeOfEither("aws_fsx_ontap_file_system.a.id", '"fs-0123456789abcdef0"')).toEqual({
+      boxes: [
+        "fsxOntapFileSystemA",
+        "fsxOntapFileSystemB",
+        "fsxOntapStorageVirtualMachineOther",
+        "fsxOntapVolumeData",
+      ],
+      relations: [
+        "fsxOntapVolumeData uses fsxOntapFileSystemA (ref, medium)",
+        "fsxOntapVolumeData uses fsxOntapStorageVirtualMachineOther (ref, medium)",
+      ],
+    });
+  });
+
+  it("are in the one box that all the parts that may be theirs are in", () => {
+    const a = "aws_fsx_ontap_file_system.a.id";
+    expect(volumeOfEither(a, a)).toEqual({
+      boxes: ["fsxOntapFileSystemA", "fsxOntapFileSystemB"],
+      relations: [],
+    });
+  });
+});
+
+describe("volumes of FSx for OpenZFS file systems and their access points", () => {
+  const FS = { "fsx_openzfs_file_system.a": "", "fsx_openzfs_file_system.b": "" };
+  const either =
+    "var.first ? aws_fsx_openzfs_file_system.a.root_volume_id : aws_fsx_openzfs_file_system.b.root_volume_id";
+  const told = (blocks: Readonly<Record<string, string>>) => {
+    const { model, relations } = tell(`variable "first" {\n}\n${resources({ ...FS, ...blocks })}`);
+    return { boxes: elementsOf(model).map(({ id }) => id), relations };
+  };
+
+  it("use each file system that may be a volume's, and its access point is in its box", () => {
+    expect(
+      told({
+        "fsx_openzfs_volume.data": `parent_volume_id = ${either}`,
+        "fsx_s3_access_point_attachment.ap":
+          "openzfs_configuration {\n volume_id = aws_fsx_openzfs_volume.data.id\n }",
+      }),
+    ).toEqual({
+      boxes: ["fsxOpenzfsFileSystemA", "fsxOpenzfsFileSystemB", "fsxOpenzfsVolumeData"],
+      relations: [
+        "fsxOpenzfsVolumeData uses fsxOpenzfsFileSystemA (ref, medium)",
+        "fsxOpenzfsVolumeData uses fsxOpenzfsFileSystemB (ref, medium)",
+      ],
+    });
+  });
+
+  it("use the box of each volume that may be an access point's", () => {
+    expect(
+      told({
+        "fsx_openzfs_volume.x": "parent_volume_id = aws_fsx_openzfs_file_system.a.root_volume_id",
+        "fsx_openzfs_volume.y": 'parent_volume_id = "fsvol-0"',
+        "fsx_s3_access_point_attachment.ap":
+          "openzfs_configuration {\n volume_id = var.first ? aws_fsx_openzfs_volume.x.id : aws_fsx_openzfs_volume.y.id\n }",
+      }),
+    ).toEqual({
+      boxes: [
+        "fsxOpenzfsFileSystemA",
+        "fsxOpenzfsFileSystemB",
+        "fsxOpenzfsVolumeY",
+        "fsxS3AccessPointAttachmentAp",
+      ],
+      relations: [
+        "fsxS3AccessPointAttachmentAp uses fsxOpenzfsFileSystemA (ref, medium)",
+        "fsxS3AccessPointAttachmentAp uses fsxOpenzfsVolumeY (ref, medium)",
+      ],
+    });
+  });
+});
+
+describe("an S3 access point of an FSx for ONTAP volume", () => {
+  const blocks = (volume: string) => ({
+    "fsx_ontap_volume.a": "",
+    "fsx_ontap_volume.b": "",
+    "fsx_s3_access_point_attachment.ap": `ontap_configuration {\n volume_id = ${volume}\n }`,
+    "lambda_function.f": "role = aws_iam_role.f.arn",
+    "iam_role.f": "",
+    "iam_role_policy.f": `role = aws_iam_role.f.id
+  policy = jsonencode({ Statement = [{
+    Effect   = "Allow"
+    Action   = "s3:GetObject"
+    Resource = "\${aws_fsx_s3_access_point_attachment.ap.s3_access_point_arn}/object/*"
+  }] })`,
+  });
+
+  it("has what reads through it read the volume, and uses nothing in its box", () => {
+    expect(tell(resources(blocks("aws_fsx_ontap_volume.a.id"))).relations).toEqual([
+      "lambdaFunctionF read fsxOntapVolumeA (iam, high)",
+    ]);
+  });
+
+  it("uses each volume that may be its own from a box of its own", () => {
+    const either = "var.first ? aws_fsx_ontap_volume.a.id : aws_fsx_ontap_volume.b.id";
+    expect(tell(`variable "first" {\n}\n${resources(blocks(either))}`).relations).toEqual([
+      "fsxS3AccessPointAttachmentAp uses fsxOntapVolumeA (ref, medium)",
+      "fsxS3AccessPointAttachmentAp uses fsxOntapVolumeB (ref, medium)",
+      "lambdaFunctionF read fsxS3AccessPointAttachmentAp (iam, high)",
+    ]);
   });
 });
 
@@ -517,5 +679,95 @@ resource "aws_sns_topic_subscription" "all" {
       "module.subscribe.aws_sns_topic_subscription.all: the plan does not tell which topic_arn goes " +
         "with which endpoint; no relation inferred. Pass the directory of the .tf files with --source.",
     ]);
+  });
+});
+
+describe("the credentials of a database instance", () => {
+  const secret = (secretString: string) =>
+    resources({
+      "secretsmanager_secret.db": 'name = "db"',
+      "secretsmanager_secret_version.db": `secret_id = aws_secretsmanager_secret.db.id
+  secret_string = ${secretString}`,
+    });
+  const SECRET = secret('jsonencode({ username = "USER-VALUE", password = var.password })');
+  const VARIABLE = 'variable "password" {\n  default = "PASSWORD-VALUE"\n}\n';
+  const FROM_VERSION = 'jsondecode(aws_secretsmanager_secret_version.db.secret_string)["password"]';
+
+  it.each<[string, string, string]>([
+    ["the password", `username = "USER-VALUE"\n  password = ${FROM_VERSION}`, "password"],
+    [
+      "the username",
+      `username = jsondecode(aws_secretsmanager_secret_version.db.secret_string).username
+  password = var.password`,
+      "username",
+    ],
+    [
+      "both",
+      `username = jsondecode(aws_secretsmanager_secret_version.db.secret_string).username
+  password = ${FROM_VERSION}`,
+      "username, password",
+    ],
+    [
+      "a secret that is only the password",
+      'username = "USER-VALUE"\n  password = aws_secretsmanager_secret_version.db.secret_string',
+      "password",
+    ],
+    [
+      "a local",
+      'username = "USER-VALUE"\n  password = local.credentials["password"]\n}\n' +
+        "locals {\n  credentials = jsondecode(aws_secretsmanager_secret_version.db.secret_string)",
+      "password",
+    ],
+  ])("use the secret that they are read from, by %s", (_, body, attributes) => {
+    const told = tell(VARIABLE + SECRET + resources({ "db_instance.main": body }));
+    expect(told.relations).toEqual(["dbInstanceMain uses secretsmanagerSecretDb (ref, high)"]);
+    expect(told.evidence).toEqual([[`aws_db_instance.main: ${attributes}`]]);
+    expect([...told.warnings, ...told.unlisted]).toEqual([]);
+    expect(told.model).not.toMatch(/USER-VALUE|PASSWORD-VALUE/);
+  });
+
+  const data = (secretId: string) =>
+    `data "aws_secretsmanager_secret_version" "db" {\n  secret_id = ${secretId}\n}\n` +
+    resources({
+      "db_instance.main":
+        'password = jsondecode(data.aws_secretsmanager_secret_version.db.secret_string)["password"]',
+    });
+
+  it.each<[string, string, readonly string[]]>([
+    [
+      "a reference",
+      "aws_secretsmanager_secret.db.id",
+      ["dbInstanceMain uses secretsmanagerSecretDb (ref, high)"],
+    ],
+    ["its name", '"db"', ["dbInstanceMain uses secretsmanagerSecretDb (ref, medium)"]],
+    ["the name of one in no plan", '"other"', []],
+  ])("use the secret of a data source by %s", (_, secretId, relations) => {
+    const told = tell(VARIABLE + SECRET + data(secretId));
+    expect(told.relations).toEqual(relations);
+    expect([...told.warnings, ...told.unlisted]).toEqual([]);
+    expect(told.model).not.toMatch(/USER-VALUE|PASSWORD-VALUE/);
+  });
+
+  it("use the secret by the plan alone", () => {
+    const text =
+      VARIABLE + SECRET + resources({ "db_instance.main": `password = ${FROM_VERSION}` });
+    expect(tell({ modules: { "": text }, planOnly: true }).relations).toEqual([
+      "dbInstanceMain uses secretsmanagerSecretDb (ref, high)",
+    ]);
+  });
+
+  it.each<[string, string]>([
+    ["written in the configuration", 'username = "USER-VALUE"\n  password = "PASSWORD-VALUE"'],
+    // Its text is the name of the secret, which is no reference to it.
+    ["the name of a secret", 'username = "db"\n  password = "db"'],
+    ["of a variable, which the secret has too", "password = var.password"],
+    ["of a parameter", "password = aws_ssm_parameter.p.value"],
+  ])("use no secret when they are %s", (_, body) => {
+    const told = tell(
+      VARIABLE + SECRET + resources({ "ssm_parameter.p": "", "db_instance.main": body }),
+    );
+    expect(told.relations).toEqual([]);
+    expect([...told.warnings, ...told.unlisted]).toEqual([]);
+    expect(told.model).not.toMatch(/USER-VALUE|PASSWORD-VALUE/);
   });
 });

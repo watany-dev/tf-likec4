@@ -149,6 +149,16 @@ model {
       }
     }
 
+    lambdaFunctionParser = function 'parser' {
+      #generated
+      description 'aws_lambda_function.parser'
+      icon aws:lambda
+      metadata {
+        tfAddress 'aws_lambda_function.parser'
+        tfTypes 'aws_lambda_function'
+      }
+    }
+
     opensearchserverlessCollectionVectors = analytics 'vectors' {
       #generated
       description 'aws_opensearchserverless_collection.vectors'
@@ -204,6 +214,13 @@ model {
         evidence 'aws_bedrockagent_agent_action_group.orders: agent_id, action_group_executor.lambda'
       }
     }
+    bedrockagentAgentAssistant -[invoke]-> lambdaFunctionParser {
+      metadata {
+        via 'ref'
+        confidence 'high'
+        evidence 'aws_bedrockagent_agent.assistant: prompt_override_configuration.override_lambda'
+      }
+    }
     bedrockagentKnowledgeBaseDocuments -[uses]-> opensearchserverlessCollectionVectors {
       metadata {
         via 'ref'
@@ -254,6 +271,7 @@ deployment {
         instanceOf terraform.dynamodbTableConversations
         instanceOf terraform.lambdaFunctionChat
         instanceOf terraform.lambdaFunctionOrders
+        instanceOf terraform.lambdaFunctionParser
         instanceOf terraform.opensearchserverlessCollectionVectors
         instanceOf terraform.s3BucketDocuments
       }

@@ -26,7 +26,8 @@ export interface VpcPlace {
 
 const SUBNET = /(?:^|[._])(?:subnets?|subnet_ids?|vpc_zone_identifier)$/;
 const SUBNET_GROUP = /subnet_group_name$/;
-const VPC = /(?:^|\.)vpc_id$/;
+/** The VPC of an FSx volume's access point is where requests may come from, and not where the volume is. */
+const VPC = /^(?!s3_access_point\.).*\bvpc_id$/;
 const DEFAULT_ROUTES = new Set(["0.0.0.0/0", "::/0"]);
 const DESTINATIONS = [
   "cidr_block",
