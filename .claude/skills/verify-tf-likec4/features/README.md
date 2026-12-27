@@ -5,7 +5,7 @@
 | [図の生成と検査](gen-check.md)                | `gen`、`check`                                | `gen-check`       |
 | [根拠の表示](explain.md)                      | `explain <id>`、`explain <元> <先>`           | `explain`         |
 | [複数の root module と環境](several-roots.md) | `--plan <環境>/<root>=<file>`、設定の `plans` | `several-roots`   |
-| [フォルダをまとめて回す](root.md)             | `--root <dir>`                                | `root`            |
+| [フォルダをまとめて実行する](root.md)         | `--root <dir>`                                | `root`            |
 | [設定ファイル](config.md)                     | `tf-likec4.config.ts`                         | `config`          |
 | [雛形を作る](init.md)                         | `init`                                        | `init`            |
 | [変更のたびに生成](watch.md)                  | `watch`                                       | `watch`           |

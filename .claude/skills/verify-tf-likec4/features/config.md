@@ -3,11 +3,11 @@
 ## Sub-features
 
 - `rename`・`title`・`describe`・`relations.minConfidence`・`plans`。
-- 未知のキーと、何も指さないキーは、近い候補を示して終了コード2。
+- 未知のキーと、該当するリソースのないキーは、近い候補を示して終了コード2。
 
 ## How to get to it (user POV)
 
-`plan.json` の隣に `tf-likec4.config.ts` を置く。
+`plan.json` と同じディレクトリに `tf-likec4.config.ts` を置く。
 
 ## Driving it with drive.sh
 
@@ -15,4 +15,4 @@
 
 ## Gotchas
 
-- `import { defineConfig } from "tf-likec4"` は npm で入れた場所でしか解けない。`drive.sh` はオブジェクトをそのまま export する。型の検査は `npm run pack:smoke` が見る。
+- `import { defineConfig } from "tf-likec4"` は npm で入れた場所でしか解決できない。`drive.sh` はオブジェクトをそのまま export する。型の検査は `npm run pack:smoke` で検査する。

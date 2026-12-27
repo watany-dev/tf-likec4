@@ -4,7 +4,7 @@
 
 - `gen` は `plan.json` から `architecture/generated/model.c4` を書く。
 - `check` は同じ生成をして比べ、違えば終了コード1と `Fix:` の行を出す。一致したら `architecture/` を LikeC4 で読む。
-- `.tf` が隣にあれば読んで、`locals` などを補う。
+- `.tf` が同じディレクトリにあれば読んで、`locals` などを補う。
 
 ## How to get to it (user POV)
 
