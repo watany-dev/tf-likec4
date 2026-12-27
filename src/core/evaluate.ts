@@ -1,6 +1,6 @@
 import type { Block, Body, Expr } from "./hcl.js";
 import { SPLAT_ITEM } from "./hcl.js";
-import { callFunction, iterate, truth } from "./functions.js";
+import { callFunction, iterate } from "./functions.js";
 import type { ConfigBlock, ConfigModule, Instance, Key, ModuleCall, Plan } from "./plan.js";
 import { must } from "./must.js";
 import { areEqual, convert, taken } from "./types.js";
@@ -16,6 +16,7 @@ import {
   objectOf,
   textOf,
   textValue,
+  truth,
   tuple,
   UNKNOWN,
   unknownFrom,

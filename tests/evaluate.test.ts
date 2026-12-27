@@ -30,6 +30,7 @@ const OPEN: ReadonlySet<string> = new Set([
   'contains([toset(["a"])], ["a"])',
   'contains([1], "1")',
   // Numbers that need more digits than JavaScript has
+  'tonumber("1p3")',
   '"${1 / 3}"',
   '"${0.1 + 0.2}"',
   '"${1e21}"',

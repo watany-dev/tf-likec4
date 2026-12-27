@@ -11,6 +11,7 @@ import {
   parsedJson,
   textOf,
   textValue,
+  truth,
   tuple,
   UNKNOWN,
   unknownFrom,
@@ -38,12 +39,6 @@ export function iterate(value: Value): Items | undefined {
       .sort(([a], [b]) => compare(a, b))
       .map(([key, item]) => [known(key), item]);
   return undefined;
-}
-
-/** A condition: a boolean, or text of one. */
-export function truth(value: Value): boolean | undefined {
-  const text = textOf(value);
-  return text === "true" ? true : text === "false" ? false : undefined;
 }
 
 const isBlank = (value: Value) => isNull(value) || textOf(value) === "";
@@ -169,9 +164,24 @@ const ofOneType = (apply: (items: readonly Value[]) => Value) =>
     return items.some(isNull) && items.some(isCollection) ? madeFrom(items) : apply(unify(items));
   });
 
-/** A known value as `as`, but null as itself. */
-const converted = (value: Value, as: Scalar | undefined): Value =>
-  isNull(value) ? value : as === undefined || Number.isNaN(as) ? UNKNOWN : known(as);
+/** A known value as what `read` makes of it, but null as itself. */
+const converting =
+  (read: (value: Value) => Value): Fn =>
+  ([of = UNKNOWN]) =>
+    isNull(of) || !isKnown(of) ? of : read(of);
+
+/** A number as Terraform reads the text of one. */
+function numberOf(value: Value): Value {
+  const text = textOf(value) ?? "";
+  if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) return known(Number(text) + 0);
+  // Terraform also reads `1p3` and `Inf`.
+  return /^[+-]?(?:inf|[\d.]+p[+-]?\d+)$/i.test(text) ? UNKNOWN : MISSING;
+}
+
+function flagOf(value: Value): Value {
+  const flag = truth(value);
+  return flag === undefined ? MISSING : known(flag);
+}
 
 const same: Fn = ([value = UNKNOWN]) => value;
 
@@ -267,8 +277,8 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
     },
   ],
   ["tostring", ([of = UNKNOWN]) => (isNull(of) ? of : textValue([of]))],
-  ["tonumber", ([of = UNKNOWN]) => (isKnown(of) ? converted(of, Number(textOf(of))) : of)],
-  ["tobool", ([of = UNKNOWN]) => (isKnown(of) ? converted(of, truth(of)) : of)],
+  ["tonumber", converting(numberOf)],
+  ["tobool", converting(flagOf)],
   ["merge", merge],
   [
     "concat",

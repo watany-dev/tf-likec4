@@ -226,6 +226,15 @@ export function textOf(value: Value): string | undefined {
   }
 }
 
+/** A condition: a boolean, or text of one. */
+export function truth(value: Value): boolean | undefined {
+  const text = textOf(value);
+  if (text === "true" || text === "false") return text === "true";
+  // The number 1 is no boolean.
+  const isText = value.type !== "known" || typeof value.value === "string";
+  return isText && (text === "1" || text === "0") ? text === "1" : undefined;
+}
+
 /** Text of `parts`, joined into one known string when all of them are known. */
 export function textValue(parts: readonly Value[]): Value {
   const text = textOf({ type: "text", parts });
