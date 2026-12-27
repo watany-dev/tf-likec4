@@ -289,6 +289,109 @@ describe("keys", () => {
   });
 });
 
+describe("the credentials of a database cluster", () => {
+  const SECRET = `
+resource "aws_secretsmanager_secret" "db" {
+  name = "prod/db"
+}
+resource "aws_secretsmanager_secret_version" "db" {
+  secret_id     = aws_secretsmanager_secret.db.id
+  secret_string = jsonencode({ username = "zQ7user", password = "zQ7password" })
+}
+`;
+  const cluster = (password: string, username = '"zQ7user"') => `
+resource "aws_rds_cluster" "c" {
+  master_username = ${username}
+  master_password = ${password}
+}
+`;
+  const version = (secretId: string) =>
+    `data "aws_secretsmanager_secret_version" "db" {\n  secret_id = ${secretId}\n}\n`;
+  const DATA = "data.aws_secretsmanager_secret_version.db.secret_string";
+
+  it.each<[string, string, string]>([
+    [
+      "a version, for both",
+      cluster(
+        'jsondecode(aws_secretsmanager_secret_version.db.secret_string)["password"]',
+        "jsondecode(aws_secretsmanager_secret_version.db.secret_string).username",
+      ),
+      "high",
+    ],
+    ["all of a version", cluster("aws_secretsmanager_secret_version.db.secret_string"), "high"],
+    [
+      "a local",
+      `locals {
+  db = jsondecode(aws_secretsmanager_secret_version.db.secret_string)
+}
+${cluster("local.db.password")}`,
+      "high",
+    ],
+    [
+      "a data source of the secret",
+      version("aws_secretsmanager_secret.db.id") + cluster(`jsondecode(${DATA})["password"]`),
+      "high",
+    ],
+    [
+      "a data source of the version",
+      version("aws_secretsmanager_secret_version.db.secret_id") + cluster(DATA),
+      "high",
+    ],
+    [
+      "a data source of a data source by the name",
+      `data "aws_secretsmanager_secret" "db" {\n  name = "prod/db"\n}\n` +
+        version("data.aws_secretsmanager_secret.db.id") +
+        cluster(DATA),
+      "medium",
+    ],
+    ["a data source by the name", version('"prod/db"') + cluster(DATA), "medium"],
+    [
+      "a data source by the ARN",
+      version('"arn:aws:secretsmanager:eu-west-1:123456789012:secret:prod/db-AbCdEf"') +
+        cluster(DATA),
+      "medium",
+    ],
+  ])("are of the secret by %s", (_, blocks, confidence) => {
+    const { relations, warnings, unlisted, model } = tell(SECRET + blocks);
+    expect(relations).toEqual([`rdsClusterC uses secretsmanagerSecretDb (ref, ${confidence})`]);
+    expect([warnings, unlisted]).toEqual([[], []]);
+    expect(model).not.toContain("zQ7");
+  });
+
+  it.each([
+    ["are written", cluster('"zQ7password"')],
+    ["are of a secret in no plan", version('"other"') + cluster(DATA)],
+    [
+      "are of a parameter",
+      'resource "aws_ssm_parameter" "p" {}\n' + cluster("aws_ssm_parameter.p.value"),
+    ],
+  ])("tell nothing when they %s", (_, blocks) => {
+    const { relations, warnings, unlisted, model } = tell(SECRET + blocks);
+    expect([relations, warnings, unlisted]).toEqual([[], [], []]);
+    expect(model).not.toContain("zQ7");
+  });
+
+  it("are of one of two secrets when the plan alone does not tell which", () => {
+    const secret = (name: string) => `
+resource "aws_secretsmanager_secret" "${name}" {}
+data "aws_secretsmanager_secret_version" "${name}" {
+  secret_id = aws_secretsmanager_secret.${name}.id
+}
+`;
+    const text =
+      secret("a") +
+      secret("b") +
+      cluster(
+        "(true ? data.aws_secretsmanager_secret_version.a : data.aws_secretsmanager_secret_version.b).secret_string",
+      );
+    expect(tell(text).relations).toEqual(["rdsClusterC uses secretsmanagerSecretA (ref, high)"]);
+    expect(tell({ modules: { "": text }, planOnly: true }).relations).toEqual([
+      "rdsClusterC uses secretsmanagerSecretA (ref, medium)",
+      "rdsClusterC uses secretsmanagerSecretB (ref, medium)",
+    ]);
+  });
+});
+
 describe("security groups", () => {
   const TWO = {
     "instance.web": "vpc_security_group_ids = [aws_security_group.web.id]",
