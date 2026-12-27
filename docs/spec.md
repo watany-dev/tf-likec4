@@ -114,7 +114,7 @@ ID は module 呼び出し・型・名前から作る（`module.api.aws_lambda_f
 
 - ビュー: `index`（全体）、root module が複数ならそれぞれの図（ID は root module の ID。`index`・`alarms`・`encryption` なら `<ID>-root`）、`alarms`、`encryption`、環境ごとのデプロイ図。アラームと KMS の鍵は、線が多く図の主題を隠すので既定の図から外す。
 - module の箱: 箱が50を超える root module（アラームと鍵は数えない）では、箱が2つ以上ある `module` の呼び出しを入れ子の箱（`module-<名前>`）に畳み、呼び出しごとのビュー（`<root>--<名前>--<名前>`）を作る。箱を開くとそのビューに移る（INV-32）。設定の `foldModules` で、いつも箱にするか枠にするかを決められる。要素の参照は、どちらでも `<root>.<ID>` のまま通る。LikeC4 が入れ子の中の ID も、1つしかなければ見つけるため。アラームと鍵は箱に入れない。
-- 枠: `module` の呼び出し（箱が2つ以上のとき）、VPC、サブネットの段。`foldModules` で module を箱にしたときは、module の枠の代わりに箱になる。FSx の S3 アクセスポイントの VPC は接続元の制限なので、枠を決めるのに使わない。段はデフォルトルートの行き先で public（IGW）・private（NAT など）・isolated（なし）に分ける。
+- 枠: `module` の呼び出し（箱が2つ以上のとき）、VPC、サブネットの段。`foldModules` で module を箱にしたときは、module の枠の代わりに箱になる。S3 のバケットのアクセスポイントと FSx の S3 アクセスポイントの VPC は接続元の制限なので、枠を決めるのに使わない。段はデフォルトルートの行き先で public（IGW）・private（NAT など）・isolated（なし）に分ける。
 - 出してよいのは、アドレス、属性名、IAM アクション、リージョン、型、設定の `title`・`describe`。plan にある値は出さない（INV-6）。警告には、設定にそのまま書かれた ARN も出す。変数などから来た ARN と名前は「its value is not shown」として伏せる。12桁続く数字は `*` で隠す（INV-4）。
 
 ## 8. CLI と設定
