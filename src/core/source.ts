@@ -35,6 +35,12 @@ interface FromPlan {
   readonly forEach: Expr | undefined;
 }
 
+/** An `ephemeral` block, which the plan JSON names in references and has nowhere else. */
+export interface Ephemeral extends FromPlan {
+  readonly type: string;
+  readonly name: string;
+}
+
 interface CallFromPlan {
   readonly inputs: ReadonlyMap<string, Expr>;
   readonly forEach: Expr | undefined;
@@ -42,8 +48,8 @@ interface CallFromPlan {
 
 /**
  * What the `.tf` files add to the configuration in the plan JSON, which names what an expression
- * refers to and leaves out the expression, the locals, and what is in a `dynamic` block. Each method
- * gives back what the plan has when the files do not describe the same.
+ * refers to and leaves out the expression, the locals, the `ephemeral` blocks, and what is in a
+ * `dynamic` block. Each method gives back what the plan has when the files do not describe the same.
  */
 export interface Overlay {
   /** `declared` are the resources and module calls that the plan has in the module. */
@@ -55,6 +61,7 @@ export interface Overlay {
         readonly locals: ReadonlyMap<string, Expr>;
         /** The `type` of each variable that has one. */
         readonly types: ReadonlyMap<string, Expr>;
+        readonly ephemerals: readonly Ephemeral[];
       }
     | undefined;
   readonly outputs: (
@@ -108,7 +115,7 @@ const endsInIndex = (expression: Expr): boolean =>
   ((expression.type === "attribute" || expression.type === "index") && endsInIndex(expression.of));
 
 /** How many names of a chain say what it refers to, by the first. */
-const SUBJECT_LENGTH: Readonly<Record<string, number>> = { data: 3, module: 3 };
+const SUBJECT_LENGTH: Readonly<Record<string, number>> = { data: 3, ephemeral: 3, module: 3 };
 
 function childrenOf(expression: Expr): readonly Expr[] {
   switch (expression.type) {
@@ -267,6 +274,7 @@ interface ParsedModule {
   readonly outputs: ReadonlyMap<string, Expr>;
   readonly locals: ReadonlyMap<string, Expr>;
   readonly types: ReadonlyMap<string, Expr>;
+  readonly ephemerals: readonly Ephemeral[];
   readonly backend: Block | undefined;
 }
 
@@ -291,26 +299,27 @@ function parseModule(files: readonly SourceFile[]): ParsedModule | string {
         return value === undefined ? [] : [[name, value] as const];
       }),
     );
+  const withoutMeta = (body: Body): FromPlan => ({
+    forEach: body.attributes.get("for_each"),
+    body: {
+      attributes: without(body.attributes, META_ARGUMENTS),
+      blocks: body.blocks.filter((block) => !META_BLOCKS.has(block.type)),
+    },
+  });
   return {
-    blocks: new Map(
-      declared.flatMap(({ type, labels, body }) => {
-        if (type !== "resource" && type !== "data") return [];
-        const local = [...(type === "data" ? ["data"] : []), ...labels].join(".");
-        const forEach = body.attributes.get("for_each");
-        return [
-          [
-            local,
-            {
-              forEach,
-              body: {
-                attributes: without(body.attributes, META_ARGUMENTS),
-                blocks: body.blocks.filter((block) => !META_BLOCKS.has(block.type)),
-              },
-            },
-          ] as const,
-        ];
-      }),
-    ),
+    blocks: new Map([
+      ...ofType("resource").map(
+        ({ labels, body }) => [labels.join("."), withoutMeta(body)] as const,
+      ),
+      ...ofType("data").map(
+        ({ labels, body }) => [["data", ...labels].join("."), withoutMeta(body)] as const,
+      ),
+    ]),
+    ephemerals: ofType("ephemeral").map(({ labels: [type = "", name = ""], body }) => ({
+      type,
+      name,
+      ...withoutMeta(body),
+    })),
     calls: new Map(
       ofType("module").map(({ labels: [name = ""], body }) => [
         name,
