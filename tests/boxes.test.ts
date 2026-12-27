@@ -95,6 +95,89 @@ describe("settings are in the box of what they belong to", () => {
   });
 });
 
+describe("parts of an FSx file system", () => {
+  const ONTAP = {
+    "fsx_ontap_file_system.fs": "",
+    "fsx_ontap_storage_virtual_machine.svm": "file_system_id = aws_fsx_ontap_file_system.fs.id",
+    "fsx_ontap_volume.data":
+      "storage_virtual_machine_id = aws_fsx_ontap_storage_virtual_machine.svm.id",
+    "fsx_s3_access_point_attachment.ap":
+      "ontap_configuration {\n volume_id = aws_fsx_ontap_volume.data.id\n }",
+  };
+  const OPENZFS = {
+    "fsx_openzfs_file_system.fs": "",
+    "fsx_openzfs_volume.home": "parent_volume_id = aws_fsx_openzfs_file_system.fs.root_volume_id",
+    "fsx_openzfs_volume.alice": "parent_volume_id = aws_fsx_openzfs_volume.home.id",
+    "fsx_s3_access_point_attachment.ap":
+      "openzfs_configuration {\n volume_id = aws_fsx_openzfs_volume.alice.id\n }",
+  };
+
+  it("are in its box, through each other", () => {
+    expect(boxesOf(ONTAP)).toEqual([
+      "fsxOntapFileSystemFs: fsx_ontap_file_system, fsx_ontap_storage_virtual_machine, fsx_ontap_volume, fsx_s3_access_point_attachment",
+    ]);
+    expect(boxesOf(OPENZFS)).toEqual([
+      "fsxOpenzfsFileSystemFs: fsx_openzfs_file_system, fsx_openzfs_volume, fsx_s3_access_point_attachment",
+    ]);
+  });
+
+  it("are in the box of the first one whose parent is in no plan", () => {
+    const { model, warnings } = tell(
+      resources({
+        ...ONTAP,
+        "fsx_ontap_storage_virtual_machine.svm": 'file_system_id = "fs-0123456789abcdef0"',
+      }),
+    );
+    expect(elementsOf(model).map(({ id, types }) => [id, types])).toEqual([
+      ["fsxOntapFileSystemFs", ["aws_fsx_ontap_file_system"]],
+      [
+        "fsxOntapStorageVirtualMachineSvm",
+        [
+          "aws_fsx_ontap_storage_virtual_machine",
+          "aws_fsx_ontap_volume",
+          "aws_fsx_s3_access_point_attachment",
+        ],
+      ],
+    ]);
+    expect(warnings).toEqual([]);
+    expect(
+      boxesOf({
+        ...OPENZFS,
+        "fsx_openzfs_volume.home": 'parent_volume_id = "fsvol-0123456789abcdef0"',
+      }),
+    ).toEqual([
+      "fsxOpenzfsFileSystemFs: fsx_openzfs_file_system",
+      "fsxOpenzfsVolumeHome: fsx_openzfs_volume, fsx_s3_access_point_attachment",
+    ]);
+  });
+
+  it.each([
+    ["fsx_ontap_storage_virtual_machine", "file_system_id = X", "fsx_ontap_file_system"],
+    ["fsx_ontap_volume", "storage_virtual_machine_id = X", "fsx_ontap_storage_virtual_machine"],
+    ["fsx_openzfs_volume", "parent_volume_id = X", "fsx_openzfs_file_system"],
+    [
+      "fsx_s3_access_point_attachment",
+      "ontap_configuration {\n volume_id = X\n }",
+      "fsx_ontap_volume",
+    ],
+    [
+      "fsx_s3_access_point_attachment",
+      "openzfs_configuration {\n volume_id = X\n }",
+      "fsx_openzfs_volume",
+    ],
+  ])("are a box that uses each parent when one of several has it: %s, %s", (type, body, parent) => {
+    const one = body.replace("X", `var.first ? aws_${parent}.a.id : aws_${parent}.b.id`);
+    const { model, relations } = tell(
+      `variable "first" {\n}\n${resources({ [`${parent}.a`]: "", [`${parent}.b`]: "", [`${type}.part`]: one })}`,
+    );
+    expect(elementsOf(model).map(({ address }) => address)).toEqual(
+      [`aws_${parent}.a`, `aws_${parent}.b`, `aws_${type}.part`].sort(),
+    );
+    expect(relations).toHaveLength(2);
+    for (const each of relations) expect(each).toMatch(/Part uses \w+[AB] \(ref, medium\)$/);
+  });
+});
+
 describe("shared settings", () => {
   const GROUP = { "security_group.g": "" };
   const uses = "vpc_security_group_ids = [aws_security_group.g.id]";
