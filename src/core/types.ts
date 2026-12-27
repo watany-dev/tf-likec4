@@ -4,6 +4,7 @@ import type { Json } from "./ir.js";
 import { isJsonObject } from "./ir.js";
 import { must } from "./must.js";
 import {
+  fails,
   isKnown,
   isNull,
   jsonencode,
@@ -265,6 +266,14 @@ export function asSet(items: readonly Value[]): Value {
   };
 }
 
+/** A number as Terraform reads the text of one. */
+export function numberOf(value: Value): Value {
+  const text = textOf(value) ?? "";
+  if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) return known(Number(text) + 0);
+  // Terraform also reads `1p3` and `Inf`.
+  return /^[+-]?(?:inf|[\d.]+p[+-]?\d+)$/i.test(text) ? UNKNOWN : MISSING;
+}
+
 /** A string, a number or a boolean as another of these, or undefined when it certainly is none. */
 function scalarAs(value: Value, type: string | undefined): Value | undefined {
   if (!isScalar(value) && !isText(value)) return undefined;
@@ -272,9 +281,9 @@ function scalarAs(value: Value, type: string | undefined): Value | undefined {
   if (type === "string") return asText(value);
   const flag = type === "bool" ? truth(value) : undefined;
   if (flag !== undefined) return known(flag);
-  return type === "number" && text !== undefined && /^-?\d+(?:\.\d+)?$/.test(text)
-    ? known(Number(text))
-    : undefined;
+  if (type !== "number" || text === undefined) return undefined;
+  const number = numberOf(value);
+  return fails(number) ? undefined : number;
 }
 
 /** What `lookup` gives for a key that a map of the items does not have. */
@@ -282,9 +291,10 @@ export function fallbackOf(items: readonly Value[], fallback: Value): Value {
   const types = new Set(items.filter((item) => !isNull(item)).map(shapeOf));
   const [type] = types;
   // An empty map does not show the type of its items.
-  if (types.size !== 1 || type === undefined) return weakened(fallback);
+  if (types.size !== 1 || type === undefined) return hazy(fallback);
   if (isNull(fallback) || shapeOf(fallback) === undefined) return fallback;
-  if (type === "list" || type === "object") return { type: "some", of: [fallback] };
+  if (type === "list" || type === "object")
+    return shapeOf(fallback) === type ? { type: "some", of: [fallback] } : MISSING;
   return scalarAs(fallback, type === "boolean" ? "bool" : type) ?? MISSING;
 }
 
@@ -361,12 +371,15 @@ export function sameTypes(a: Value, b: Value): boolean {
       a.kind !== undefined &&
       a.kind === b.kind &&
       (a.items.length !== b.items.length ||
-        a.items.every((item, index) => sameTypes(item, b.items[index] ?? UNKNOWN)))
+        // Two empty lists do not show the type of their items.
+        ((a.kind === "tuple" || a.items.length > 0) &&
+          a.items.every((item, index) => sameTypes(item, b.items[index] ?? UNKNOWN))))
     );
   if (a.type === "object" && b.type === "object")
     return (
       a.kind !== undefined &&
       a.kind === b.kind &&
+      !(a.kind === "map" && a.entries.size + b.entries.size === 0) &&
       [...a.entries].every(([key, value]) => {
         const other = b.entries.get(key);
         return other === undefined || sameTypes(value, other);

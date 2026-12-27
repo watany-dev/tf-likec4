@@ -16,6 +16,10 @@ const WORDS = [
   "<&>",
   "a.b",
   "ßΣ",
+  "e\\u0301",
+  "𠮷ａ",
+  "\\u0085a\\ufeff ",
+  "007",
 ];
 
 const quoted = (text: string) => `"${text}"`;
@@ -45,6 +49,29 @@ const typed = fc.letrec<Types>((tie) => {
     right: fc.Arbitrary<string>,
   ) =>
     fc.tuple(left, fc.constantFrom(...operators), right).map(([a, by, b]) => `(${a} ${by} ${b})`);
+  const position = fc.integer({ min: -2, max: 4 }).map(String);
+  const wrong = fc.oneof(text, number, list, record, fc.constant("null"));
+  /** What Terraform cannot evaluate for some of the arguments. */
+  const unsure = fc.oneof(
+    call("slice", list, position, position),
+    call("range", position, position, position),
+    call("element", fc.oneof(list, call("toset", list)), position),
+    call("tonumber", text),
+    call("tobool", text),
+    call("coalesce", number, fc.constantFrom("null", '""'), flag),
+    fc
+      .tuple(
+        fc.constantFrom(
+          ..."compact concat distinct flatten keys length lower one reverse sort".split(" "),
+          ..."tolist tomap tostring toset trimspace upper values".split(" "),
+        ),
+        wrong,
+      )
+      .map(([name, of]) => `${name}(${of})`),
+    call("lookup", wrong, key, text),
+    call("join", word, wrong),
+    call("zipmap", wrong, wrong),
+  );
   const either = (each: fc.Arbitrary<string>) =>
     fc.tuple(flag, each, each).map(([by, a, b]) => `(${by} ? ${a} : ${b})`);
   const template = fc
@@ -70,7 +97,14 @@ const typed = fc.letrec<Types>((tie) => {
       call("trimprefix", text, word),
       call("trimsuffix", text, word),
       call("replace", text, word, word),
-      call("substr", text, fc.constantFrom("0", "1", "2"), fc.constantFrom("-1", "0", "2", "9")),
+      call("try", call("format", fc.constantFrom('"%d"', '"%03d"'), text), word),
+      call("try", call("jsonencode", unsure), word),
+      call(
+        "substr",
+        text,
+        fc.integer({ min: -4, max: 3 }).map(String),
+        fc.constantFrom("-1", "0", "2", "9"),
+      ),
       call("join", word, list),
       call("tostring", fc.oneof(number, flag)),
       call("jsonencode", fc.oneof(text, number, flag, list, map, mixed, record)),
@@ -99,6 +133,9 @@ const typed = fc.letrec<Types>((tie) => {
       infix(text, ["==", "!="], text),
       infix(number, ["<", "<=", ">", ">=", "==", "!="], number),
       call("contains", list, text),
+      call("contains", fc.oneof(mixed, call("toset", mixed)), fc.oneof(text, mixed, record)),
+      infix(record, ["==", "!="], record),
+      infix(mixed, ["==", "!="], mixed),
       call("startswith", text, word),
     ),
     list: fc.oneof(
@@ -118,7 +155,7 @@ const typed = fc.letrec<Types>((tie) => {
       call("values", map),
       call("tolist", call("toset", list)),
       call("tolist", call("setunion", list, list)),
-      call("split", fc.constantFrom('"-"', '"."', '","'), text),
+      call("split", fc.constantFrom('"-"', '"."', '","', '""'), text),
       list.map((each) => `flatten([${each}, [${each}]])`),
       list.map((each) => `[for item in ${each} : "\${item}!"]`),
       fc

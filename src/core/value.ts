@@ -73,6 +73,9 @@ function isExact(value: number): boolean {
   return /^[\d.]+$/.test(digits) && digits.replace(".", "").length <= 15;
 }
 
+/** Whether a binary fraction of a few digits is the number, and not only close to it. */
+export const isBinary = (value: number): boolean => Number.isInteger(value * 2 ** 10);
+
 /** Terraform normalizes every string. */
 export const known = (value: Scalar): Value => {
   if (typeof value === "number" && !isExact(value)) return UNKNOWN;

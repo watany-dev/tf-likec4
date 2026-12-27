@@ -32,7 +32,12 @@ const OPEN: ReadonlySet<string> = new Set([
   "coalesce(1, null, true)",
   "coalesce(-1.5, null, false)",
   'try(coalesce(1, tostring(null), true), "no")',
+  "contains(toset([[], [[1]]]), tolist([]))",
+  'compact([""]) == tolist([])',
+  "tomap({}) == tomap({})",
   // Numbers that need more digits than JavaScript has
+  "range(0.5, 1.10, 0.1)",
+  'jsonencode(lookup(tomap({ a = 1 / 3 }), "b", "7"))',
   'tonumber("1p3")',
   '"${1 / 3}"',
   '"${0.1 + 0.2}"',

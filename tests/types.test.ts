@@ -220,7 +220,7 @@ describe("convert", () => {
     ["bool", 1, "?"],
     ["number", "8080", "8080"],
     ["number", "-1.25", "-1.25"],
-    ["number", "1.25e1", '"1.25e1"'],
+    ["number", "1.25e1", "12.5"],
     ["number", "x1", '"x1"'],
     ["number", TEXT, "text"],
     ["number", "true", '"true"'],
