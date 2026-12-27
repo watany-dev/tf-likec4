@@ -362,9 +362,7 @@ class Parser {
     for (;;) {
       this.match(BLANK_LINES);
       if (this.take("}")) return { type: "object", entries };
-      // A name alone is the key itself; in parentheses it is a variable.
-      const name = this.match(/[\p{ID_Start}_][\p{ID_Continue}-]*(?=[ \t]*(?:=[^=>]|:[^:]))/uy);
-      const key = name === null ? this.expression() : text(name[0]);
+      const key = this.key();
       if (!this.take("=")) this.expect(":");
       entries.push([key, this.expression()]);
       this.blank();
@@ -398,6 +396,16 @@ class Parser {
       grouped,
       where,
     };
+  }
+
+  /** A name alone is the key itself; in parentheses it is a variable. */
+  private key(): Expr {
+    const start = this.at;
+    const name = this.match(IDENTIFIER);
+    this.blank();
+    if (name !== null && this.match(/(?==[^=>]|:[^:])/y) !== null) return text(name[0]);
+    this.at = start;
+    return this.expression();
   }
 
   private quoted(): Expr {
