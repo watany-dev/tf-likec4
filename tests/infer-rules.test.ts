@@ -182,6 +182,19 @@ describe("rules that name both ends in one block", () => {
       ],
     ],
     [
+      "a search index and the user pool whose keys prove its users' tokens",
+      {
+        "cognito_user_pool.users": 'name = "users"',
+        "kendra_index.docs": `user_token_configurations {
+    jwt_token_type_configuration {
+      key_location = "URL"
+      url = "https://\${aws_cognito_user_pool.users.endpoint}/.well-known/jwks.json"
+    }
+  }`,
+      },
+      ["kendraIndexDocs uses cognitoUserPoolUsers (ref, high)"],
+    ],
+    [
       "Service Catalog products in a portfolio",
       {
         "servicecatalog_portfolio.p": "",
