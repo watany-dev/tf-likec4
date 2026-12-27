@@ -111,7 +111,7 @@ relation terraform.apiLambdaFunctionApi -[read]-> terraform.dynamodbTableOrders
 
 ### `.tf` ファイルが要る理由
 
-plan の JSON は、`locals` の中身、`dynamic` ブロック、適用前の `jsonencode` のポリシーの中身、`for_each` のどのインスタンスがどれを指すかを落とします。
+plan の JSON は、`locals` の中身、`dynamic` ブロック、`ephemeral` ブロック、適用前の `jsonencode` のポリシーの中身、`for_each` のどのインスタンスがどれを指すかを落とします。
 tf-likec4 は plan の隣の `.tf`（module の `source` がローカルのパスなら、その先も）を読んで補います。補わないと決まらない関係は、確度を下げるか、出さずに警告します。
 
 - `.tf` が plan と食い違う module は、古い `.tf` と見て使わず、plan だけで読みます。食い違いは警告します。

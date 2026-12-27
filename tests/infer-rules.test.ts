@@ -5,6 +5,13 @@ import { resources, tell } from "./relate.js";
 /** The relations of blocks by `<type>.<name>`, each with its arguments. */
 const relationsOf = (blocks: Readonly<Record<string, string>>) => tell(resources(blocks)).relations;
 
+const TOKEN_KEY_IN_SECRET = `user_token_configurations {
+    jwt_token_type_configuration {
+      key_location = "SECRET_MANAGER"
+      secrets_manager_arn = aws_secretsmanager_secret.jwt.arn
+    }
+  }`;
+
 describe("rules that name both ends in one block", () => {
   it.each<[string, Readonly<Record<string, string>>, readonly string[]]>([
     [
@@ -131,6 +138,68 @@ describe("rules that name both ends in one block", () => {
       ["appsyncApiEvents uses cognitoUserPoolUsers (ref, high)"],
     ],
     [
+      "an event API with a function among its ways to sign in",
+      {
+        "lambda_function.auth": "",
+        "cognito_user_pool.users": 'name = "users"',
+        "appsync_api.events": `name = "events"
+  event_config {
+    auth_provider {
+      auth_type = "AMAZON_COGNITO_USER_POOLS"
+      cognito_config {
+        user_pool_id = aws_cognito_user_pool.users.id
+        aws_region = "ap-northeast-1"
+      }
+    }
+    auth_provider {
+      auth_type = "AWS_LAMBDA"
+      lambda_authorizer_config {
+        authorizer_uri = aws_lambda_function.auth.arn
+      }
+    }
+  }`,
+      },
+      [
+        "appsyncApiEvents uses cognitoUserPoolUsers (ref, high)",
+        "appsyncApiEvents invoke lambdaFunctionAuth (ref, high)",
+      ],
+    ],
+    [
+      "a GraphQL API whose function lets its callers in",
+      {
+        "lambda_function.auth": "",
+        "appsync_graphql_api.orders": `name = "orders"
+  authentication_type = "AWS_LAMBDA"
+  lambda_authorizer_config {
+    authorizer_uri = aws_lambda_function.auth.arn
+  }`,
+      },
+      ["appsyncGraphqlApiOrders invoke lambdaFunctionAuth (ref, high)"],
+    ],
+    [
+      "a GraphQL API with a user pool, and a function as another way to sign in",
+      {
+        "lambda_function.auth": "",
+        "cognito_user_pool.users": 'name = "users"',
+        "appsync_graphql_api.orders": `name = "orders"
+  authentication_type = "AMAZON_COGNITO_USER_POOLS"
+  user_pool_config {
+    user_pool_id = aws_cognito_user_pool.users.id
+    default_action = "ALLOW"
+  }
+  additional_authentication_provider {
+    authentication_type = "AWS_LAMBDA"
+    lambda_authorizer_config {
+      authorizer_uri = aws_lambda_function.auth.arn
+    }
+  }`,
+      },
+      [
+        "appsyncGraphqlApiOrders uses cognitoUserPoolUsers (ref, high)",
+        "appsyncGraphqlApiOrders invoke lambdaFunctionAuth (ref, high)",
+      ],
+    ],
+    [
       "an alarm, what it is on and what it tells",
       {
         "sqs_queue.dead": 'name = "dead"',
@@ -229,6 +298,25 @@ describe("rules that name both ends in one block", () => {
       ["kendraIndexDocs uses cognitoUserPoolUsers (ref, high)"],
     ],
     [
+      "a search index and the secret whose key proves its users' tokens",
+      { "secretsmanager_secret.jwt": "", "kendra_index.docs": TOKEN_KEY_IN_SECRET },
+      ["kendraIndexDocs uses secretsmanagerSecretJwt (ref, high)"],
+    ],
+    [
+      "a search index whose role may read the secret whose key proves its users' tokens",
+      {
+        "secretsmanager_secret.jwt": "",
+        "iam_role.index": "",
+        "iam_role_policy.index": `role = aws_iam_role.index.id
+  policy = jsonencode({ Statement = [{
+    Effect = "Allow", Action = "secretsmanager:GetSecretValue", Resource = aws_secretsmanager_secret.jwt.arn
+  }] })`,
+        "kendra_index.docs": `role_arn = aws_iam_role.index.arn
+  ${TOKEN_KEY_IN_SECRET}`,
+      },
+      ["kendraIndexDocs read secretsmanagerSecretJwt (iam, high)"],
+    ],
+    [
       "Service Catalog products in a portfolio",
       {
         "servicecatalog_portfolio.p": "",
@@ -314,7 +402,7 @@ describe("parts of an FSx file system", () => {
   });
 });
 
-describe("volumes of FSx for OpenZFS file systems and their access points", () => {
+describe("volumes of FSx for OpenZFS file systems, their access points and snapshots", () => {
   const FS = { "fsx_openzfs_file_system.a": "", "fsx_openzfs_file_system.b": "" };
   const either =
     "var.first ? aws_fsx_openzfs_file_system.a.root_volume_id : aws_fsx_openzfs_file_system.b.root_volume_id";
@@ -357,6 +445,16 @@ describe("volumes of FSx for OpenZFS file systems and their access points", () =
       relations: [
         "fsxS3AccessPointAttachmentAp uses fsxOpenzfsFileSystemA (ref, medium)",
         "fsxS3AccessPointAttachmentAp uses fsxOpenzfsVolumeY (ref, medium)",
+      ],
+    });
+  });
+
+  it("use each file system whose root volume may be a snapshot's", () => {
+    expect(told({ "fsx_openzfs_snapshot.daily": `volume_id = ${either}` })).toEqual({
+      boxes: ["fsxOpenzfsFileSystemA", "fsxOpenzfsFileSystemB", "fsxOpenzfsSnapshotDaily"],
+      relations: [
+        "fsxOpenzfsSnapshotDaily uses fsxOpenzfsFileSystemA (ref, medium)",
+        "fsxOpenzfsSnapshotDaily uses fsxOpenzfsFileSystemB (ref, medium)",
       ],
     });
   });
@@ -769,5 +867,58 @@ describe("the credentials of a database instance", () => {
     expect(told.relations).toEqual([]);
     expect([...told.warnings, ...told.unlisted]).toEqual([]);
     expect(told.model).not.toMatch(/USER-VALUE|PASSWORD-VALUE/);
+  });
+});
+
+describe.each([
+  ["aws_rds_cluster", "master_password_wo", "rdsClusterMain"],
+  ["aws_db_instance", "password_wo", "dbInstanceMain"],
+])("the write-only password of an %s", (type, attribute, id) => {
+  /** Relates a plan that, as the real one, has no value for what is write-only. */
+  const related = (password: string, planOnly: boolean, blocks = "") =>
+    tell({
+      modules: {
+        "":
+          resources({
+            "secretsmanager_secret.db": 'name = "db"',
+            "secretsmanager_secret_version.db": `secret_id = aws_secretsmanager_secret.db.id
+  secret_string = "PASSWORD-VALUE"`,
+          }) +
+          blocks +
+          `resource "${type}" "main" {\n  ${attribute} = ${password}\n  ${attribute}_version = 1\n}\n`,
+      },
+      values: { [`${type}.main`]: { [attribute]: null } },
+      planOnly,
+    });
+  const data = (secretId: string) =>
+    `data "aws_secretsmanager_secret_version" "read" {\n  secret_id = ${secretId}\n}\n`;
+  const READ = "data.aws_secretsmanager_secret_version.read.secret_string";
+
+  it.each<[string, string, string, string]>([
+    ["a version", "aws_secretsmanager_secret_version.db.secret_string", "", "high"],
+    [
+      "a key of a version",
+      'jsondecode(aws_secretsmanager_secret_version.db.secret_string)["password"]',
+      "",
+      "high",
+    ],
+    ["a data source by a reference", READ, data("aws_secretsmanager_secret.db.id"), "high"],
+    ["a data source by the name", READ, data('"db"'), "medium"],
+  ])("uses the secret by %s", (_, password, blocks, confidence) => {
+    for (const planOnly of [false, true]) {
+      const told = related(password, planOnly, blocks);
+      expect(told.relations).toEqual([`${id} uses secretsmanagerSecretDb (ref, ${confidence})`]);
+      expect(told.evidence).toEqual([[`${type}.main: ${attribute}`]]);
+      expect([...told.warnings, ...told.unlisted]).toEqual([]);
+      expect(told.model).not.toContain("PASSWORD-VALUE");
+    }
+  });
+
+  it("uses no secret when it is written in the configuration", () => {
+    for (const planOnly of [false, true]) {
+      const told = related('"PASSWORD-VALUE"', planOnly);
+      expect([...told.relations, ...told.warnings, ...told.unlisted]).toEqual([]);
+      expect(told.model).not.toContain("PASSWORD-VALUE");
+    }
   });
 });

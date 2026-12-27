@@ -255,6 +255,46 @@ describe("volumes of an FSx for OpenZFS file system and their access points", ()
   });
 });
 
+describe("snapshots of FSx for OpenZFS volumes", () => {
+  const VOLUME = "fsx_openzfs_volume";
+  const SNAPSHOT = "fsx_openzfs_snapshot";
+  const FS = "fsx_openzfs_file_system";
+
+  it("are in the box of the file system, of its root volume and of one under it, as in issue 97", () => {
+    const blocks = {
+      [`${FS}.fs`]: "",
+      [`${VOLUME}.home`]: `parent_volume_id = aws_${FS}.fs.root_volume_id`,
+      [`${SNAPSHOT}.root`]: `volume_id = aws_${FS}.fs.root_volume_id`,
+      [`${SNAPSHOT}.home`]: `volume_id = aws_${VOLUME}.home.id`,
+    };
+    expect(boxesOf(blocks)).toEqual([`fsxOpenzfsFileSystemFs: ${FS}, ${SNAPSHOT}, ${VOLUME}`]);
+    const { relations, warnings, unlisted } = tell(resources(blocks));
+    expect([relations, warnings, unlisted]).toEqual([[], [], []]);
+  });
+
+  it("are in the box of a volume whose parent is in no plan", () => {
+    expect(
+      boxesOf({
+        [`${VOLUME}.home`]: 'parent_volume_id = "fsvol-0123456789abcdef0"',
+        [`${SNAPSHOT}.home`]: `volume_id = aws_${VOLUME}.home.id`,
+      }),
+    ).toEqual([`fsxOpenzfsVolumeHome: ${SNAPSHOT}, ${VOLUME}`]);
+  });
+
+  it("are a box of their own when the volume is in no plan, and nothing is left out", () => {
+    const blocks = {
+      [`${FS}.fs`]: "",
+      [`${SNAPSHOT}.home`]: 'volume_id = "fsvol-0123456789abcdef0"',
+    };
+    expect(boxesOf(blocks)).toEqual([
+      `fsxOpenzfsFileSystemFs: ${FS}`,
+      `fsxOpenzfsSnapshotHome: ${SNAPSHOT}`,
+    ]);
+    const { relations, warnings, unlisted } = tell(resources(blocks));
+    expect([relations, warnings, unlisted]).toEqual([[], [], []]);
+  });
+});
+
 describe("an S3 access point of an FSx for ONTAP volume", () => {
   const accessPoint = (volume: string) => `ontap_configuration {\n volume_id = ${volume}\n }`;
   const AP = "fsx_s3_access_point_attachment.ap";

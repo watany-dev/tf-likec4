@@ -26,8 +26,9 @@ export interface VpcPlace {
 
 const SUBNET = /(?:^|[._])(?:subnets?|subnet_ids?|vpc_zone_identifier)$/;
 const SUBNET_GROUP = /subnet_group_name$/;
-/** The VPC of an FSx volume's access point is where requests may come from, and not where the volume is. */
-const VPC = /^(?!s3_access_point\.).*\bvpc_id$/;
+const VPC = /\bvpc_id$/;
+/** Their VPC is where requests may come from, and not where the bucket or the volume is. */
+const S3_ACCESS_POINTS = ["s3_access_point", "fsx_s3_access_point_attachment"];
 const DEFAULT_ROUTES = new Set(["0.0.0.0/0", "::/0"]);
 const DESTINATIONS = [
   "cidr_block",
@@ -100,10 +101,11 @@ class Network {
       const tier = this.tiers.get(instance);
       return this.vpcsOf(this.graph.at(instance, ["vpc_id"])).map((vpc) => ({ vpc, tier }));
     }
+    const isAccessPoint = matchesAny(S3_ACCESS_POINTS, instance.block.type);
     const spots: VpcPlace[] = [];
     const inVpc: VpcPlace[] = [];
     for (const [attribute, value] of attributesOf(this.graph.body(instance))) {
-      if (VPC.test(attribute))
+      if (!isAccessPoint && VPC.test(attribute))
         for (const vpc of this.vpcsOf(this.graph.targets(value, attribute)))
           inVpc.push({ vpc, tier: undefined });
       if (!SUBNET.test(attribute) && !SUBNET_GROUP.test(attribute)) continue;

@@ -49,9 +49,11 @@ plan の JSON は次を落とすので、`.tf` を読んで補う。
 | `locals` を通る参照                 | `local.x` という名前だけ | 参照を解けない。警告する         |
 | `jsonencode` の中                   | 参照先の一覧だけ         | `uses`（medium）で描き、警告する |
 | `dynamic` ブロックの中              | ない                     | 気づけない                       |
+| `ephemeral` ブロックを通る参照      | ブロックのアドレスだけ   | 参照を解けない。警告する         |
 | `for_each` のどのキーがどれを指すか | `for_each` 全体の参照    | どれか1つと見て medium           |
 
 `.tf` は plan と食い違わないときだけ使う（INV-16）。ブロックの一覧、属性の名前、式が指すものを比べ、違えばその module かブロックを plan だけで読み、`terraform plan` のやり直しを促す。
+`ephemeral` ブロックは箱にせず、`data` と同じように、それが読むリソースへの参照として扱う（5章）。ブロックの中身は plan にないので、`.tf` と比べられない。`.tf` がないときの警告は、`aws_` で始まる型のものだけに出す。ほかの provider の `ephemeral`（`random_password` など）は、plan のリソースを読まない。
 `module` の `source` がローカルのパスならその先を、そうでなければ `.terraform/modules/modules.json` の指す先を読む。`*.tf.json` と override ファイルのある module は plan だけで読む。
 
 ### 式の評価
@@ -65,7 +67,7 @@ Terraform の言語の部分集合を、値が分かる範囲で評価する。�
 
 - **描く**: どの表にもない AWS の型も含めて箱になる。kind とアイコンは `KIND_RULES` の最初の行。
 - **付属**（`ATTACH_RULES`）: 名前で指した持ち主の箱に入る。`aws_s3_bucket_policy`、`aws_lambda_permission`、`aws_apigatewayv2_route`、`aws_subnet` など。持ち主がどの plan にもなければ描かず、件数だけ知らせる。
-  - FSx の部品（`aws_fsx_data_repository_association`、`aws_fsx_ontap_storage_virtual_machine`、`aws_fsx_ontap_volume`、`aws_fsx_openzfs_volume`、ONTAP と OpenZFS のボリュームに付けた `aws_fsx_s3_access_point_attachment`）は、cdk-likec4 と同じく、親がちょうど1つに決まるときだけ親の箱に入る。親がどの plan にもないか、1つに決まらなければ、自分の箱になり、親の候補があれば `uses` を引く（INV-33）。親も部品なら、その親が入る箱までたどる。OpenZFS の `root_volume_id` を指すボリュームとアクセスポイントは、ファイルシステムを親とする。
+  - FSx の部品（`aws_fsx_data_repository_association`、`aws_fsx_ontap_storage_virtual_machine`、`aws_fsx_ontap_volume`、`aws_fsx_openzfs_volume`、`aws_fsx_openzfs_snapshot`、ONTAP と OpenZFS のボリュームに付けた `aws_fsx_s3_access_point_attachment`）は、cdk-likec4 と同じく、親がちょうど1つに決まるときだけ親の箱に入る。親がどの plan にもないか、1つに決まらなければ、自分の箱になり、親の候補があれば `uses` を引く（INV-33）。親も部品なら、その親が入る箱までたどる。OpenZFS の `root_volume_id` を指すボリューム、スナップショット、アクセスポイントは、ファイルシステムを親とする。
 - **共有**（`SHARED_RULES`）: セキュリティグループ、ターゲットグループ、タスク定義など。使う箱が1つだけで、その箱が持ってよいものなら入り、そうでなければ自分の箱になって使う側から `uses` を引く（INV-17）。Blue/Green で入れ替わるターゲットグループは、いつも自分の箱。
 - **隠す**（`HIDDEN`）: IAM のロールとポリシー（関係になる）、ロググループ（書く側と読む側の関係になる。Lambda などが購読していて、書く側が plan にないものだけは箱にする）、アカウント全体の設定など。
 
@@ -86,8 +88,8 @@ ID は module 呼び出し・型・名前から作る（`module.api.aws_lambda_f
 | `security-group` | 通信を許す規則                                                                                                           | medium                                            |
 
 - 参照先が1つに決まらない（`each.value` の一部しか分からないなど）ときは medium。
-- `data` を指す参照は、その `data` が読むリソースを指すものとする。引数がリソースへの参照なら high、名前か ARN の文字列なら medium。`aws_secretsmanager_secret_version` は `secret_id` のシークレットを読むものとする。
-- `aws_rds_cluster` の `master_username`・`master_password` か、`aws_db_instance` の `username`・`password` がシークレットのバージョンを指せば、データベースからシークレットへ `uses` を引く。文字列で書いた値と、シークレットにも同じものを入れただけの値（`random_password` など）からは、何も引かない。
+- `data` か `ephemeral` を指す参照は、そのブロックが読むリソースを指すものとする。引数がリソースへの参照なら high、名前か ARN の文字列なら medium。`aws_secretsmanager_secret_version` は `secret_id` のシークレットを読むものとする。
+- `aws_rds_cluster` の `master_username`・`master_password`・`master_password_wo` か、`aws_db_instance` の `username`・`password`・`password_wo` がシークレットのバージョンを指せば、データベースからシークレットへ `uses` を引く。文字列で書いた値と、シークレットにも同じものを入れただけの値（`random_password` など）からは、何も引かない。
 - 同じ2つの箱の同じ向きの関係は1本にする。確度の高いものを選び、同じなら `src/core/index.ts` の `inferRelations` の順（イベント・統合、IAM、参照、鍵、セキュリティグループ）で最初のものを選ぶ。kind と via が同じ関係の根拠は足し合わせる。
 - `Resource: "*"` と、`NotAction`・`NotResource` の文は、対象を特定しないので関係にしない。件数を知らせ、`--verbose` で1件ずつ出す。`Deny` は関係にしない。条件（`Condition`）は見ない。
 - ARN の名前は丸ごと一致させ、`*`・`?` のある名前（`table/orders-*`、`arn:aws:s3:::*-logs/*`）はどのリソースにも結ばない。cdk-likec4 と同じ扱い。`Resource: "*"` と同じく対象を特定しないものとして件数に入れる。
@@ -112,7 +114,7 @@ ID は module 呼び出し・型・名前から作る（`module.api.aws_lambda_f
 
 - ビュー: `index`（全体）、root module が複数ならそれぞれの図（ID は root module の ID。`index`・`alarms`・`encryption` なら `<ID>-root`）、`alarms`、`encryption`、環境ごとのデプロイ図。アラームと KMS の鍵は、線が多く図の主題を隠すので既定の図から外す。
 - module の箱: 箱が50を超える root module（アラームと鍵は数えない）では、箱が2つ以上ある `module` の呼び出しを入れ子の箱（`module-<名前>`）に畳み、呼び出しごとのビュー（`<root>--<名前>--<名前>`）を作る。箱を開くとそのビューに移る（INV-32）。設定の `foldModules` で、いつも箱にするか枠にするかを決められる。要素の参照は、どちらでも `<root>.<ID>` のまま通る。LikeC4 が入れ子の中の ID も、1つしかなければ見つけるため。アラームと鍵は箱に入れない。
-- 枠: `module` の呼び出し（箱が2つ以上のとき）、VPC、サブネットの段。`foldModules` で module を箱にしたときは、module の枠の代わりに箱になる。FSx の S3 アクセスポイントの VPC は接続元の制限なので、枠を決めるのに使わない。段はデフォルトルートの行き先で public（IGW）・private（NAT など）・isolated（なし）に分ける。
+- 枠: `module` の呼び出し（箱が2つ以上のとき）、VPC、サブネットの段。`foldModules` で module を箱にしたときは、module の枠の代わりに箱になる。S3 のバケットのアクセスポイントと FSx の S3 アクセスポイントの VPC は接続元の制限なので、枠を決めるのに使わない。段はデフォルトルートの行き先で public（IGW）・private（NAT など）・isolated（なし）に分ける。
 - 出してよいのは、アドレス、属性名、IAM アクション、リージョン、型、設定の `title`・`describe`。plan にある値は出さない（INV-6）。警告には、設定にそのまま書かれた ARN も出す。変数などから来た ARN と名前は「its value is not shown」として伏せる。12桁続く数字は `*` で隠す（INV-4）。
 
 ## 8. CLI と設定
@@ -145,4 +147,4 @@ npm の公開 API は `defineConfig` と設定の型だけで、生成器の関�
 
 - 関係の表と型の表は手で保守する。AWS provider の新しい型は、表になければアイコンのない箱として出る。スキーマは `npm run aws-schema:update` で更新し、表にある名前が消えればテストが落ちる。
 - サンプルはこのリポジトリのために書いた構成なので、実際の環境での精度の証拠としては弱い。
-- `.tf` を読めない module（レジストリの module で `terraform init` をしていないなど）では、`locals` と `dynamic` の中の関係が落ちる。
+- `.tf` を読めない module（レジストリの module で `terraform init` をしていないなど）では、`locals`・`dynamic` の中と `ephemeral` を通る関係が落ちる。

@@ -194,7 +194,7 @@ model {
       icon aws:fsx
       metadata {
         tfAddress 'aws_fsx_openzfs_file_system.home'
-        tfTypes 'aws_fsx_openzfs_file_system, aws_fsx_openzfs_volume, aws_fsx_s3_access_point_attachment'
+        tfTypes 'aws_fsx_openzfs_file_system, aws_fsx_openzfs_snapshot, aws_fsx_openzfs_volume, aws_fsx_s3_access_point_attachment'
       }
     }
 

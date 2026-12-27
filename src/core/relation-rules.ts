@@ -180,6 +180,13 @@ const REFS: readonly RelationRule[] = [
       from: [type === "api_gateway_authorizer" ? "rest_api_id" : "api_id"],
     }),
   ),
+  ref("appsync_graphql_api", "invoke", [
+    "lambda_authorizer_config.authorizer_uri",
+    "additional_authentication_provider.lambda_authorizer_config.authorizer_uri",
+  ]),
+  ref("appsync_api", "invoke", [
+    "event_config.auth_provider.lambda_authorizer_config.authorizer_uri",
+  ]),
   ref("cloudfront_distribution", "invoke", [
     "default_cache_behavior.lambda_function_association.lambda_arn",
     "ordered_cache_behavior.lambda_function_association.lambda_arn",
@@ -310,7 +317,10 @@ const REFS: readonly RelationRule[] = [
   ]),
   ref("appsync_api", "uses", ["event_config.auth_provider.cognito_config.user_pool_id"]),
   ref("cognito_identity_pool", "uses", ["cognito_identity_providers.provider_name"]),
-  ref("kendra_index", "uses", ["user_token_configurations.jwt_token_type_configuration.url"]),
+  ref("kendra_index", "uses", [
+    "user_token_configurations.jwt_token_type_configuration.url",
+    "user_token_configurations.jwt_token_type_configuration.secrets_manager_arn",
+  ]),
   ref("wafv2_web_acl_association", "uses", ["web_acl_arn"], { from: ["resource_arn"] }),
   ref("bedrockagent_agent_knowledge_base_association", "uses", ["knowledge_base_id"], {
     from: ["agent_id"],
@@ -330,13 +340,16 @@ const REFS: readonly RelationRule[] = [
     { from: ["app_name"] },
   ),
   ref("db_instance", "uses", ["replicate_source_db"]),
-  ref("db_instance", "uses", ["username", "password"], { targets: ["secretsmanager_secret"] }),
-  ref("rds_cluster", "uses", ["master_username", "master_password"], {
+  ref("db_instance", "uses", ["username", "password", "password_wo"], {
+    targets: ["secretsmanager_secret"],
+  }),
+  ref("rds_cluster", "uses", ["master_username", "master_password", "master_password_wo"], {
     targets: ["secretsmanager_secret"],
   }),
   ref("fsx_data_repository_association", "uses", ["file_system_id"]),
   ref("fsx_ontap_storage_virtual_machine", "uses", ["file_system_id"]),
   ref("fsx_ontap_volume", "uses", ["storage_virtual_machine_id"]),
+  ref("fsx_openzfs_snapshot", "uses", ["volume_id"]),
   ref("fsx_openzfs_volume", "uses", ["parent_volume_id"]),
   ref("fsx_s3_access_point_attachment", "uses", [
     "ontap_configuration.volume_id",

@@ -308,6 +308,8 @@ describe("what the evaluator leaves of an expression", () => {
     ['{ for i, q in ["a", "a"] : q => i... }', "{a: [0, 1]}"],
     ['{ for i, q in ["a", "b"] : q => i if var.none }', "{a: some(0), b: some(1)}"],
     ["[for data in [{ x = { y = 1 } }] : data.x.y]", "[1]"],
+    ["[for ephemeral in [{ x = { y = 1 } }] : ephemeral.x.y]", "[1]"],
+    ["[for each in [{ data = { x = { y = 1 } } }] : each.data.x.y]", "[1]"],
     ["[for var in [{ none = 1 }] : var.none]", "[1]"],
     ['aws_sqs_queue.each["x"]["arn"]', 'aws_sqs_queue.each["x"].arn'],
     ['aws_sqs_queue.a["arn"][*]', "[aws_sqs_queue.a.arn]"],

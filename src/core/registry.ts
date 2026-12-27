@@ -411,6 +411,7 @@ export const ATTACH_RULES: readonly AttachRule[] = [
   fsxPart("fsx_data_repository_association", "file_system_id"),
   fsxPart("fsx_ontap_storage_virtual_machine", "file_system_id"),
   fsxPart("fsx_ontap_volume", "storage_virtual_machine_id"),
+  fsxPart("fsx_openzfs_snapshot", "volume_id"),
   fsxPart("fsx_openzfs_volume", "parent_volume_id"),
   fsxPart(
     "fsx_s3_access_point_attachment",
