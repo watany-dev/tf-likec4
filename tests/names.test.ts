@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { arrows, planOf } from "./plans.js";
 import type { TestPlan } from "./plans.js";
 import { generate } from "./output-contract.js";
+import { tell } from "./relate.js";
 
 /** The relations of a function that may do `action` on `resource`, given as its configuration has it. */
 const granted = (
@@ -128,5 +129,46 @@ describe("what an ARN written in the configuration names", () => {
     expect(granted(data + TABLE, "dynamodb:GetItem", of)).toEqual(["read dynamodbTableT"]);
     expect(granted(data + TABLE.replace("orders", "o"), "dynamodb:GetItem", of)).toEqual([]);
     expect(granted(data + TABLE.replace(/ {2}name.*\n/, ""), "dynamodb:GetItem", of)).toEqual([]);
+  });
+
+  it("is less sure by a name than by a reference", () => {
+    const queue = (argument: string) => `
+resource "aws_sqs_queue" "q" {
+  name = "jobs"
+}
+data "aws_sqs_queue" "d" {
+  ${argument}
+}
+resource "aws_sns_topic" "t" {}
+resource "aws_sns_topic_subscription" "s" {
+  topic_arn = aws_sns_topic.t.arn
+  endpoint  = data.aws_sqs_queue.d.arn
+}
+`;
+    const by = (argument: string) => tell(queue(argument)).relations;
+    expect(by('name = "jobs"')).toEqual(["snsTopicT trigger sqsQueueQ (event-source, medium)"]);
+    expect(by("arn = aws_sqs_queue.q.arn")).toEqual([
+      "snsTopicT trigger sqsQueueQ (event-source, high)",
+    ]);
+  });
+
+  it.each([
+    ["its name", "aws_dynamodb_table", "name = aws_dynamodb_table.t.name", 1],
+    ["the name of another type", "aws_kinesis_stream", "name = aws_dynamodb_table.t.name", 0],
+    ["an id", "aws_vpc_endpoint", "id = aws_dynamodb_table.t.vpc_endpoint_id", 1],
+    ["an ARN", "aws_arn", "arn = aws_dynamodb_table.t.arn", 1],
+    ["an ARN that is written", "aws_arn", 'arn = "arn:aws:dynamodb:::table/orders"', 1],
+    ["what else it asks for", "aws_dynamodb_table", "tags = aws_dynamodb_table.t.tags", 0],
+  ])("is what a data source refers to by %s", (_, type, argument, count) => {
+    const data = `data "${type}" "d" {\n  ${argument}\n}\n`;
+    expect(granted(data + TABLE, "dynamodb:GetItem", `data.${type}.d.arn`)).toHaveLength(count);
+  });
+
+  it("is no table by a name that only starts with that of one", () => {
+    const data = 'data "aws_dynamodb_table" "d" {\n  name = "${aws_dynamodb_table.t.id}-2"\n}\n';
+    const unnamed = TABLE.replace(/ {2}name.*\n/, "");
+    expect(granted(data + unnamed, "dynamodb:GetItem", "data.aws_dynamodb_table.d.arn")).toEqual(
+      [],
+    );
   });
 });
