@@ -9,12 +9,15 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { setImmediate, setTimeout } from "node:timers/promises";
+import { isDeepStrictEqual } from "node:util";
 import fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import { watch } from "../src/cli/watch.js";
 import { directory } from "./cli-run.js";
 
 const FILES = ["plan.json", "main.tf"] as const;
+/** Far longer than watch takes to see a change. */
+const GIVE_UP_MS = 15_000;
 /** How a file changes: `move` puts another in its place that is as old and as large. */
 const HOWS = ["write", "future", "move", "remove"] as const;
 
@@ -60,17 +63,25 @@ async function lastRead(changes: readonly Change[]) {
   const past = new Date(Date.now() - 60_000);
   for (const file of FILES) utimesSync(join(dir, file), past, past);
   let version = 0;
+  /**
+   * The files that were not there for the stamp. One that comes before the read, a moment later, and
+   * goes again is as before to watch: formal/README.md takes that for something that does not happen.
+   */
+  const missing = new Set<string>();
   const apply = (at: number) => {
-    for (const each of changes) if (each.at === at) change(dir, each, ++version);
+    for (const each of changes)
+      if (each.at === at && !(each.how === "remove" && missing.has(each.file)))
+        change(dir, each, ++version);
   };
   const abort = new AbortController();
-  let read: readonly (string | undefined)[] = [];
+  let read: readonly (string | undefined)[] | undefined;
   const running = watch(async (time, onRead) => {
     const texts: (string | undefined)[] = [];
     for (const [at, file] of FILES.entries()) {
       const path = join(dir, file);
       // The .tf file is one of a directory, as the CLI gives it.
       onRead(file === "main.tf" ? dir : path);
+      if (time === 0 && !existsSync(path)) missing.add(file);
       if (time === 0) apply(at);
       texts.push(textOf(path));
       await setImmediate();
@@ -78,12 +89,16 @@ async function lastRead(changes: readonly Change[]) {
     }
     read = texts;
   }, abort.signal);
+  while (read === undefined) await setTimeout(10);
   await setTimeout(450);
   apply(4);
-  await setTimeout(1600);
+  const now = FILES.map((file) => textOf(join(dir, file)));
+  // On a busy computer the next runs take longer than the intervals of watch.
+  const end = Date.now() + GIVE_UP_MS;
+  while (!isDeepStrictEqual(read, now) && Date.now() < end) await setTimeout(50);
   abort.abort();
   await running;
-  return { read, now: FILES.map((file) => textOf(join(dir, file))) };
+  return { read, now };
 }
 
 describe("tf-likec4 watch", () => {
