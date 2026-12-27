@@ -208,11 +208,11 @@ resource "aws_secretsmanager_secret" "db" {
   const read = (secretId: string, name = "db") =>
     `ephemeral "aws_secretsmanager_secret_version" "${name}" {\n  secret_id = ${secretId}\n}\n`;
   const cluster = (password: string) =>
-    `resource "aws_rds_cluster" "c" {\n  master_password = ${password}\n}\n`;
+    `resource "aws_rds_cluster" "c" {\n  master_password_wo = ${password}\n}\n`;
   const ID = "aws_secretsmanager_secret.db.id";
   const VALUE = "ephemeral.aws_secretsmanager_secret_version.db.secret_string";
   const missing = (refers: string) =>
-    `aws_rds_cluster.c: master_password refers to ${refers}, which the plan does not describe; ` +
+    `aws_rds_cluster.c: master_password_wo refers to ${refers}, which the plan does not describe; ` +
     "relations through it are missing. Pass the directory of the .tf files with --source.";
   const EPHEMERAL = "ephemeral.aws_secretsmanager_secret_version.db";
 

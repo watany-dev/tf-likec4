@@ -242,7 +242,7 @@ describe("the diagram of an app", () => {
             .concat(
               `ephemeral "aws_secretsmanager_secret_version" "${path}r7" {\n  secret_id = var.hidden\n}\n` +
                 `resource "aws_rds_cluster" "${path}r7" {\n` +
-                `  master_password = ephemeral.aws_secretsmanager_secret_version.${path}r7.secret_string\n}\n`,
+                `  master_password_wo = ephemeral.aws_secretsmanager_secret_version.${path}r7.secret_string\n}\n`,
             )
             .concat(
               `resource "aws_lambda_function" "${path}r8" {\n  role = aws_iam_role.${path}r8.arn\n}\n` +

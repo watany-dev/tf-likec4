@@ -6,8 +6,15 @@ steering・ハードルール・コマンドは AGENTS.md にまとめ、ここ�
 
 ## エージェントワークフロー（pstack）
 
-`.claude/settings.json` で poteto の pstack（`pstack@cursor-plugins`、upstream は `cursor/plugins` の `pstack/`）を有効にしている。
-フォルダを信頼すると Claude Code がマーケットプレイスと plugin の導入を求める。
+poteto の pstack（upstream は `cursor/plugins` の `pstack/`）を、2 つの経路で使えるようにしている。
+
+- 手元の Claude Code: `.claude/settings.json` で plugin（`pstack@cursor-plugins`）を有効にしている。フォルダを信頼すると、マーケットプレイスと plugin の導入を求められる。
+- クラウドのセッションとプロジェクトのスレッド: リポジトリの設定にある plugin は読み込まれない。代わりに、本体の写しを `.claude/pstack/` に置き、
+  `/pstack:poteto-mode` の入口を `.claude/commands/pstack/` に置いている。`/pstack:<name>` が見つからないときは、`.claude/pstack/skills/<name>/SKILL.md` を読んで従う。
+
+`.claude/pstack/` は手編集しない。`npm run pstack:update` で上流の最新に入れ替え（`-- <commit>` で版を指定）、差分をレビューする。取り込んだ commit は `.claude/pstack/UPSTREAM` にある。
+
+使い方と決まり:
 
 - 初回だけ `/pstack:setup-pstack` でモデルと推論予算を選ぶ。結果は `~/.claude/rules/pstack-models.md`（ユーザー側）に書かれる。
   モデル設定をこのリポジトリや CLAUDE.md に書かない。
