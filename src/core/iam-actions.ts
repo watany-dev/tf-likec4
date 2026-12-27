@@ -1,4 +1,5 @@
 import type { EdgeKind } from "./ir.js";
+import { matches } from "./wildcard.js";
 
 type ActionClass = "read" | "write" | "publish" | "invoke";
 
@@ -36,6 +37,53 @@ export const ACTION_RULES: readonly (readonly [
   ["send*", ["write"]],
 ];
 
+/** The actions on the data of a service, which a wildcard is read as those that it matches of. */
+const DATA_ACTIONS: readonly string[] = [
+  "dynamodb:batchgetitem",
+  "dynamodb:batchwriteitem",
+  "dynamodb:conditioncheckitem",
+  "dynamodb:deleteitem",
+  "dynamodb:getitem",
+  "dynamodb:putitem",
+  "dynamodb:query",
+  "dynamodb:scan",
+  "dynamodb:updateitem",
+  "ecr:batchgetimage",
+  "ecr:putimage",
+  "es:eshttpdelete",
+  "es:eshttpget",
+  "es:eshttphead",
+  "es:eshttppatch",
+  "es:eshttppost",
+  "es:eshttpput",
+  "events:putevents",
+  "execute-api:invoke",
+  "firehose:putrecord",
+  "firehose:putrecordbatch",
+  "kinesis:putrecord",
+  "kinesis:putrecords",
+  "lambda:invokefunction",
+  "lambda:invokefunctionurl",
+  "logs:getlogevents",
+  "logs:putlogevents",
+  "s3:deleteobject",
+  "s3:getobject",
+  "s3:listbucket",
+  "s3:putobject",
+  "secretsmanager:getsecretvalue",
+  "secretsmanager:putsecretvalue",
+  "secretsmanager:updatesecret",
+  "sns:publish",
+  "sqs:sendmessage",
+  "ssm:getparameter",
+  "ssm:getparameterhistory",
+  "ssm:getparameters",
+  "ssm:getparametersbypath",
+  "ssm:putparameter",
+  "states:startexecution",
+  "states:startsyncexecution",
+];
+
 /** The actions that the poller of an event source takes with the receiver's role. */
 const POLL_ACTIONS: ReadonlySet<string> = new Set([
   // SQS
@@ -60,10 +108,28 @@ const POLL_ACTIONS: ReadonlySet<string> = new Set([
   "kinesis:subscribetoshard",
 ]);
 
-export const isPolling = (action: string): boolean => POLL_ACTIONS.has(action.toLowerCase());
+/** The known actions that one with a wildcard allows, or the action alone when it has none. */
+function allowedBy(action: string): readonly string[] {
+  const name = action.toLowerCase();
+  return /[*?]/.test(name)
+    ? [...DATA_ACTIONS, ...POLL_ACTIONS].filter((each) => matches(name, each))
+    : [name];
+}
+
+export function isPolling(action: string): boolean {
+  const allowed = allowedBy(action);
+  return allowed.length > 0 && allowed.every((each) => POLL_ACTIONS.has(each));
+}
 
 export function classify(action: string): readonly ActionClass[] {
-  const name = action.slice(action.indexOf(":") + 1).toLowerCase();
+  const allowed = action === "*" ? [] : allowedBy(action);
+  return allowed.length === 0
+    ? classOf(action.toLowerCase())
+    : [...new Set(allowed.flatMap(classOf))];
+}
+
+function classOf(action: string): readonly ActionClass[] {
+  const name = action.slice(action.indexOf(":") + 1);
   if (name === "*") return ["read", "write"];
   return (
     ACTION_RULES.find(([pattern]) =>

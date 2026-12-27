@@ -89,6 +89,7 @@ ID は module 呼び出し・型・名前から作る（`module.api.aws_lambda_f
 - `Resource: "*"` と、`NotAction`・`NotResource` の文は、対象を特定しないので関係にしない。件数を知らせ、`--verbose` で1件ずつ出す。`Deny` は関係にしない。条件（`Condition`）は見ない。
 - イベントソースのポーリングのための IAM 許可は、逆向きの矢印にしない。
 - 信頼ポリシーが EKS クラスタの OIDC provider を指すロール（IRSA）は、クラスタの箱が使うものとする。Pod は plan にないので、どの Pod かは分からない。GitHub Actions など、ほかの provider のロールは対象にしない。
+- IAM アクションのワイルドカードは、`src/core/iam-actions.ts` のデータを扱うアクションのうち合うものすべてとして読む。`lambda:*`・`states:*` は invoke、`sns:*`・`events:*` は publish、`dynamodb:*`・`s3:*`・`sqs:*` は readwrite になる。表のどれにも合わなければ名前の先頭で決め、表にないサービスの `*` は readwrite とする。
 - `relations.minConfidence`（既定 `medium`）より低い関係は出さない。
 
 ## 6. 複数の root module と環境

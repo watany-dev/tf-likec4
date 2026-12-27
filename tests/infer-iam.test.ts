@@ -290,9 +290,12 @@ describe("what triggers a function", () => {
 }
 `;
   const trigger = "sqsQueueJobs trigger lambdaFunctionApi (event-source, high)";
-  it("is polled by the mapping, not by the function", () => {
+  it.each([
+    '"sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"',
+    '"sqs:Receive*", "sqs:DeleteMessage*", "sqs:GetQueue*"',
+  ])("is polled by the mapping, not by the function, with %s", (actions) => {
     const polls = policy(
-      'Effect = "Allow", Action = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"], Resource = aws_sqs_queue.jobs.arn',
+      `Effect = "Allow", Action = [${actions}], Resource = aws_sqs_queue.jobs.arn`,
     );
     expect(tell(BASE + MAPPING + polls).relations).toEqual([trigger]);
   });
