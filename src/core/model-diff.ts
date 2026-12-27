@@ -49,14 +49,15 @@ function modelIn(text: string): Model {
       const [from, kind, to] = relation.slice(1);
       open(relations, `${full(must(from))} -> ${full(must(to))}`, must(kind));
     }
-    description = DESCRIPTION.exec(line)?.[1] ?? description;
+    const described = DESCRIPTION.exec(line);
+    if (described !== null) description = unquoted(must(described[1]));
     const metadata = METADATA.exec(line);
     if (metadata !== null) {
-      const [name, value] = metadata.slice(1).map(unquoted);
-      add(must(value));
-      // One that no `describe` gives is the end of the address.
-      if (name === "tfAddress" && unquoted(description) !== /[^.]+\.[^.]+$/.exec(must(value))?.[0])
-        add(JSON.stringify(unquoted(description)));
+      const value = unquoted(must(metadata[2]));
+      add(value);
+      // One that no `describe` gives is the type and name that end the address.
+      if (metadata[1] === "tfAddress" && description !== value.split(".").slice(-2).join("."))
+        add(JSON.stringify(description));
     }
   }
   return { elements, relations };
@@ -89,8 +90,8 @@ function section(title: string, before: Entries, after: Entries) {
 
 /**
  * What a reader sees change between two texts of model.c4, as Markdown: elements by id with kind, title,
- * address and what `describe` says, and relations by their ends with kind, via and confidence. An empty text is a diagram of
- * nothing.
+ * address and what `describe` says, and relations by their ends with kind, via and confidence. An empty
+ * text is a diagram of nothing.
  */
 export function diffModels(before: string, after: string): string {
   const old = modelIn(before);

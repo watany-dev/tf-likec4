@@ -47,7 +47,11 @@ export type Expr =
       readonly right: Expr;
     }
   /** Some expression over `refs`: all that the plan JSON tells, with its value if none of them changes that. */
-  | { readonly type: "mentions"; readonly refs: readonly Expr[]; readonly value?: Expr };
+  | {
+      readonly type: "mentions";
+      readonly refs: readonly Expr[];
+      readonly value?: Expr | undefined;
+    };
 
 export type BinaryOperator =
   | "||"
