@@ -668,6 +668,17 @@ describe("what the plan alone names in an attribute without its key", () => {
     expect(alone(text, relations).relations).toEqual(relations);
   });
 
+  it("a rule that does not say what it can be tells nothing of it", () => {
+    const text = resources({
+      "secretsmanager_secret.s": "",
+      "ecs_task_definition.t": `container_definitions = jsonencode([{
+    secrets = [{ name = "S", valueFrom = aws_secretsmanager_secret.s.arn }]
+  }])`,
+    });
+    const told = alone(text, ["ecsTaskDefinitionT read secretsmanagerSecretS (ref, high)"]);
+    expect(told.relations).toEqual(["ecsTaskDefinitionT uses secretsmanagerSecretS (ref, medium)"]);
+  });
+
   it("a local is a warning", () => {
     const text = `locals {
   app = aws_security_group.app.id

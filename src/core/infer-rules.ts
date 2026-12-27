@@ -14,6 +14,11 @@ interface End {
   readonly attributes: readonly string[];
 }
 
+/** What of the things that attributes name can be an end, as a rule has it. */
+type Filters = {
+  readonly [Name in "targets" | "except" | "unplaced"]?: RelationRule[Name] | undefined;
+};
+
 export class Inference {
   readonly graph: Graph;
   readonly boxes: Boxes;
@@ -33,7 +38,7 @@ export class Inference {
   private ends(
     instance: BlockInstance,
     attributes: readonly string[],
-    { targets, except = [], unplaced }: Pick<RelationRule, "targets" | "except" | "unplaced"> = {},
+    { targets, except = [], unplaced }: Filters = {},
   ): readonly End[] {
     if (attributes.length === 0)
       return this.boxesOf(instance).map((box) => ({ box, certain: true, attributes: [] }));
@@ -71,10 +76,9 @@ export class Inference {
     if (rule.when !== undefined && this.graph.text(instance, rule.when[0]) !== rule.when[1])
       return [];
     if (rule.unless !== undefined && this.ends(instance, [rule.unless]).length > 0) return [];
-    const { sources, unplaced } = rule;
     const from = this.ends(instance, rule.from, {
-      ...(sources === undefined ? {} : { targets: sources }),
-      ...(unplaced === undefined ? {} : { unplaced }),
+      targets: rule.sources,
+      unplaced: rule.unplaced,
     });
     const to = this.ends(instance, rule.to, rule);
     if (from.length > 0 && to.length === 0) this.noteOutside(instance, rule.to);
