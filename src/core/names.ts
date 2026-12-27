@@ -48,6 +48,9 @@ const NAMED: Readonly<Record<string, NamedType>> = {
   aws_ssm_parameter: { attribute: "name", service: "ssm", arns: ["parameter/{}"], rooted: true },
 };
 
+/** The argument of a type that has its name. */
+export const nameAttributeOf = (type: string): string | undefined => NAMED[type]?.attribute;
+
 /** Attributes that take the bare name of a resource, by their last name, and the type they name. */
 const NAMING_ATTRIBUTES: readonly (readonly [attribute: RegExp, type: Pattern])[] = [
   [/(?:^|\.)function_name$/, "lambda_function"],

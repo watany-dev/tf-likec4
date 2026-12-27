@@ -258,6 +258,21 @@ describe("security groups", () => {
       },
       "dbInstanceDb connect securityGroupWeb",
     ],
+    [
+      "a rule of a group that EKS makes and a data source reads",
+      {
+        "db_instance.db": "",
+        "security_group.db": "",
+        "eks_cluster.c": "",
+        "security_group_rule.r": `type = "ingress"
+  security_group_id = data.aws_security_group.cluster.id
+  source_security_group_id = aws_security_group.web.id
+}
+data "aws_security_group" "cluster" {
+  id = aws_eks_cluster.c.vpc_config[0].cluster_security_group_id`,
+      },
+      "securityGroupWeb connect eksClusterC",
+    ],
   ])("%s", (_, blocks, relation) => {
     expect(relationsOf({ ...TWO, ...blocks })).toEqual(
       [

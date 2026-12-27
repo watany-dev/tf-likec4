@@ -3,7 +3,7 @@ import { Evaluator } from "./evaluate.js";
 import type { BlockInstance } from "./evaluate.js";
 import type { ResourcePath } from "./ir.js";
 import { resourcePath } from "./ir.js";
-import { NameLookup } from "./names.js";
+import { nameAttributeOf, NameLookup } from "./names.js";
 import type { Notes } from "./notes.js";
 import { expressionsIn } from "./plan.js";
 import type { ConfigBlock, Plan } from "./plan.js";
@@ -94,16 +94,26 @@ export class Graph {
   /** The planned instances that a reference names. */
   private instancesOf({ ref, certain }: Mention): readonly Omit<Target, "attribute">[] {
     const { block, at, key } = ref;
-    if (block.data) {
-      const data = { block, at, key, keys: [], values: {} };
-      return this.names
-        .behind(data, this.body(data))
-        .map((instance) => ({ instance, certain: false }));
-    }
+    if (block.data) return this.behind({ block, at, key, keys: [], values: {} });
     const found = (this.byBlock.get(block) ?? []).filter((each) => each.at === at);
     return found
       .filter((each) => key === undefined || each.key === key)
       .map((instance) => ({ instance, certain }));
+  }
+
+  /** What a data source reads: what has the name that it asks for, or what it takes the id or ARN of. */
+  private behind(data: BlockInstance): readonly Omit<Target, "attribute">[] {
+    const body = this.body(data);
+    const { type } = data.block;
+    const byName = this.names.behind(data, body);
+    if (byName.length > 0) return byName.map((instance) => ({ instance, certain: false }));
+    const names = valuesAt(body, nameAttributeOf(type) ?? "").filter((name) => name.type === "ref");
+    return [
+      ...["id", "arn"].flatMap((attribute) => this.at(data, [attribute])),
+      ...names
+        .flatMap((name) => this.targets(name, ""))
+        .filter(({ instance }) => instance.block.type === type),
+    ];
   }
 
   /** The instances that a value names, by reference or by a literal ARN or name. */
