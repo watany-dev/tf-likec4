@@ -31,8 +31,14 @@ const has = (type: string, path: string) => {
   const parent = path.slice(0, path.lastIndexOf("."));
   return JSON_ATTRIBUTES.some((name) => parent === name || parent.startsWith(`${name}.`));
 };
-/** `ingress` and `egress` are attributes that hold objects, which the schema does not name. */
-const JSON_ATTRIBUTES = ["container_definitions", "environment.variables", "ingress", "egress"];
+/** The last three are attributes that hold objects, whose attributes the schema does not name. */
+const JSON_ATTRIBUTES = [
+  "container_definitions",
+  "environment.variables",
+  "ingress",
+  "egress",
+  "prompt_override_configuration",
+];
 
 /** What only an earlier version of the provider has. */
 const EARLIER = ["batch_job_queue: compute_environments"];

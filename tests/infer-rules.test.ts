@@ -182,6 +182,20 @@ describe("rules that name both ends in one block", () => {
       ],
     ],
     [
+      "an agent with the function that parses the output of its model",
+      {
+        "lambda_function.parser": "",
+        "lambda_function.named": "",
+        "bedrockagent_agent.a": `prompt_override_configuration = [{
+    override_lambda = aws_lambda_function.parser.arn
+    prompt_configurations = [{
+      base_prompt_template = "Ask \${aws_lambda_function.named.function_name}"
+    }]
+  }]`,
+      },
+      ["bedrockagentAgentA invoke lambdaFunctionParser (ref, high)"],
+    ],
+    [
       "a distribution with a bucket, a certificate and a firewall",
       {
         "s3_bucket.site": "",
