@@ -554,40 +554,44 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
  * The arguments of the functions that have to be lists or objects, by the position of the first and
  * the last. Terraform fails on another value there, and most fail on null too.
  */
-const COLLECTIONS: Readonly<
-  Record<string, readonly [type: "list" | "object", from: number, to: number]>
-> = {
-  compact: ["list", 0, 0],
-  concat: ["list", 0, Infinity],
-  contains: ["list", 0, 0],
-  distinct: ["list", 0, 0],
-  element: ["list", 0, 0],
-  flatten: ["list", 0, 0],
-  join: ["list", 1, Infinity],
-  keys: ["object", 0, 0],
-  lookup: ["object", 0, 0],
-  one: ["list", 0, 0],
-  reverse: ["list", 0, 0],
-  setproduct: ["list", 0, Infinity],
-  setunion: ["list", 0, Infinity],
-  slice: ["list", 0, 0],
-  sort: ["list", 0, 0],
-  values: ["object", 0, 0],
-  zipmap: ["list", 0, 1],
-  // These take null too.
-  merge: ["object", 0, Infinity],
-  tolist: ["list", 0, 0],
-  tomap: ["object", 0, 0],
-  toset: ["list", 0, 0],
-};
+const COLLECTIONS = new Map<string, readonly [type: "list" | "object", from: number, to: number]>(
+  Object.entries({
+    compact: ["list", 0, 0],
+    concat: ["list", 0, Infinity],
+    contains: ["list", 0, 0],
+    distinct: ["list", 0, 0],
+    element: ["list", 0, 0],
+    flatten: ["list", 0, 0],
+    join: ["list", 1, Infinity],
+    keys: ["object", 0, 0],
+    lookup: ["object", 0, 0],
+    one: ["list", 0, 0],
+    reverse: ["list", 0, 0],
+    setproduct: ["list", 0, Infinity],
+    setunion: ["list", 0, Infinity],
+    slice: ["list", 0, 0],
+    sort: ["list", 0, 0],
+    values: ["object", 0, 0],
+    zipmap: ["list", 0, 1],
+    // These take null too.
+    merge: ["object", 0, Infinity],
+    tolist: ["list", 0, 0],
+    tomap: ["object", 0, 0],
+    toset: ["list", 0, 0],
+  }),
+);
 const NULLABLE: ReadonlySet<string> = new Set(["merge", "tolist", "tomap", "toset"]);
 
 /** The arguments of the functions that have to be whole numbers, by the position of the first. */
-const WHOLE: Readonly<Record<string, number>> = { element: 1, slice: 1, substr: 1 };
+const WHOLE: ReadonlyMap<string, number> = new Map([
+  ["element", 1],
+  ["slice", 1],
+  ["substr", 1],
+]);
 
 /** Whether an argument of the function is certainly none that Terraform takes there. */
 function isMistyped(name: string, args: readonly Value[]): boolean {
-  const [type, from, to] = COLLECTIONS[name] ?? ["list", 0, -1];
+  const [type, from, to] = COLLECTIONS.get(name) ?? ["list", 0, -1];
   const others = [type === "list" ? "object" : "list", "known", "text", "json"];
   return args.some(
     (arg, index) =>
@@ -595,7 +599,7 @@ function isMistyped(name: string, args: readonly Value[]): boolean {
         index <= to &&
         others.includes(arg.type) &&
         !(isNull(arg) && NULLABLE.has(name))) ||
-      (index >= (WHOLE[name] ?? Infinity) && Number.isNaN(wholeOf(arg))),
+      (index >= (WHOLE.get(name) ?? Infinity) && Number.isNaN(wholeOf(arg))),
   );
 }
 
