@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
+import { jsonOf } from "../src/core/index.js";
 import { arrows, planOf } from "./plans.js";
 import type { TestPlan } from "./plans.js";
 import { generate } from "./output-contract.js";
@@ -231,6 +232,27 @@ resource "aws_lambda_function" "f" {
     expect(allowed('path = "/app/"', "other/")).toEqual([]);
     expect(allowed("", "app/")).toEqual([]);
     expect(allowed("path = terraform_data.x.id", "")).toEqual([]);
+  });
+
+  it("has the name that the plan tells beside what that refers to", () => {
+    const { plan, ...input } = planOf({
+      modules: {
+        "": `${TABLE}
+resource "aws_lambda_function" "f" {
+  environment {
+    variables = { TABLE = "arn:aws:dynamodb:us-east-1:111122223333:table/orders" }
+  }
+}`,
+      },
+      planOnly: true,
+    });
+    const both = JSON.stringify(plan).replace(
+      '"name":{"constant_value":"orders"}',
+      '"name":{"constant_value":"orders","references":["var.none"]}',
+    );
+    expect(both).toContain("var.none");
+    const { model } = generate([{ ...input, plan: jsonOf(both) }]);
+    expect(arrows(model)).toEqual(["lambdaFunctionF uses dynamodbTableT"]);
   });
 
   it("is what a data source reads by the name of a resource", () => {
