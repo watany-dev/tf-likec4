@@ -5,6 +5,13 @@ import { resources, tell } from "./relate.js";
 /** The relations of blocks by `<type>.<name>`, each with its arguments. */
 const relationsOf = (blocks: Readonly<Record<string, string>>) => tell(resources(blocks)).relations;
 
+const TOKEN_KEY_IN_SECRET = `user_token_configurations {
+    jwt_token_type_configuration {
+      key_location = "SECRET_MANAGER"
+      secrets_manager_arn = aws_secretsmanager_secret.jwt.arn
+    }
+  }`;
+
 describe("rules that name both ends in one block", () => {
   it.each<[string, Readonly<Record<string, string>>, readonly string[]]>([
     [
@@ -227,6 +234,25 @@ describe("rules that name both ends in one block", () => {
   }`,
       },
       ["kendraIndexDocs uses cognitoUserPoolUsers (ref, high)"],
+    ],
+    [
+      "a search index and the secret whose key proves its users' tokens",
+      { "secretsmanager_secret.jwt": "", "kendra_index.docs": TOKEN_KEY_IN_SECRET },
+      ["kendraIndexDocs uses secretsmanagerSecretJwt (ref, high)"],
+    ],
+    [
+      "a search index whose role may read the secret whose key proves its users' tokens",
+      {
+        "secretsmanager_secret.jwt": "",
+        "iam_role.index": "",
+        "iam_role_policy.index": `role = aws_iam_role.index.id
+  policy = jsonencode({ Statement = [{
+    Effect = "Allow", Action = "secretsmanager:GetSecretValue", Resource = aws_secretsmanager_secret.jwt.arn
+  }] })`,
+        "kendra_index.docs": `role_arn = aws_iam_role.index.arn
+  ${TOKEN_KEY_IN_SECRET}`,
+      },
+      ["kendraIndexDocs read secretsmanagerSecretJwt (iam, high)"],
     ],
     [
       "Service Catalog products in a portfolio",
