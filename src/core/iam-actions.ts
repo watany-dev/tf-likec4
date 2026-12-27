@@ -108,12 +108,12 @@ const POLL_ACTIONS: ReadonlySet<string> = new Set([
   "kinesis:subscribetoshard",
 ]);
 
+const KNOWN_ACTIONS: readonly string[] = [...DATA_ACTIONS, ...POLL_ACTIONS];
+
 /** The known actions that one with a wildcard allows, or the action alone when it has none. */
 function allowedBy(action: string): readonly string[] {
   const name = action.toLowerCase();
-  return /[*?]/.test(name)
-    ? [...DATA_ACTIONS, ...POLL_ACTIONS].filter((each) => matches(name, each))
-    : [name];
+  return /[*?]/.test(name) ? KNOWN_ACTIONS.filter((each) => matches(name, each)) : [name];
 }
 
 export function isPolling(action: string): boolean {
@@ -123,19 +123,13 @@ export function isPolling(action: string): boolean {
 
 export function classify(action: string): readonly ActionClass[] {
   const allowed = action === "*" ? [] : allowedBy(action);
-  return allowed.length === 0
-    ? classOf(action.toLowerCase())
-    : [...new Set(allowed.flatMap(classOf))];
+  return allowed.length === 0 ? classOf(action.toLowerCase()) : allowed.flatMap(classOf);
 }
 
 function classOf(action: string): readonly ActionClass[] {
   const name = action.slice(action.indexOf(":") + 1);
   if (name === "*") return ["read", "write"];
-  return (
-    ACTION_RULES.find(([pattern]) =>
-      pattern.endsWith("*") ? name.startsWith(pattern.slice(0, -1)) : name === pattern,
-    )?.[1] ?? []
-  );
+  return ACTION_RULES.find(([pattern]) => matches(pattern, name))?.[1] ?? [];
 }
 
 function kindOfClasses(classes: ReadonlySet<ActionClass>): EdgeKind {

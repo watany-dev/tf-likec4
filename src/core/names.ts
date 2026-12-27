@@ -8,8 +8,8 @@ import { matches } from "./wildcard.js";
 interface NamedType {
   readonly attribute: string;
   readonly service: string;
-  /** The resource part of the ARNs, with `{}` for the name. */
-  readonly arns: readonly string[];
+  /** What is before the name in the resource part of the ARNs. */
+  readonly prefixes: readonly string[];
   /** The name can have a `/`, so what follows one in an ARN is a part of it. */
   readonly nested?: true;
   /** What AWS adds to the name in the ARNs, or a policy has for that. */
@@ -29,63 +29,68 @@ const NAMED: Readonly<Record<string, NamedType>> = {
   aws_cloudwatch_event_bus: {
     attribute: "name",
     service: "events",
-    arns: ["event-bus/{}"],
+    prefixes: ["event-bus/"],
     nested: true,
   },
   aws_cloudwatch_log_group: {
     attribute: "name",
     service: "logs",
-    arns: ["log-group:{}"],
+    prefixes: ["log-group:"],
     nested: true,
   },
-  aws_codebuild_project: { attribute: "name", service: "codebuild", arns: ["project/{}"] },
-  aws_codedeploy_app: { attribute: "name", service: "codedeploy", arns: ["application:{}"] },
-  aws_dynamodb_table: { attribute: "name", service: "dynamodb", arns: ["table/{}"] },
-  aws_ecr_repository: { attribute: "name", service: "ecr", arns: ["repository/{}"], nested: true },
-  aws_ecs_cluster: { attribute: "name", service: "ecs", arns: ["cluster/{}"] },
-  aws_eks_cluster: { attribute: "name", service: "eks", arns: ["cluster/{}"] },
+  aws_codebuild_project: { attribute: "name", service: "codebuild", prefixes: ["project/"] },
+  aws_codedeploy_app: { attribute: "name", service: "codedeploy", prefixes: ["application:"] },
+  aws_dynamodb_table: { attribute: "name", service: "dynamodb", prefixes: ["table/"] },
+  aws_ecr_repository: {
+    attribute: "name",
+    service: "ecr",
+    prefixes: ["repository/"],
+    nested: true,
+  },
+  aws_ecs_cluster: { attribute: "name", service: "ecs", prefixes: ["cluster/"] },
+  aws_eks_cluster: { attribute: "name", service: "eks", prefixes: ["cluster/"] },
   aws_glue_catalog_database: {
     attribute: "name",
     service: "glue",
-    arns: ["database/{}", "table/{}"],
+    prefixes: ["database/", "table/"],
   },
   aws_iam_policy: {
     attribute: "name",
     service: "iam",
-    arns: ["policy/{}"],
+    prefixes: ["policy/"],
     nested: true,
     inArn: withPath,
   },
   aws_iam_role: {
     attribute: "name",
     service: "iam",
-    arns: ["role/{}"],
+    prefixes: ["role/"],
     nested: true,
     inArn: withPath,
   },
   aws_kinesis_firehose_delivery_stream: {
     attribute: "name",
     service: "firehose",
-    arns: ["deliverystream/{}"],
+    prefixes: ["deliverystream/"],
   },
-  aws_kinesis_stream: { attribute: "name", service: "kinesis", arns: ["stream/{}"] },
-  aws_kms_alias: { attribute: "name", service: "kms", arns: ["{}"], nested: true },
-  aws_lambda_function: { attribute: "function_name", service: "lambda", arns: ["function:{}"] },
-  aws_s3_bucket: { attribute: "bucket", service: "s3", arns: ["{}"] },
+  aws_kinesis_stream: { attribute: "name", service: "kinesis", prefixes: ["stream/"] },
+  aws_kms_alias: { attribute: "name", service: "kms", prefixes: [""], nested: true },
+  aws_lambda_function: { attribute: "function_name", service: "lambda", prefixes: ["function:"] },
+  aws_s3_bucket: { attribute: "bucket", service: "s3", prefixes: [""] },
   aws_secretsmanager_secret: {
     attribute: "name",
     service: "secretsmanager",
-    arns: ["secret:{}"],
+    prefixes: ["secret:"],
     nested: true,
     suffix: /-(?:\*|[A-Za-z0-9?]{6})$/,
   },
-  aws_sfn_state_machine: { attribute: "name", service: "states", arns: ["stateMachine:{}"] },
-  aws_sns_topic: { attribute: "name", service: "sns", arns: ["{}"] },
-  aws_sqs_queue: { attribute: "name", service: "sqs", arns: ["{}"] },
+  aws_sfn_state_machine: { attribute: "name", service: "states", prefixes: ["stateMachine:"] },
+  aws_sns_topic: { attribute: "name", service: "sns", prefixes: [""] },
+  aws_sqs_queue: { attribute: "name", service: "sqs", prefixes: [""] },
   aws_ssm_parameter: {
     attribute: "name",
     service: "ssm",
-    arns: ["parameter/{}"],
+    prefixes: ["parameter/"],
     nested: true,
     inArn: (name) => name.replace(/^\//, ""),
   },
@@ -175,12 +180,7 @@ export class NameLookup {
     for (const [type, rule] of Object.entries(NAMED)) {
       if (rule.service !== service) continue;
       for (const name of namesIn(rule, resource)) {
-        const found = this.find(
-          this.byArn,
-          type,
-          name,
-          region === "" ? "*" : region.replaceAll(ANY, "*"),
-        );
+        const found = this.find(this.byArn, type, name, region.replaceAll(ANY, "*") || "*");
         if (found.length > 0) return found;
       }
     }
@@ -197,12 +197,11 @@ export class NameLookup {
 }
 
 /** The names that the resource part of an ARN can hold, without what is below the resource. */
-function namesIn({ arns, nested, suffix }: NamedType, resource: string): readonly string[] {
-  return arns.flatMap((arn) => {
-    const before = arn.replace("{}", "");
-    if (!resource.startsWith(before)) return [];
+function namesIn({ prefixes, nested, suffix }: NamedType, resource: string): readonly string[] {
+  return prefixes.flatMap((prefix) => {
+    if (!resource.startsWith(prefix)) return [];
     // `<name>/*`, `<name>/index/*`, `<name>:*` are parts of what has the name.
-    const name = resource.slice(before.length).replace(nested === true ? /:[^]*/ : /[/:][^]*/, "");
+    const name = resource.slice(prefix.length).replace(nested === true ? /:[^]*/ : /[/:][^]*/, "");
     return suffix === undefined ? [name] : [name, name.replace(suffix, "")];
   });
 }

@@ -97,22 +97,19 @@ const literal = (value: Json): Expr => {
  * The references of an expression. The plan JSON lists `a.b.c` and then every shorter form of it down
  * to the block, so only those that no longer one starts with say something.
  */
-function mentioned(references: readonly Json[]): Extract<Expr, { type: "mentions" }> {
+function mentioned(references: readonly Json[]): readonly Expr[] {
   const texts = references.filter((each) => typeof each === "string");
   const longest = texts.filter(
     (text) =>
       !texts.some((other) => /^[.[]/.test(other.slice(text.length)) && other.startsWith(text)),
   );
-  return {
-    type: "mentions",
-    refs: longest.map((text) => {
-      try {
-        return parseExpression(text);
-      } catch {
-        return { type: "mentions", refs: [] };
-      }
-    }),
-  };
+  return longest.map((text) => {
+    try {
+      return parseExpression(text);
+    } catch {
+      return { type: "mentions", refs: [] };
+    }
+  });
 }
 
 /** The expression of `{ constant_value }`, `{ references }` or both; undefined for a nested block. */
@@ -120,7 +117,7 @@ export function expressionOf(json: Json | undefined): Expr | undefined {
   if (!isJsonObject(json)) return undefined;
   const value = json.constant_value === undefined ? undefined : literal(json.constant_value);
   if (Array.isArray(json.references))
-    return { ...mentioned(json.references), ...(value === undefined ? {} : { value }) };
+    return { type: "mentions", refs: mentioned(json.references), value };
   if (value !== undefined) return value;
   return Object.keys(json).length === 0 ? { type: "mentions", refs: [] } : undefined;
 }
