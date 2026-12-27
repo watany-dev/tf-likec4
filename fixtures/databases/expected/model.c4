@@ -168,6 +168,16 @@ model {
       }
     }
 
+    fsxOntapFileSystemDocuments = filesystem 'documents' {
+      #generated
+      description 'aws_fsx_ontap_file_system.documents'
+      icon aws:fsx
+      metadata {
+        tfAddress 'aws_fsx_ontap_file_system.documents'
+        tfTypes 'aws_fsx_ontap_file_system, aws_fsx_ontap_storage_virtual_machine'
+      }
+    }
+
     kmsKeyData = key 'data' {
       #generated
       description 'aws_kms_key.data'
@@ -328,6 +338,20 @@ model {
         evidence 'aws_elasticache_replication_group.sessions: security_group_ids'
       }
     }
+    fsxOntapFileSystemDocuments -[uses]-> kmsKeyData {
+      metadata {
+        via 'ref'
+        confidence 'high'
+        evidence 'aws_fsx_ontap_file_system.documents: kms_key_id'
+      }
+    }
+    fsxOntapFileSystemDocuments -[uses]-> securityGroupData {
+      metadata {
+        via 'ref'
+        confidence 'high'
+        evidence 'aws_fsx_ontap_file_system.documents: security_group_ids'
+      }
+    }
     lambdaFunctionRotate -[uses]-> dbProxyAurora {
       metadata {
         via 'env'
@@ -433,6 +457,7 @@ deployment {
         instanceOf terraform.dbProxyAurora
         instanceOf terraform.efsFileSystemShared
         instanceOf terraform.elasticacheReplicationGroupSessions
+        instanceOf terraform.fsxOntapFileSystemDocuments
         instanceOf terraform.kmsKeyData
         instanceOf terraform.lambdaFunctionRotate
         instanceOf terraform.opensearchDomainProducts
@@ -466,6 +491,7 @@ views {
             terraform.dbProxyAurora,
             terraform.efsFileSystemShared,
             terraform.elasticacheReplicationGroupSessions,
+            terraform.fsxOntapFileSystemDocuments,
             terraform.lambdaFunctionRotate,
             terraform.opensearchDomainProducts,
             terraform.rdsClusterAurora

@@ -186,13 +186,17 @@ export class Graph {
     if (role.role === "draw" || role.role === "share" || this.isLogSource(instance))
       owners.set(pathOf(instance.block), instance);
     else if (role.role === "attach") {
-      const { to, owners: allowed = ["*"] } = role.rule;
+      const { to, owners: allowed = ["*"], standsAlone = false } = role.rule;
       for (const attribute of to) {
         for (const target of this.at(instance, [attribute]))
           for (const [path, owner] of this.owners(target.instance))
             if (target.instance !== instance && matchesAny(allowed, owner.block.type))
               owners.set(path, owner);
         if (owners.size > 0) break;
+      }
+      if (standsAlone && owners.size !== 1) {
+        owners.clear();
+        owners.set(pathOf(instance.block), instance);
       }
       if (owners.size === 0)
         this.notes.unlist(
