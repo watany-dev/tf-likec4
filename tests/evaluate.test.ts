@@ -29,6 +29,9 @@ const OPEN: ReadonlySet<string> = new Set([
   'contains([["a"]], tolist(["a"]))',
   'contains([toset(["a"])], ["a"])',
   'contains([1], "1")',
+  "coalesce(1, null, true)",
+  "coalesce(-1.5, null, false)",
+  'try(coalesce(1, tostring(null), true), "no")',
   // Numbers that need more digits than JavaScript has
   'tonumber("1p3")',
   '"${1 / 3}"',
