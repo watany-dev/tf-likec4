@@ -180,6 +180,22 @@ describe("rules that name both ends in one block", () => {
         "cloudfrontDistributionD uses wafv2WebAclW (ref, high)",
       ],
     ],
+    [
+      "Service Catalog products in a portfolio",
+      {
+        "servicecatalog_portfolio.p": "",
+        "servicecatalog_product.db": "",
+        "servicecatalog_product.web": "",
+        "servicecatalog_product_portfolio_association.db": `portfolio_id = aws_servicecatalog_portfolio.p.id
+  product_id = aws_servicecatalog_product.db.id`,
+        "servicecatalog_product_portfolio_association.web": `portfolio_id = aws_servicecatalog_portfolio.p.id
+  product_id = aws_servicecatalog_product.web.id`,
+      },
+      [
+        "servicecatalogProductDb uses servicecatalogPortfolioP (ref, high)",
+        "servicecatalogProductWeb uses servicecatalogPortfolioP (ref, high)",
+      ],
+    ],
   ])("%s", (_, blocks, relations) => {
     expect(relationsOf(blocks)).toEqual(relations);
   });
@@ -281,6 +297,32 @@ data "aws_security_group" "cluster" {
         "instanceWeb2 uses securityGroupWeb (ref, high)",
       ].sort(),
     );
+  });
+});
+
+describe("a setting whose box one of its attributes names", () => {
+  it("is as sure of its relation as that attribute is", () => {
+    const text = `${resources({
+      "servicecatalog_portfolio.p": "",
+      "servicecatalog_product.db": "",
+      "servicecatalog_product.web": "",
+    })}
+resource "aws_servicecatalog_product_portfolio_association" "all" {
+  for_each     = { db = aws_servicecatalog_product.db.id, web = aws_servicecatalog_product.web.id }
+  portfolio_id = aws_servicecatalog_portfolio.p.id
+  product_id   = each.value
+}
+`;
+    const plan = {
+      modules: { "": text },
+      keys: { "aws_servicecatalog_product_portfolio_association.all": ["db", "web"] },
+    };
+    const relations = (confidence: string) => [
+      `servicecatalogProductDb uses servicecatalogPortfolioP (ref, ${confidence})`,
+      `servicecatalogProductWeb uses servicecatalogPortfolioP (ref, ${confidence})`,
+    ];
+    expect(tell(plan).relations).toEqual(relations("high"));
+    expect(tell({ ...plan, planOnly: true }).relations).toEqual(relations("medium"));
   });
 });
 

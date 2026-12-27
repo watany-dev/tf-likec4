@@ -538,6 +538,7 @@ export const ATTACH_RULES: readonly AttachRule[] = [
   attach("sagemaker_model_package_group_policy", "model_package_group_name"),
   attach("servicecatalog_principal_portfolio_association", "portfolio_id"),
   attach("servicecatalog_portfolio_share", "portfolio_id"),
+  attach("servicecatalog_product_portfolio_association", "product_id", "portfolio_id"),
   attach("ssm_maintenance_window_*", "window_id"),
   attach("ssm_patch_group", "baseline_id"),
   attach("transfer_access", "server_id"),

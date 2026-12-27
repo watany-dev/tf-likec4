@@ -30,6 +30,21 @@ describe("settings are in the box of what they belong to", () => {
       ["dbInstanceD: db_instance, db_snapshot, db_snapshot_copy"],
     ],
     [
+      "or by the next one when the first names none in the plans",
+      {
+        "servicecatalog_portfolio.p": "",
+        "servicecatalog_product.web": "",
+        "servicecatalog_product_portfolio_association.elsewhere": `portfolio_id = aws_servicecatalog_portfolio.p.id
+  product_id = "prod-elsewhere"`,
+        "servicecatalog_product_portfolio_association.web": `portfolio_id = aws_servicecatalog_portfolio.p.id
+  product_id = aws_servicecatalog_product.web.id`,
+      },
+      [
+        "servicecatalogPortfolioP: servicecatalog_portfolio, servicecatalog_product_portfolio_association",
+        "servicecatalogProductWeb: servicecatalog_product, servicecatalog_product_portfolio_association",
+      ],
+    ],
+    [
       "only when it is of a type that they can belong to",
       {
         "ecs_cluster.c": 'name = "c"',
