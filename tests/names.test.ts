@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import { arrows, planOf } from "./plans.js";
 import type { TestPlan } from "./plans.js";
@@ -83,7 +84,7 @@ describe("what an ARN written in the configuration names", () => {
     expect(granted(blocks, action, `"arn:aws:other${text}"`)).toEqual([]);
   });
 
-  it("is a resource for what is below its name, the longest name that one has", () => {
+  it("is a resource for what is below its name", () => {
     const arn = "arn:aws:dynamodb:ap-northeast-1:123456789012:table/orders";
     for (const below of ["", "/index/*", "/*", ":x"])
       expect(granted(TABLE, "dynamodb:GetItem", `"${arn}${below}"`)).toEqual([
@@ -122,6 +123,114 @@ describe("what an ARN written in the configuration names", () => {
     const here = arn.replace("us-east-1", "${data.aws_region.here.name}");
     const blocks = `${provider("eu-west-1")}data "aws_region" "here" {}\n${TABLE}`;
     expect(granted(blocks, "dynamodb:GetItem", here)).toEqual(["read dynamodbTableT"]);
+  });
+
+  it("is a resource of a region that a wildcard stands for", () => {
+    const at = (region: string, written: string) =>
+      granted(
+        `provider "aws" {\n  region = "${region}"\n}\n${TABLE}`,
+        "dynamodb:GetItem",
+        `"arn:aws:dynamodb:${written}:*:table/orders"`,
+      );
+    for (const written of ["*", "us-*", "us-east-?", "*-1"])
+      expect(at("us-east-1", written)).toEqual(["read dynamodbTableT"]);
+    for (const written of ["eu-*", "us-east-??", "us-*-2"])
+      expect(at("us-east-1", written)).toEqual([]);
+    // One of which a part is not known can be any that has the rest.
+    const partly = "${terraform_data.x.id}-1";
+    expect(at("us-east-1", partly)).toEqual(["read dynamodbTableT"]);
+    expect(at("us-east-2", partly)).toEqual([]);
+  });
+
+  const NESTED = [
+    ["aws_ecr_repository", "ecr:PutImage", "ecr:us-east-1:1:repository/", ""],
+    ["aws_ssm_parameter", "ssm:GetParameter", "ssm:us-east-1:1:parameter/", ""],
+    ["aws_ssm_parameter", "ssm:GetParameter", "ssm:us-east-1:1:parameter", "/"],
+    [
+      "aws_secretsmanager_secret",
+      "secretsmanager:GetSecretValue",
+      "secretsmanager:us-east-1:1:secret:",
+      "",
+    ],
+    ["aws_cloudwatch_event_bus", "events:PutEvents", "events:us-east-1:1:event-bus/", ""],
+  ] as const;
+  it("INV-9: is no resource whose name is the start of another one with a slash", () => {
+    const word = fc.stringMatching(/^[a-z][a-z0-9]{0,3}$/);
+    const nameArb = fc.array(word, { minLength: 1, maxLength: 3 }).map((words) => words.join("/"));
+    fc.assert(
+      fc.property(
+        fc.constantFrom(...NESTED),
+        fc.uniqueArray(nameArb, { minLength: 1, maxLength: 3 }),
+        nameArb,
+        ([type, action, arn, start], names, named) => {
+          const blocks = names.map(
+            (name, at) => `resource "${type}" "r${at}" {\n  name = "${start}${name}"\n}\n`,
+          );
+          const found = granted(blocks.join(""), action, `"arn:aws:${arn}${start}${named}"`);
+          expect(found.map((each) => each.at(-1))).toEqual(
+            names.includes(named) ? [`${names.indexOf(named)}`] : [],
+          );
+        },
+      ),
+    );
+  });
+
+  it("is a secret for its name with the six letters that AWS adds, or what stands for them", () => {
+    const secret = (key: string, name: string) =>
+      `resource "aws_secretsmanager_secret" "${key}" {\n  name = "${name}"\n}\n`;
+    const read = (blocks: string, name: string) =>
+      granted(
+        blocks,
+        "secretsmanager:GetSecretValue",
+        `"arn:aws:secretsmanager:us-east-1:111122223333:secret:${name}"`,
+      );
+    const one = secret("db", "app/db");
+    for (const end of ["", "-a1B2c3", "-??????", "-*", "-a1B2c3:user::", ":user::"])
+      expect(read(one, `app/db${end}`)).toEqual(["read secretsmanagerSecretDb"]);
+    for (const end of ["-a1B2c", "-a1B2c3d", "-a1B2c3/x", "a1B2c3", "/other-*"])
+      expect(read(one, `app/db${end}`)).toEqual([]);
+    // The one with the whole name comes first.
+    expect(read(one + secret("other", "app/db-abcdef"), "app/db-abcdef")).toEqual([
+      "read secretsmanagerSecretOther",
+    ]);
+  });
+
+  it("is a role or a policy by its path and name", () => {
+    const allowed = (path: string, arn: string) =>
+      arrows(
+        generate([
+          planOf({
+            modules: {
+              "": `resource "aws_sqs_queue" "q" {}
+resource "aws_iam_role" "r" {
+  name = "deployer"
+  ${path}
+}
+resource "aws_iam_policy" "p" {
+  name   = "send"
+  ${path}
+  policy = jsonencode({ Statement = [{ Effect = "Allow", Action = "sqs:SendMessage", Resource = aws_sqs_queue.q.arn }] })
+}
+resource "aws_iam_role_policy_attachment" "a" {
+  role       = "deployer"
+  policy_arn = "arn:aws:iam::111122223333:policy/${arn}send"
+}
+resource "aws_lambda_function" "f" {
+  role = "arn:aws:iam::111122223333:role/${arn}deployer"
+}`,
+            },
+          }),
+        ]).model,
+      );
+    const drawn = ["lambdaFunctionF write sqsQueueQ"];
+    expect(allowed('path = "/app/"', "app/")).toEqual(drawn);
+    expect(allowed("", "")).toEqual(drawn);
+    expect(allowed('path = "/"', "")).toEqual(drawn);
+    expect(allowed("path = null", "")).toEqual(drawn);
+    expect(allowed('path = "/app/"', "")).toEqual([]);
+    expect(allowed('path = "/app/"', "other/")).toEqual([]);
+    expect(allowed("", "app/")).toEqual([]);
+    expect(allowed("path = terraform_data.x.id", "")).toEqual([]);
   });
 
   it("is what a data source reads by the name of a resource", () => {

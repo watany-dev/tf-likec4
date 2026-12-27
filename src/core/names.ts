@@ -1,7 +1,8 @@
 import type { BlockInstance } from "./evaluate.js";
 import type { Pattern } from "./registry.js";
 import type { Value } from "./value.js";
-import { textOf } from "./value.js";
+import { isNull, textOf } from "./value.js";
+import { matches } from "./wildcard.js";
 
 /** How an ARN names a resource by the name that its configuration gives it. */
 interface NamedType {
@@ -9,17 +10,38 @@ interface NamedType {
   readonly service: string;
   /** The resource part of the ARNs, with `{}` for the name. */
   readonly arns: readonly string[];
-  /** The ARN drops the leading `/` of the name. */
-  readonly rooted?: true;
+  /** The name can have a `/`, so what follows one in an ARN is a part of it. */
+  readonly nested?: true;
+  /** What AWS adds to the name in the ARNs, or a policy has for that. */
+  readonly suffix?: RegExp;
+  /** What stands for the name in the ARNs, or undefined when it is not known; else the name. */
+  readonly inArn?: (name: string, body: Value) => string | undefined;
+}
+
+/** The path of a role or policy, `/` when it has none, is before its name. */
+function withPath(name: string, body: Value): string | undefined {
+  const path = body.type === "object" ? body.entries.get("path") : undefined;
+  const text = path === undefined || isNull(path) ? "/" : textOf(path);
+  return text === undefined ? undefined : `${text}${name}`.slice(1);
 }
 
 const NAMED: Readonly<Record<string, NamedType>> = {
-  aws_cloudwatch_event_bus: { attribute: "name", service: "events", arns: ["event-bus/{}"] },
-  aws_cloudwatch_log_group: { attribute: "name", service: "logs", arns: ["log-group:{}"] },
+  aws_cloudwatch_event_bus: {
+    attribute: "name",
+    service: "events",
+    arns: ["event-bus/{}"],
+    nested: true,
+  },
+  aws_cloudwatch_log_group: {
+    attribute: "name",
+    service: "logs",
+    arns: ["log-group:{}"],
+    nested: true,
+  },
   aws_codebuild_project: { attribute: "name", service: "codebuild", arns: ["project/{}"] },
   aws_codedeploy_app: { attribute: "name", service: "codedeploy", arns: ["application:{}"] },
   aws_dynamodb_table: { attribute: "name", service: "dynamodb", arns: ["table/{}"] },
-  aws_ecr_repository: { attribute: "name", service: "ecr", arns: ["repository/{}"] },
+  aws_ecr_repository: { attribute: "name", service: "ecr", arns: ["repository/{}"], nested: true },
   aws_ecs_cluster: { attribute: "name", service: "ecs", arns: ["cluster/{}"] },
   aws_eks_cluster: { attribute: "name", service: "eks", arns: ["cluster/{}"] },
   aws_glue_catalog_database: {
@@ -27,26 +49,46 @@ const NAMED: Readonly<Record<string, NamedType>> = {
     service: "glue",
     arns: ["database/{}", "table/{}"],
   },
-  aws_iam_policy: { attribute: "name", service: "iam", arns: ["policy/{}"] },
-  aws_iam_role: { attribute: "name", service: "iam", arns: ["role/{}"] },
+  aws_iam_policy: {
+    attribute: "name",
+    service: "iam",
+    arns: ["policy/{}"],
+    nested: true,
+    inArn: withPath,
+  },
+  aws_iam_role: {
+    attribute: "name",
+    service: "iam",
+    arns: ["role/{}"],
+    nested: true,
+    inArn: withPath,
+  },
   aws_kinesis_firehose_delivery_stream: {
     attribute: "name",
     service: "firehose",
     arns: ["deliverystream/{}"],
   },
   aws_kinesis_stream: { attribute: "name", service: "kinesis", arns: ["stream/{}"] },
-  aws_kms_alias: { attribute: "name", service: "kms", arns: ["{}"] },
+  aws_kms_alias: { attribute: "name", service: "kms", arns: ["{}"], nested: true },
   aws_lambda_function: { attribute: "function_name", service: "lambda", arns: ["function:{}"] },
   aws_s3_bucket: { attribute: "bucket", service: "s3", arns: ["{}"] },
   aws_secretsmanager_secret: {
     attribute: "name",
     service: "secretsmanager",
-    arns: ["secret:{}", "secret:{}-*", "secret:{}-??????"],
+    arns: ["secret:{}"],
+    nested: true,
+    suffix: /-(?:\*|[A-Za-z0-9?]{6})$/,
   },
   aws_sfn_state_machine: { attribute: "name", service: "states", arns: ["stateMachine:{}"] },
   aws_sns_topic: { attribute: "name", service: "sns", arns: ["{}"] },
   aws_sqs_queue: { attribute: "name", service: "sqs", arns: ["{}"] },
-  aws_ssm_parameter: { attribute: "name", service: "ssm", arns: ["parameter/{}"], rooted: true },
+  aws_ssm_parameter: {
+    attribute: "name",
+    service: "ssm",
+    arns: ["parameter/{}"],
+    nested: true,
+    inArn: (name) => name.replace(/^\//, ""),
+  },
 };
 
 /** The argument of a type that has its name. */
@@ -85,6 +127,7 @@ function patternOf(value: Value): string | undefined {
 
 export class NameLookup {
   private readonly byName = new Map<string, Named[]>();
+  private readonly byArn = new Map<string, Named[]>();
 
   constructor(named: readonly Named[], bodyOf: (instance: BlockInstance) => Value) {
     for (const each of named) {
@@ -94,15 +137,25 @@ export class NameLookup {
       const value = body.type === "object" ? body.entries.get(rule.attribute) : undefined;
       const name = value === undefined ? undefined : textOf(value);
       if (name === undefined || name === "") continue;
-      const key = JSON.stringify([each.instance.block.type, name]);
-      this.byName.set(key, [...(this.byName.get(key) ?? []), each]);
+      const add = (to: Map<string, Named[]>, as: string) => {
+        const key = JSON.stringify([each.instance.block.type, as]);
+        to.set(key, [...(to.get(key) ?? []), each]);
+      };
+      add(this.byName, name);
+      const inArn = rule.inArn === undefined ? name : rule.inArn(name, body);
+      if (inArn !== undefined) add(this.byArn, inArn);
     }
   }
 
   /** The instances of one block that have the name, or none when several blocks do. */
-  private find(type: string, name: string, region: string): readonly BlockInstance[] {
-    const found = (this.byName.get(JSON.stringify([type, name])) ?? []).filter(
-      (each) => region === "" || region === ANY || (each.region ?? region) === region,
+  private find(
+    names: ReadonlyMap<string, readonly Named[]>,
+    type: string,
+    name: string,
+    region = "*",
+  ): readonly BlockInstance[] {
+    const found = (names.get(JSON.stringify([type, name])) ?? []).filter(
+      (each) => each.region === undefined || matches(region, each.region),
     );
     return new Set(found.map(({ instance }) => instance.block)).size === 1
       ? found.map(({ instance }) => instance)
@@ -116,13 +169,18 @@ export class NameLookup {
     const arn = ARN.exec(text);
     if (arn === null) {
       const type = NAMING_ATTRIBUTES.find(([pattern]) => pattern.test(attribute))?.[1];
-      return type === undefined ? [] : this.find(`aws_${type}`, text, "");
+      return type === undefined ? [] : this.find(this.byName, `aws_${type}`, text);
     }
     const [, , service = "", region = "", , resource = ""] = arn;
     for (const [type, rule] of Object.entries(NAMED)) {
       if (rule.service !== service) continue;
       for (const name of namesIn(rule, resource)) {
-        const found = this.find(type, name, region);
+        const found = this.find(
+          this.byArn,
+          type,
+          name,
+          region === "" ? "*" : region.replaceAll(ANY, "*"),
+        );
         if (found.length > 0) return found;
       }
     }
@@ -134,19 +192,17 @@ export class NameLookup {
     const rule = NAMED[data.block.type];
     const value = body.type === "object" ? body.entries.get(rule?.attribute ?? "") : undefined;
     const name = value === undefined ? undefined : textOf(value);
-    return name === undefined ? [] : this.find(data.block.type, name, "");
+    return name === undefined ? [] : this.find(this.byName, data.block.type, name);
   }
 }
 
-/** The names that the resource part of an ARN can hold, the whole before what is below it. */
-function namesIn({ arns, rooted }: NamedType, resource: string): readonly string[] {
+/** The names that the resource part of an ARN can hold, without what is below the resource. */
+function namesIn({ arns, nested, suffix }: NamedType, resource: string): readonly string[] {
   return arns.flatMap((arn) => {
-    const [before = "", after = ""] = arn.split("{}");
+    const before = arn.replace("{}", "");
     if (!resource.startsWith(before)) return [];
-    const rest = resource.slice(before.length);
-    if (after !== "") return rest.endsWith(after) ? [rest.slice(0, -after.length)] : [];
     // `<name>/*`, `<name>/index/*`, `<name>:*` are parts of what has the name.
-    const cuts = [...rest.matchAll(/[/:]/g)].map(({ index }) => rest.slice(0, index)).reverse();
-    return [rest, ...cuts].flatMap((name) => (rooted === true ? [name, `/${name}`] : [name]));
+    const name = resource.slice(before.length).replace(nested === true ? /:[^]*/ : /[/:][^]*/, "");
+    return suffix === undefined ? [name] : [name, name.replace(suffix, "")];
   });
 }
