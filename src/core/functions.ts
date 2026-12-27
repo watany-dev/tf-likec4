@@ -19,6 +19,7 @@ import {
   unknownFrom,
 } from "./value.js";
 import type { Scalar, Value } from "./value.js";
+import { trimEnd, trimStart } from "./white-space.js";
 import { areEqual, asSet, clash, distinct, fallbackOf, numberOf, unify } from "./types.js";
 
 type Items = readonly (readonly [key: Value, item: Value])[];
@@ -67,9 +68,12 @@ const madeFrom = (args: readonly Value[]): Value =>
 
 const isCollection = ({ type }: Value): boolean => type === "list" || type === "object";
 
-/** Runs `apply` on the texts of the arguments, one for each of its own, when all of them are known. */
+/**
+ * Runs `apply` on the texts of the arguments, one for each of its own, when all of them are known;
+ * `made` is what it gives of those that are not.
+ */
 const onTexts =
-  (apply: (...texts: string[]) => Scalar | undefined) =>
+  (apply: (...texts: string[]) => Scalar | undefined, made = textValue) =>
   (args: readonly Value[]): Value => {
     // Terraform fails without an argument, with one too many, and on null or a collection.
     if (args.length !== apply.length) return MISSING;
@@ -79,7 +83,7 @@ const onTexts =
     )
       return MISSING;
     if (!texts.every((text) => text !== undefined))
-      return textValue(args.filter((arg) => !isKnown(arg)));
+      return made(args.filter((arg) => !isKnown(arg)));
     const result = apply(...texts);
     return result === undefined ? UNKNOWN : known(result);
   };
@@ -509,8 +513,8 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
     ),
   ],
   ["upper", onTexts(uppercase)],
-  ["startswith", onTexts((text: string, prefix: string) => text.startsWith(prefix))],
-  ["endswith", onTexts((text: string, suffix: string) => text.endsWith(suffix))],
+  ["startswith", onTexts((text: string, prefix: string) => text.startsWith(prefix), madeFrom)],
+  ["endswith", onTexts((text: string, suffix: string) => text.endsWith(suffix), madeFrom)],
   [
     "substr",
     onTexts((text: string, offset: string, length: string) => {
@@ -522,12 +526,7 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
       return (isAll ? rest : rest.slice(0, count)).join("");
     }),
   ],
-  [
-    "trimspace",
-    onTexts((text: string) =>
-      text.replace(/^\p{White_Space}+/u, "").replace(/\p{White_Space}+$/u, ""),
-    ),
-  ],
+  ["trimspace", onTexts((text: string) => trimEnd(trimStart(text)))],
   [
     "trimprefix",
     onTexts((text: string, prefix: string) =>

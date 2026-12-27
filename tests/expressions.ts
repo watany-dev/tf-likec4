@@ -82,6 +82,28 @@ export const EXPRESSIONS: readonly string[] = [
   "<<-EOT\n    one\n      two ${var.env}\n    three\n    EOT",
   "<<-EOT\n    ${var.env} first\n  second\n    EOT",
   "<<-EOT\n\n      a\n    b\n    EOT",
+  // A line that starts with an expression has no indent, and one of spaces alone keeps them
+  '<<-EOT\n    c\n  ${"x"}\n  EOT',
+  '<<-EOT\n    c\n${"x"}\n  EOT',
+  '<<-EOT\n    c\n    ${"x"} ${"y"}\n      d\n  EOT',
+  "<<-EOT\n    a\n   \n \t \n    b\nEOT",
+  "<<-EOT\n  \nEOT",
+  "<<-EOT\n    a\n    ${var.env}\n    EOT",
+  // `~` ends with the line in a heredoc, and with the next expression in both
+  '<<EOT\na\n  ${~ "x"}\nEOT',
+  '<<EOT\na\n${~ "x"}\nEOT',
+  '<<EOT\n${"x" ~}\n  b\nEOT',
+  '<<EOT\n${"x" ~}\n\n b\nEOT',
+  '<<-EOT\n    a ${"x" ~}\n    b\n    ${~ "y"}\n  EOT',
+  '"${"x "}${~ "y" ~}${" z"}"',
+  // Beside text an expression is text, also when `~` leaves nothing of that
+  '"${1 ~} "',
+  '"${true ~}\\n"',
+  '" ${~ 1}"',
+  '"${~ 1 ~}"',
+  'try("${["a"] ~} ", "no")',
+  // A comment between a key and its value
+  "{ a /* c */ = 1, b /* c */ /* = */ : 2 }",
   // Operators
   "1 + 2 * 3 - 4 / 2",
   "(1 + 2) * 3",
@@ -259,6 +281,7 @@ export const EXPRESSIONS: readonly string[] = [
   "coalesce(1, null, true)",
   "coalesce(-1.5, null, false)",
   'try(coalesce(1, tostring(null), true), "no")',
+  'jsonencode(coalesce(1, null, startswith(title("a"), "b")))',
   'try(concat(toset(["a"]), ["b"]), "no")',
   'try(true ? 1 : ["a"], "no")',
   'try(true ? local.tags : local.sizes, "no")',
