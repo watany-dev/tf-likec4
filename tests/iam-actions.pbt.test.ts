@@ -4,28 +4,68 @@ import { classify, isPolling, kindFor } from "../src/core/iam-actions.js";
 import { matches } from "../src/core/wildcard.js";
 
 const DATA = [
+  "dynamodb:BatchGetItem",
   "dynamodb:BatchWriteItem",
+  "dynamodb:ConditionCheckItem",
+  "dynamodb:DeleteItem",
   "dynamodb:GetItem",
+  "dynamodb:PutItem",
   "dynamodb:Query",
+  "dynamodb:Scan",
+  "dynamodb:UpdateItem",
+  "ecr:BatchGetImage",
+  "ecr:PutImage",
+  "es:ESHttpDelete",
+  "es:ESHttpGet",
+  "es:ESHttpHead",
+  "es:ESHttpPatch",
   "es:ESHttpPost",
+  "es:ESHttpPut",
   "events:PutEvents",
+  "execute-api:Invoke",
+  "firehose:PutRecord",
+  "firehose:PutRecordBatch",
+  "kinesis:PutRecord",
   "kinesis:PutRecords",
   "lambda:InvokeFunction",
+  "lambda:InvokeFunctionUrl",
+  "logs:GetLogEvents",
+  "logs:PutLogEvents",
+  "s3:DeleteObject",
   "s3:GetObject",
+  "s3:ListBucket",
   "s3:PutObject",
   "secretsmanager:GetSecretValue",
+  "secretsmanager:PutSecretValue",
+  "secretsmanager:UpdateSecret",
   "sns:Publish",
   "sqs:SendMessage",
+  "ssm:GetParameter",
+  "ssm:GetParameterHistory",
+  "ssm:GetParameters",
   "ssm:GetParametersByPath",
+  "ssm:PutParameter",
   "states:StartExecution",
+  "states:StartSyncExecution",
 ];
 const POLLING = [
-  "sqs:ReceiveMessage",
+  "sqs:ChangeMessageVisibility",
   "sqs:DeleteMessage",
-  "dynamodb:GetRecords",
+  "sqs:GetQueueAttributes",
+  "sqs:GetQueueUrl",
+  "sqs:ReceiveMessage",
   "dynamodb:DescribeStream",
+  "dynamodb:GetRecords",
+  "dynamodb:GetShardIterator",
+  "dynamodb:ListStreams",
+  "kinesis:DescribeStream",
+  "kinesis:DescribeStreamConsumer",
+  "kinesis:DescribeStreamSummary",
+  "kinesis:GetRecords",
   "kinesis:GetShardIterator",
   "kinesis:ListShards",
+  "kinesis:ListStreams",
+  "kinesis:SubscribeToShard",
 ];
 
 /** An action with parts of its name after the service written as `*`, and letters as `?`. */
@@ -44,6 +84,13 @@ const wildcardOf = (actions: readonly string[]) =>
     });
 
 describe("IAM actions with a wildcard", () => {
+  it.each([...DATA, ...POLLING])("are read as %s when that is all that they allow", (action) => {
+    // No rule tells anything of a name that starts with a wildcard.
+    const written = action.replace(/:./, ":?");
+    expect(classify(written)).toEqual(expect.arrayContaining([...classify(action)]));
+    expect(isPolling(written)).toBe(POLLING.includes(action));
+  });
+
   it("INV-12: have every class of an action that they allow, in any case", () => {
     fc.assert(
       fc.property(wildcardOf([...DATA, ...POLLING]), fc.boolean(), ([action, written], upper) => {

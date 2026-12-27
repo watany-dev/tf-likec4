@@ -38,6 +38,9 @@ describe("jsonProblem", () => {
 
   it("says the line and the column, or that the text ends, when the parser does", () => {
     expect(problemOf('{\n  "a": 1\n  "b": 2 }')).toBe("line 3, column 3");
+    expect(problemOf(`{${"\n".repeat(11)}"a": 1${" ".repeat(9)}"b": 2 }`)).toBe(
+      "line 12, column 16",
+    );
     expect(problemOf('{"a":')).toBe("it ends too early");
     expect(problemOf("")).toBe("it ends too early");
     expect(problemOf('{"a":}hunter2')).toBe("a character that JSON does not allow");
