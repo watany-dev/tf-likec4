@@ -36,6 +36,12 @@ describe("what an ARN written in the configuration names", () => {
   it.each([
     ["aws_cloudwatch_event_bus", 'name = "x-1"', "events:PutEvents", "events:R:A:event-bus/x-1"],
     ["aws_dynamodb_table", 'name = "x-1"', "dynamodb:PutItem", "dynamodb:R:A:table/x-1"],
+    [
+      "aws_codedeploy_app",
+      'name = "x-1"',
+      "codedeploy:CreateDeployment",
+      "codedeploy:R:A:application:x-1",
+    ],
     ["aws_kinesis_stream", 'name = "x-1"', "kinesis:PutRecord", "kinesis:R:A:stream/x-1"],
     [
       "aws_kinesis_firehose_delivery_stream",
