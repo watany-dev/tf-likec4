@@ -98,6 +98,11 @@ export const EXPRESSIONS: readonly string[] = [
   'var.env == "prod" ? "large" : "small"',
   'false ? 1 : true ? "two" : "three"',
   "-(-2)",
+  // Letters with marks of their own become one letter
+  '"e\\u0301" == "\\u00e9"',
+  'split("", "e\\u0301")',
+  '"${"e"}${"\\u0301"}" == "é"',
+  '{ "e\\u0301" = 1 }["é"]',
   // Collections
   "[]",
   "{}",
