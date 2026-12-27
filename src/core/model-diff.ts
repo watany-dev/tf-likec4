@@ -14,7 +14,7 @@ const MODULE = /^ {2}(\w+) = module '/;
 const ELEMENT = /^ {4,}(\w+) = (\w+) '((?:[^'\\]|\\.)*)' \{$/;
 const RELATION = /^ +([\w.]+) -\[(\w+)\]-> ([\w.]+) \{$/;
 const METADATA = /^ +(tfAddress|via|confidence) '((?:[^'\\]|\\.)*)'$/;
-const DESCRIPTION = /^ {6}description '((?:[^'\\]|\\.)*)'$/;
+const DESCRIPTION = /^ {6,}description '((?:[^'\\]|\\.)*)'$/;
 
 const unquoted = (text: string) => text.replaceAll(/\\(.)/g, "$1");
 

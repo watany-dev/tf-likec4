@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { must } from "../src/core/must.js";
-import { diffModels } from "../src/core/index.js";
+import { diffModels, generate, parseConfig } from "../src/core/index.js";
+import { planOf } from "./plans.js";
 
 const golden = readFileSync("fixtures/multi-root/expected/model.c4", "utf8");
 
@@ -90,6 +91,21 @@ describe("diffModels", () => {
 \`\`\``,
     );
     expect(diffModels("", golden)).toContain(`+ ${line}\n`);
+  });
+
+  it("shows a description in the box of a module call too, and the default of none", () => {
+    const queues = 'resource "aws_sqs_queue" "a" {}\nresource "aws_sqs_queue" "b" {}\n';
+    const call = (name: string) => `module "${name}" {\n  source = "./${name}"\n}\n`;
+    const input = planOf({ modules: { "": call("m") + call("n"), m: queues, n: queues } });
+    const modelOf = (describe: Readonly<Record<string, string>>) =>
+      generate([input], parseConfig({ foldModules: true, describe }, "c.ts")).model;
+    const before = modelOf({});
+    expect(before).toContain("module-m = module");
+    const line = 'terraform.mSqsQueueA: queue "a", module.m.aws_sqs_queue.a';
+    expect(diffModels("", before)).toContain(`+ ${line}\n`);
+    expect(diffModels(before, modelOf({ "terraform.mSqsQueueA": "Jobs" }))).toContain(
+      `- ${line}\n+ ${line}, "Jobs"\n`,
+    );
   });
 
   it("shows a quote as it is, and lets no title end the block", () => {
