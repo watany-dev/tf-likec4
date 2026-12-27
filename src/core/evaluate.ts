@@ -8,6 +8,7 @@ import {
   fails,
   fromJson,
   fromTyped,
+  isBinary,
   isClosed,
   isKnown,
   isNull,
@@ -142,9 +143,6 @@ function itemOf(value: Value, key: Value, evaluator: Evaluator): Value {
       return isKnown(key) ? MISSING : unknownFrom([key]);
   }
 }
-
-/** Whether a binary fraction of a few digits is the number, and not only close to it. */
-const isBinary = (value: number): boolean => Number.isInteger(value * 2 ** 10);
 
 function compared(operator: string, left: Scalar, right: Scalar): Scalar | undefined {
   if (typeof left !== "number" || typeof right !== "number") return undefined;

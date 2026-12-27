@@ -4,6 +4,7 @@ import { must } from "./must.js";
 import {
   fails,
   fromJson,
+  isBinary,
   isKnown,
   isNull,
   known,
@@ -18,7 +19,7 @@ import {
   unknownFrom,
 } from "./value.js";
 import type { Scalar, Value } from "./value.js";
-import { areEqual, asSet, clash, distinct, fallbackOf, unify } from "./types.js";
+import { areEqual, asSet, clash, distinct, fallbackOf, numberOf, unify } from "./types.js";
 
 type Items = readonly (readonly [key: Value, item: Value])[];
 type ItemsOf = (value: Value) => Items | undefined;
@@ -185,14 +186,6 @@ const orNull =
   (args, itemsOf) =>
     args.length === 1 && args.every(isNull) ? known(null) : apply(args, itemsOf);
 
-/** A number as Terraform reads the text of one. */
-function numberOf(value: Value): Value {
-  const text = textOf(value) ?? "";
-  if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) return known(Number(text) + 0);
-  // Terraform also reads `1p3` and `Inf`.
-  return /^[+-]?(?:inf|[\d.]+p[+-]?\d+)$/i.test(text) ? UNKNOWN : MISSING;
-}
-
 function flagOf(value: Value): Value {
   const flag = truth(value);
   return flag === undefined ? MISSING : known(flag);
@@ -213,13 +206,14 @@ function merge(args: readonly Value[]): Value {
     : objectOf(entries);
 }
 
-/** The first argument that `skips` does not skip, when nothing before it may be the one. */
+/** The first argument that `skips` does not skip, without which Terraform fails, when it is certain. */
 const first =
   (skips: (value: Value) => boolean, unsure: (value: Value) => boolean): Fn =>
   (args) => {
     const left = args.filter((arg) => !skips(arg));
     const [chosen] = left;
-    return chosen === undefined || unsure(chosen) ? madeFrom(left) : chosen;
+    if (chosen === undefined) return MISSING;
+    return unsure(chosen) ? madeFrom(left) : chosen;
   };
 
 function product(lists: readonly (readonly Value[])[]): readonly Value[] {
@@ -238,7 +232,7 @@ function range(args: readonly Value[]): Value {
   const given = args.map((arg) => (isKnown(arg) ? numberOf(arg) : arg));
   if (args.length === 0 || args.length > 3 || given.some(fails)) return MISSING;
   const numbers = given.map((arg) => Number(textOf(arg) ?? Number.NaN));
-  if (numbers.some(Number.isNaN)) return UNKNOWN;
+  if (!numbers.every(isBinary)) return UNKNOWN;
   const [start = 0, limit = 0, step = start <= limit ? 1 : -1] =
     numbers.length === 1 ? [0, ...numbers] : numbers;
   if (start === limit) return list([]);
@@ -377,8 +371,10 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
       if (of.type !== "object" || name === undefined) return madeFrom([of, ...fallback]);
       const found = of.entries.get(name);
       const [otherwise = MISSING] = fallback;
-      if (found !== undefined || of.kind === "object") return found ?? otherwise;
-      return fallbackOf(of.kind === undefined ? [] : [...of.entries.values()], otherwise);
+      if (of.kind === "object" || fallback.length === 0) return found ?? otherwise;
+      const other = fallbackOf(of.kind === undefined ? [] : [...of.entries.values()], otherwise);
+      // Terraform converts the fallback even when it does not need it.
+      return fails(other) && !fails(otherwise) ? MISSING : (found ?? other);
     },
   ],
   [
@@ -467,9 +463,11 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
   [
     "sort",
     onItems((items) =>
-      items.every(isKnown)
-        ? list(texts(items).toSorted((a, b) => compare(textOf(a) ?? "", textOf(b) ?? "")))
-        : madeFrom(items),
+      items.some(isNull)
+        ? MISSING
+        : items.every(isKnown)
+          ? list(texts(items).toSorted((a, b) => compare(textOf(a) ?? "", textOf(b) ?? "")))
+          : madeFrom(items),
     ),
   ],
   [
@@ -607,7 +605,8 @@ export function callFunction(name: string, args: readonly Value[], itemsOf: Item
   const own = name.replace(/^core::/, "");
   if (isMistyped(own, args)) return MISSING;
   const value = (FUNCTIONS.get(own) ?? madeFrom)(args, itemsOf);
-  if (own !== "try" && isKnown(value) && args.some(fails)) return MISSING;
+  if (own !== "try" && (isKnown(value) || value.type === "unknown") && args.some(fails))
+    return MISSING;
   if (value.type === "list" && value.kind !== "set" && own !== "sort" && args.some(isUnordered))
     return { ...value, unordered: true };
   return value.type === "unknown" && !fails(value) ? unknownFrom(args) : value;
