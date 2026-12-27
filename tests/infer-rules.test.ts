@@ -532,3 +532,93 @@ resource "aws_sns_topic_subscription" "all" {
     ]);
   });
 });
+
+describe("the credentials of a database instance", () => {
+  const secret = (secretString: string) =>
+    resources({
+      "secretsmanager_secret.db": 'name = "db"',
+      "secretsmanager_secret_version.db": `secret_id = aws_secretsmanager_secret.db.id
+  secret_string = ${secretString}`,
+    });
+  const SECRET = secret('jsonencode({ username = "USER-VALUE", password = var.password })');
+  const VARIABLE = 'variable "password" {\n  default = "PASSWORD-VALUE"\n}\n';
+  const FROM_VERSION = 'jsondecode(aws_secretsmanager_secret_version.db.secret_string)["password"]';
+
+  it.each<[string, string, string]>([
+    ["the password", `username = "USER-VALUE"\n  password = ${FROM_VERSION}`, "password"],
+    [
+      "the username",
+      `username = jsondecode(aws_secretsmanager_secret_version.db.secret_string).username
+  password = var.password`,
+      "username",
+    ],
+    [
+      "both",
+      `username = jsondecode(aws_secretsmanager_secret_version.db.secret_string).username
+  password = ${FROM_VERSION}`,
+      "username, password",
+    ],
+    [
+      "a secret that is only the password",
+      'username = "USER-VALUE"\n  password = aws_secretsmanager_secret_version.db.secret_string',
+      "password",
+    ],
+    [
+      "a local",
+      'username = "USER-VALUE"\n  password = local.credentials["password"]\n}\n' +
+        "locals {\n  credentials = jsondecode(aws_secretsmanager_secret_version.db.secret_string)",
+      "password",
+    ],
+  ])("use the secret that they are read from, by %s", (_, body, attributes) => {
+    const told = tell(VARIABLE + SECRET + resources({ "db_instance.main": body }));
+    expect(told.relations).toEqual(["dbInstanceMain uses secretsmanagerSecretDb (ref, high)"]);
+    expect(told.evidence).toEqual([[`aws_db_instance.main: ${attributes}`]]);
+    expect([...told.warnings, ...told.unlisted]).toEqual([]);
+    expect(told.model).not.toMatch(/USER-VALUE|PASSWORD-VALUE/);
+  });
+
+  const data = (secretId: string) =>
+    `data "aws_secretsmanager_secret_version" "db" {\n  secret_id = ${secretId}\n}\n` +
+    resources({
+      "db_instance.main":
+        'password = jsondecode(data.aws_secretsmanager_secret_version.db.secret_string)["password"]',
+    });
+
+  it.each<[string, string, readonly string[]]>([
+    [
+      "a reference",
+      "aws_secretsmanager_secret.db.id",
+      ["dbInstanceMain uses secretsmanagerSecretDb (ref, high)"],
+    ],
+    ["its name", '"db"', ["dbInstanceMain uses secretsmanagerSecretDb (ref, medium)"]],
+    ["the name of one in no plan", '"other"', []],
+  ])("use the secret of a data source by %s", (_, secretId, relations) => {
+    const told = tell(VARIABLE + SECRET + data(secretId));
+    expect(told.relations).toEqual(relations);
+    expect([...told.warnings, ...told.unlisted]).toEqual([]);
+    expect(told.model).not.toMatch(/USER-VALUE|PASSWORD-VALUE/);
+  });
+
+  it("use the secret by the plan alone", () => {
+    const text =
+      VARIABLE + SECRET + resources({ "db_instance.main": `password = ${FROM_VERSION}` });
+    expect(tell({ modules: { "": text }, planOnly: true }).relations).toEqual([
+      "dbInstanceMain uses secretsmanagerSecretDb (ref, high)",
+    ]);
+  });
+
+  it.each<[string, string]>([
+    ["written in the configuration", 'username = "USER-VALUE"\n  password = "PASSWORD-VALUE"'],
+    // Its text is the name of the secret, which is no reference to it.
+    ["the name of a secret", 'username = "db"\n  password = "db"'],
+    ["of a variable, which the secret has too", "password = var.password"],
+    ["of a parameter", "password = aws_ssm_parameter.p.value"],
+  ])("use no secret when they are %s", (_, body) => {
+    const told = tell(
+      VARIABLE + SECRET + resources({ "ssm_parameter.p": "", "db_instance.main": body }),
+    );
+    expect(told.relations).toEqual([]);
+    expect([...told.warnings, ...told.unlisted]).toEqual([]);
+    expect(told.model).not.toMatch(/USER-VALUE|PASSWORD-VALUE/);
+  });
+});
