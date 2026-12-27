@@ -314,6 +314,10 @@ const REFS: readonly RelationRule[] = [
     from: ["agent_id"],
   }),
   ref("bedrockagent_knowledge_base", "uses", ["storage_configuration"]),
+  // The portfolio has the product; the arrow is from the product, as in cdk-likec4.
+  ref("servicecatalog_product_portfolio_association", "uses", ["portfolio_id"], {
+    from: ["product_id"],
+  }),
   ref(
     "codedeploy_deployment_group",
     "uses",
@@ -324,6 +328,9 @@ const REFS: readonly RelationRule[] = [
     { from: ["app_name"] },
   ),
   ref("db_instance", "uses", ["replicate_source_db"]),
+  ref("rds_cluster", "uses", ["master_username", "master_password"], {
+    targets: ["secretsmanager_secret"],
+  }),
   ref("fsx_ontap_storage_virtual_machine", "uses", ["file_system_id"]),
   ref("db_proxy", "uses", ["auth.secret_arn"]),
   ref("ssm_parameter", "uses", ["value"]),

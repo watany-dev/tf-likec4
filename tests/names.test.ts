@@ -263,6 +263,24 @@ resource "aws_lambda_function" "f" {
     expect(granted(data + TABLE.replace(/ {2}name.*\n/, ""), "dynamodb:GetItem", of)).toEqual([]);
   });
 
+  it("is the secret of a version that has the name of it for its id", () => {
+    const { relations, unlisted } = tell(`
+resource "aws_secretsmanager_secret" "s" {
+  name = "db"
+}
+resource "aws_secretsmanager_secret_version" "v" {
+  secret_id = "db"
+}
+resource "aws_db_proxy" "p" {
+  auth {
+    secret_arn = aws_secretsmanager_secret_version.v.arn
+  }
+}
+`);
+    expect(relations).toEqual(["dbProxyP uses secretsmanagerSecretS (ref, high)"]);
+    expect(unlisted).toEqual([]);
+  });
+
   it("is less sure by a name than by a reference", () => {
     const queue = (argument: string) => `
 resource "aws_sqs_queue" "q" {
