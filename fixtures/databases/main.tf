@@ -125,7 +125,7 @@ resource "aws_rds_cluster" "aurora" {
   cluster_identifier              = "aurora"
   engine                          = "aurora-postgresql"
   master_username                 = "root"
-  master_password                 = "PASSWORD-IN-THE-PLAN"
+  master_password                 = aws_secretsmanager_secret_version.aurora.secret_string
   db_subnet_group_name            = aws_db_subnet_group.data.name
   db_cluster_parameter_group_name = aws_rds_cluster_parameter_group.aurora.name
   vpc_security_group_ids          = [aws_security_group.aurora.id]

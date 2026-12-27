@@ -757,7 +757,7 @@
       "iam_database_authentication_enabled": null,
       "iops": null,
       "manage_master_user_password": null,
-      "master_password": "PASSWORD-IN-THE-PLAN",
+      "master_password": "SECRET-VALUE-IN-THE-PLAN",
       "master_password_wo": null,
       "master_password_wo_version": null,
       "master_username": "root",
@@ -2128,7 +2128,10 @@
        ]
       },
       "master_password": {
-       "constant_value": "PASSWORD-IN-THE-PLAN"
+       "references": [
+        "aws_secretsmanager_secret_version.aurora.secret_string",
+        "aws_secretsmanager_secret_version.aurora"
+       ]
       },
       "master_username": {
        "constant_value": "root"
