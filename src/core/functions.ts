@@ -5,6 +5,7 @@ import {
   fromJson,
   isKnown,
   isNull,
+  jsonencode,
   known,
   MISSING,
   objectOf,
@@ -368,7 +369,7 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
       const wanted = toJson(item);
       return items === undefined || wanted === undefined || items.includes(undefined)
         ? UNKNOWN
-        : known(items.some((each) => JSON.stringify(each) === JSON.stringify(wanted)));
+        : known(items.some((each) => jsonencode(each ?? null) === jsonencode(wanted)));
     },
   ],
   [

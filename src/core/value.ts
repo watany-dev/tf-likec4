@@ -190,7 +190,7 @@ export function toJson(value: Value): Json | undefined {
 }
 
 /** The text of a JSON value as Terraform writes it: keys in order, and what is special in HTML escaped. */
-function jsonencode(json: Json): string {
+export function jsonencode(json: Json): string {
   if (Array.isArray(json)) return `[${json.map(jsonencode).join(",")}]`;
   if (isJsonObject(json))
     return `{${Object.entries(json)
