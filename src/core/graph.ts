@@ -3,7 +3,8 @@ import { Evaluator } from "./evaluate.js";
 import type { BlockInstance } from "./evaluate.js";
 import type { Json, ResourcePath } from "./ir.js";
 import { isJsonObject, resourcePath } from "./ir.js";
-import { logWritersOf } from "./log-writers.js";
+import { logWriters } from "./log-writers.js";
+import type { LogWriters } from "./log-writers.js";
 import { nameAttributeOf, NameLookup } from "./names.js";
 import type { Notes } from "./notes.js";
 import { expressionsIn } from "./plan.js";
@@ -64,7 +65,9 @@ export class Graph {
   private readonly owned = new Map<BlockInstance, ReadonlyMap<ResourcePath, BlockInstance>>();
   private readonly notes: Notes;
   private texts: readonly string[] | undefined;
+  private readonly writtenArns = new Map<string, boolean>();
   private subscribed: ReadonlySet<BlockInstance> | undefined;
+  private logWriters: LogWriters | undefined;
   private readonly plans: ReadonlyMap<string, Plan>;
 
   constructor(plans: readonly Plan[], notes: Notes) {
@@ -279,16 +282,26 @@ export class Graph {
     return (
       instance.block.type === "aws_cloudwatch_log_group" &&
       this.subscribed.has(instance) &&
-      logWritersOf(this, instance).every((writer) => this.owners(writer).size === 0)
+      this.logWritersOf(instance).every((writer) => this.owners(writer).size === 0)
     );
+  }
+
+  /** What writes a log group. Indexed when first asked, as reading the resources may warn. */
+  logWritersOf(group: BlockInstance): readonly BlockInstance[] {
+    this.logWriters ??= logWriters(this);
+    return this.logWriters(group);
   }
 
   /** Whether the text is an ARN that the configuration has written, and not a value that it is given. */
   isWrittenArn(text: string): boolean {
+    const known = this.writtenArns.get(text);
+    if (known !== undefined) return known;
     this.texts ??= [...this.plans.values()].flatMap(({ modules }) =>
       [...expressionsIn(modules)].flatMap((each) => [...textsIn(each)]),
     );
-    return text.startsWith("arn:") && this.texts.some((each) => each.includes(text));
+    const written = text.startsWith("arn:") && this.texts.some((each) => each.includes(text));
+    this.writtenArns.set(text, written);
+    return written;
   }
 
   /** The first value at an attribute. */
