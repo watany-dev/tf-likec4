@@ -408,6 +408,13 @@ model {
         evidence 'aws_rds_cluster.aurora: kms_key_id'
       }
     }
+    rdsClusterAurora -[uses]-> secretsmanagerSecretAurora {
+      metadata {
+        via 'ref'
+        confidence 'high'
+        evidence 'aws_rds_cluster.aurora: master_password'
+      }
+    }
     rdsClusterAurora -[uses]-> securityGroupAurora {
       metadata {
         via 'ref'
@@ -495,8 +502,8 @@ views {
     exclude terraform
     exclude terraform.* where kind is key
     rank sink {
-      terraform.fsxOntapFileSystemDocuments,
       terraform.lambdaFunctionRotate,
+      terraform.rdsClusterAurora,
       terraform.secretsmanagerSecretAurora
     }
     autoLayout TopBottom 90 50
