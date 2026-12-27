@@ -296,3 +296,164 @@ it("a path of a root module and of its elements are not the same", () => {
     resourcePath("app/aws_t.q"),
   ]);
 });
+
+describe("module calls as boxes", () => {
+  const BOXES = {
+    "a/b/x": "queue",
+    "a/b/y": "queue",
+    "a/c/z": "queue",
+    "a/c/f": "alarm",
+    "d/v": "queue",
+    w: "queue",
+  } as const;
+  const text = emitText(
+    [rootWith("app", BOXES)],
+    [edge("app/a/b/x", "app/w"), edge("app/a/b/x", "app/d/v"), edge("app/w", "app/a/c/f")],
+    { foldModules: true },
+  );
+
+  it("nests the boxes of each call that holds two, and joins one that holds only another", () => {
+    const lines = text.split("\n");
+    const model = lines.slice(lines.indexOf("model {"), lines.indexOf("views {"));
+    expect(model.filter((line) => /[={}]|tfModule/.test(line)).slice(0, 24)).toEqual([
+      "model {",
+      "  app = module 'app' {",
+      "    metadata {",
+      "    }",
+      "    aCTF = alarm 'f' {",
+      "      metadata {",
+      "      }",
+      "    }",
+      "    dTV = queue 'v' {",
+      "      metadata {",
+      "      }",
+      "    }",
+      "    tW = queue 'w' {",
+      "      metadata {",
+      "      }",
+      "    }",
+      "    module-a = module 'a' {",
+      "      metadata {",
+      "        tfModule 'module.a'",
+      "      }",
+      "      aCTZ = queue 'z' {",
+      "        metadata {",
+      "        }",
+      "      }",
+    ]);
+    expect(text).toContain(
+      "\n      module-b = module 'b' {\n        #generated\n        metadata {\n" +
+        "          tfModule 'module.a.module.b'\n",
+    );
+    // Relations and frames name a box as they do without the boxes of calls.
+    expect(text).toContain("\n    aBTX -[write]-> dTV {");
+  });
+
+  it("is in the order of the ids, whatever the order of the resources", () => {
+    const root = rootWith("app", { ...BOXES, "e/one": "queue", "e/two": "queue" });
+    const written = (elements: Root["elements"]) =>
+      emitText([{ ...root, elements }], [], { foldModules: true });
+    expect(written([...root.elements].reverse())).toBe(written(root.elements));
+    expect(text).not.toMatch(/ \n/);
+  });
+
+  it("has a view for each call, which leaves out the kinds with views of their own", () => {
+    const rules = ["include *", "exclude app.* where kind is alarm"];
+    expect(view(text, "view index of app")).toEqual(rules);
+    expect(view(text, "view app--a of app.module-a")).toEqual(rules);
+    expect(view(text, "view app--a--b of app.module-a.module-b")).toEqual(rules);
+  });
+
+  it("frames what is in a VPC beside the boxes of the calls", () => {
+    const root = rootWith("app", { "a/x": "queue", "a/y": "queue", v: "queue", w: "queue" });
+    const places = new Map([
+      [pathIn("app", "w"), { vpc: pathIn("app", "v"), tier: "private" as const }],
+    ]);
+    expect(view(emitText([root], [], { places, foldModules: true }), "view index of app")).toEqual([
+      "group 'app' {",
+      "  include",
+      "    app.module-a,",
+      "    app.tV",
+      "  group 'aws_t.v' {",
+      "    group 'Private subnets' {",
+      "      include",
+      "        app.tW",
+      "    }",
+      "  }",
+      "}",
+      "include *",
+      "exclude app",
+    ]);
+  });
+
+  it("opens the only call that holds everything, and names a call in a call that holds only it", () => {
+    const boxes = {
+      "a/b/x": "queue",
+      "a/b/y": "queue",
+      "a/z": "queue",
+      "a/d/e/f": "queue",
+    } as const;
+    const one = emitText([rootWith("app", { ...boxes, "a/d/e/g": "queue" })], [], {
+      foldModules: true,
+    });
+    expect(one.match(/^ {2}view .*(?= \{)|^ +module-.*(?= \{)/gm)).toEqual([
+      "    module-b = module 'b'",
+      "    module-d--e = module 'd/e'",
+      "  view index of app",
+      "  view app--a--b of app.module-b",
+      "  view app--a--d--e of app.module-d--e",
+    ]);
+  });
+
+  it("is the default only for more than 50 boxes, and only where a call holds two", () => {
+    const root = (count: number, more = {}) =>
+      rootWith("app", {
+        ...Object.fromEntries(
+          Array.from({ length: count }, (_, index) => [
+            index < 2 ? `a/x${index}` : `x${index}`,
+            "queue" as const,
+          ]),
+        ),
+        ...more,
+      });
+    const folds = (...args: Parameters<typeof emitText>) =>
+      emitText(...args).includes("view app--a ");
+    expect(folds([root(50, { k: "key" })])).toBe(false);
+    expect(folds([root(51)])).toBe(true);
+    expect(folds([root(51)], [], { foldModules: false })).toBe(false);
+    expect(folds([root(2, { y: "queue" })], [], { foldModules: true })).toBe(true);
+    const flat = [rootWith("app", { "a/x": "queue", y: "queue" })];
+    expect(emitText(flat, [], { foldModules: true })).toBe(emitText(flat));
+  });
+
+  it("draws in the alarms view what feeds a source of an alarm from the box of a call", () => {
+    const root = rootWith("app", { "a/x": "queue", "a/y": "queue", f: "rule", m: "alarm" });
+    const fed = emitText([root], [edge("app/a/x", "app/f"), edge("app/f", "app/m")], {
+      foldModules: true,
+    });
+    expect(view(fed, "view alarms of app")).toContain("include app.** -> app.tF");
+  });
+
+  it("writes the names of calls in ASCII without account IDs, and says when two get one id", () => {
+    const boxes = (...calls: string[]) =>
+      rootWith(
+        "app",
+        Object.fromEntries(
+          calls.flatMap((call) =>
+            ["x", "y"]
+              .map((box) => `${call}/${box}${calls.indexOf(call)}`)
+              .map((box) => [box, "queue" as const]),
+          ),
+        ),
+      );
+    const written = emitText([boxes("é", "e_1-2")], [], { foldModules: true });
+    expect(written).toContain("module-_e9 = module 'é'");
+    expect(written).toContain("module-e_1-2 = module 'e_1-2'");
+    expect(
+      failure(() => emitText([boxes("m123456789012", "m210987654321")], [], { foldModules: true })),
+    ).toBe(
+      "The module calls m************ and m************ of app both get the LikeC4 view id app--m.\n" +
+        "Fix: Give one another name, or set foldModules to false in tf-likec4.config.ts.",
+    );
+  });
+});

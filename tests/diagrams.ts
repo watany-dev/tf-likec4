@@ -61,11 +61,14 @@ export function emitText(
     config = {},
     placements = [],
     places = new Map(),
+    foldModules,
   }: {
     readonly config?: Partial<Config>;
     readonly placements?: readonly Placement[];
     readonly places?: ReadonlyMap<ResourcePath, VpcPlace>;
+    readonly foldModules?: boolean | undefined;
   } = {},
 ): string {
-  return emit(roots, edges, names(roots, { ...DEFAULT_CONFIG, ...config }), placements, places);
+  const named = names(roots, { ...DEFAULT_CONFIG, ...config });
+  return emit(roots, edges, named, placements, places, foldModules);
 }

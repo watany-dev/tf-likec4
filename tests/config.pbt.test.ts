@@ -390,6 +390,7 @@ describe("config invariants", () => {
             .map((more) => ({ ...rename, ...more })),
           title: texts,
           describe: texts,
+          foldModules: fc.boolean(),
           relations: fc.constant({ minConfidence: "low" }),
         });
       }),

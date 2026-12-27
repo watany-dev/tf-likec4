@@ -34,6 +34,11 @@ export interface UserConfig {
   readonly kinds?: Readonly<Record<string, ElementKind>>;
   /** Boxes to leave out with their relations, by Terraform type or by address as in `rename`. */
   readonly hide?: readonly string[];
+  /**
+   * Whether each module call with two or more boxes is a box with a view of its own (`true`) or a
+   * frame (`false`). Default: a box in a root module with more than 50 boxes, else a frame.
+   */
+  readonly foldModules?: boolean;
   /** The directory of model.c4 when the command line names none, relative to the config file. */
   readonly out?: string;
   readonly relations?: {
@@ -68,6 +73,8 @@ export interface Config {
   readonly describe: ReadonlyMap<string, string>;
   readonly kinds: ReadonlyMap<string, ElementKind>;
   readonly hide: ReadonlySet<string>;
+  /** Undefined to fold the module calls of large root modules only. */
+  readonly foldModules: boolean | undefined;
   /** As the config file has it. */
   readonly out: string | undefined;
   readonly minConfidence: Confidence;
@@ -81,11 +88,22 @@ export const DEFAULT_CONFIG: Config = {
   describe: new Map(),
   kinds: new Map(),
   hide: new Set(),
+  foldModules: undefined,
   out: undefined,
   minConfidence: "medium",
 };
 
-const KEYS = ["plans", "rename", "title", "describe", "kinds", "hide", "out", "relations"] as const;
+const KEYS = [
+  "plans",
+  "rename",
+  "title",
+  "describe",
+  "kinds",
+  "hide",
+  "foldModules",
+  "out",
+  "relations",
+] as const;
 const RELATIONS_KEYS = ["minConfidence"];
 // LikeC4's IdTerminal reads _ before a digit too, but not after a dot, so a relation from another
 // module or an instanceOf could not reference such an id: a letter, or _ before a letter, then letters,
@@ -208,6 +226,14 @@ function parseHide(file: string, value: unknown): ReadonlySet<string> {
   return new Set(value);
 }
 
+function parseFoldModules(file: string, value: unknown): boolean | undefined {
+  if (value === undefined || typeof value === "boolean") return value;
+  throw new InputError(
+    `${file} sets foldModules to ${what(value)}.`,
+    "Set foldModules to true or false, or leave it out to fold the module calls of large root modules only.",
+  );
+}
+
 function parseOut(file: string, value: unknown): string | undefined {
   if (value === undefined || (typeof value === "string" && value !== "")) return value;
   throw new InputError(
@@ -292,6 +318,7 @@ export function parseConfig(value: unknown, file: string): Config {
     describe: texts(file, "describe", value.describe),
     kinds: parseKinds(file, value.kinds),
     hide: parseHide(file, value.hide),
+    foldModules: parseFoldModules(file, value.foldModules),
     out: parseOut(file, value.out),
     minConfidence: parseMinConfidence(file, value.relations),
   };

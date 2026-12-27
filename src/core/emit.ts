@@ -142,6 +142,74 @@ function groupLines(moduleId: string, group: Group): string[] {
 /** View names that `emit` writes beside one view per module when there are several root modules. */
 const SEVERAL_ROOT_VIEWS: readonly string[] = ["index", ...SPLIT_VIEWS.map(({ view }) => view)];
 
+/** The most boxes of a root module whose module calls stay frames when the config does not say. */
+export const MAX_FRAMED = 50;
+
+/** The elements of a module call with two or more of them, without those of the calls in it. */
+interface Call {
+  /** The module calls to it from the root module, and none for the root module. */
+  readonly calls: readonly string[];
+  readonly elements: readonly ModuleElement[];
+  readonly inner: readonly Call[];
+}
+
+/** Module calls as `grouped` frames them. */
+function callOf(calls: readonly string[], elements: readonly ModuleElement[]): Call {
+  const own: ModuleElement[] = [];
+  const children = new Map<string, ModuleElement[]>();
+  for (const element of elements) {
+    const key = element.modules[calls.length];
+    if (key === undefined) own.push(element);
+    else children.set(key, [...(children.get(key) ?? []), element]);
+  }
+  const inner: Call[] = [];
+  for (const [key, under] of [...children].sort(([a], [b]) => compare(a, b))) {
+    if (under.length < 2) own.push(...under);
+    else inner.push(callOf([...calls, key], under));
+  }
+  const only = inner[0];
+  return own.length === 0 && inner.length === 1 && only !== undefined
+    ? only
+    : { calls, elements: own.sort((a, b) => compare(a.id, b.id)), inner };
+}
+
+/** A root module, or a call in it that is a box: what a view of it draws. */
+interface Fold {
+  /** Its id in LikeC4's model. */
+  readonly ref: string;
+  readonly view: string;
+  readonly title: string;
+  readonly calls: readonly string[];
+  readonly elements: readonly ModuleElement[];
+  readonly folds: readonly Fold[];
+}
+
+/** Text for an id from the names of module calls. LikeC4 takes only ASCII, and no account ID may show. */
+const callId = (calls: readonly string[]) =>
+  calls
+    .join("--")
+    .replaceAll(/[^\w-]/gu, (letter) => `_${must(letter.codePointAt(0)).toString(16)}`)
+    .replaceAll(/[0-9]{12}/g, "");
+
+/** The boxes of the calls in one. No id of an element has a `-`, so none is the id of a box. */
+function foldsIn(module: string, ref: string, { calls, inner }: Call): Fold[] {
+  return inner.map((call) => {
+    const names = call.calls.slice(calls.length);
+    const own = `${ref}.module-${callId(names)}`;
+    return {
+      ref: own,
+      view: `${module}--${callId(call.calls)}`,
+      title: names.join("/"),
+      calls: call.calls,
+      elements: call.elements,
+      folds: foldsIn(module, own, call),
+    };
+  });
+}
+
+/** A fold and those in it, each before those in it. */
+const allFolds = (fold: Fold): readonly Fold[] => [fold, ...fold.folds.flatMap(allFolds)];
+
 /** The view of one root module of several. No module id has a `-`, so none has the id made here. */
 const viewIdOf = (moduleId: string): string =>
   SEVERAL_ROOT_VIEWS.includes(moduleId) ? `${moduleId}-root` : moduleId;
@@ -157,13 +225,38 @@ function quote(value: string): string {
 /** Where a relation end is written: its module and its id there. */
 interface End {
   readonly module: string;
+  /** The root module or the box of a module call that it is in, by its id in LikeC4's model. */
+  readonly parent: string;
   readonly id: string;
   readonly kind: ElementKind;
   readonly address: string;
 }
 
-/** `<module>.<id>`: the id of the end in LikeC4's model. */
-const fullId = (end: End) => `${end.module}.${end.id}`;
+/** `<module>.<id>`, which LikeC4 also finds in the box of a module call, since no other box has the id. */
+const refOf = (end: End) => `${end.module}.${end.id}`;
+
+/** The id of the end in LikeC4's model. */
+const fullId = (end: End) => `${end.parent}.${end.id}`;
+
+/** The boxes around an end, from its root module inward. */
+const boxesAround = ({ parent }: End): readonly string[] =>
+  parent.split(".").map((_, index, parts) => parts.slice(0, index + 1).join("."));
+
+/** The relations with an end in each box, so that no view looks through all of them. */
+function relationsByBox(relations: readonly Relation[]): ReadonlyMap<string, readonly Relation[]> {
+  const byBox = new Map<string, Relation[]>();
+  for (const relation of relations)
+    for (const ref of new Set([relation.source, relation.target].flatMap(boxesAround))) {
+      const inBox = byBox.get(ref) ?? [];
+      inBox.push(relation);
+      byBox.set(ref, inBox);
+    }
+  return byBox;
+}
+
+/** What a view of the box `ref` draws for an end: the outermost box around it that is not around `ref`. */
+const boxIn = (ref: string, end: End): string =>
+  boxesAround(end).find((box) => box !== ref && !ref.startsWith(`${box}.`)) ?? fullId(end);
 
 /**
  * The boxes that LikeC4 draws in a view with no drawn box inside, and the arrows of the view by the
@@ -246,6 +339,8 @@ interface Module {
   readonly title: string;
   readonly description: string | undefined;
   readonly elements: readonly ModuleElement[];
+  /** The boxes of its module calls, undefined when they are frames. */
+  readonly fold: Fold | undefined;
 }
 
 /** An edge with its ends, its module when both ends are in one, and the refs that it is written with. */
@@ -261,6 +356,7 @@ type Relation = Edge & {
  * One LikeC4 module per root module, in the given order, named by `named`. Relations inside a module
  * use short ids, and relations between modules follow the modules. Placements give one environment
  * each, with a deployment view. `vpcPlaces` frames elements by the VPCs that they are in.
+ * `foldModules` makes module calls boxes with views of their own, by default in large roots only.
  */
 export function emit(
   roots: readonly Root[],
@@ -268,9 +364,10 @@ export function emit(
   named: Names,
   placements: readonly Placement[],
   vpcPlaces: ReadonlyMap<ResourcePath, VpcPlace>,
+  foldModules?: boolean,
 ): string {
   const several = roots.length > 1;
-  const { modules, ends } = resolveModules(roots, named, vpcPlaces);
+  const { modules, ends } = resolveModules(roots, named, vpcPlaces, foldModules);
   const relations = resolveRelations(edges, ends);
   const deployment = deploymentLines(
     placements,
@@ -282,7 +379,7 @@ export function emit(
     HEADER,
     ...specificationLines(modules, relations, deployment.kinds),
     "",
-    ...modelLines(modules, relations),
+    ...modelLines(modules, relations, ends),
     "",
     ...deployment.model,
     "views {",
@@ -299,7 +396,9 @@ function resolveModules(
   roots: readonly Root[],
   named: Names,
   vpcPlaces: ReadonlyMap<ResourcePath, VpcPlace>,
+  foldModules: boolean | undefined,
 ): { modules: Module[]; ends: Map<ResourcePath, End> } {
+  const several = roots.length > 1;
   const rootOfId = new Map<string, string>();
   const ends = new Map<ResourcePath, End>();
   const modules = roots.map(({ root, path, elements }): Module => {
@@ -325,6 +424,7 @@ function resolveModules(
       addressOfId.set(id, element.address);
       ends.set(element.path, {
         module: name.id,
+        parent: name.id,
         id,
         kind: element.kind,
         address: element.address,
@@ -337,13 +437,43 @@ function resolveModules(
         place: vpcPlaces.get(element.path),
       };
     });
+    const title = name.title ?? root;
+    const shown = drawn.filter(({ kind }) => !SPLIT_KINDS.has(kind));
+    const call = callOf([], shown);
+    // Boxes of the kinds with views of their own stay out of the boxes for calls.
+    const fold =
+      call.inner.length > 0 && (foldModules ?? shown.length > MAX_FRAMED)
+        ? {
+            ref: name.id,
+            view: several ? viewIdOf(name.id) : "index",
+            title,
+            calls: call.calls,
+            elements: call.elements,
+            folds: foldsIn(name.id, name.id, call),
+          }
+        : undefined;
+    const folds = fold === undefined ? [] : allFolds(fold);
+    const views = new Map<string, Fold>();
+    for (const each of folds) {
+      const other = views.get(each.view);
+      if (other !== undefined)
+        throw new InputError(
+          `The module calls ${[other, each].map(({ calls }) => maskAccountIds(calls.join("."))).join(" and ")} ` +
+            `of ${root} both get the LikeC4 view id ${each.view}.`,
+          "Give one another name, or set foldModules to false in tf-likec4.config.ts.",
+        );
+      views.set(each.view, each);
+      for (const { path: element } of each.elements)
+        ends.set(element, { ...must(ends.get(element)), parent: each.ref });
+    }
     return {
       id: name.id,
       root,
       path,
-      title: name.title ?? root,
+      title,
       description: name.description,
       elements: drawn.sort((a, b) => compare(a.id, b.id)),
+      fold,
     };
   });
   return { modules, ends };
@@ -359,7 +489,7 @@ function resolveRelations(
       const from = must(ends.get(edge.from));
       const to = must(ends.get(edge.to));
       const inner = from.module === to.module;
-      const ref = (end: End) => (inner ? end.id : fullId(end));
+      const ref = (end: End) => (inner ? end.id : refOf(end));
       return {
         ...edge,
         source: from,
@@ -441,8 +571,27 @@ function elementLines(element: ModuleElement): string[] {
   ];
 }
 
+/** The box of a module call, with its elements and the boxes of the calls in it. */
+function foldLines(fold: Fold): string[] {
+  const inner = [...fold.elements.flatMap(elementLines), ...fold.folds.flatMap(foldLines)];
+  return [
+    "",
+    `    ${fold.ref.slice(fold.ref.lastIndexOf(".") + 1)} = module ${quote(maskAccountIds(fold.title))} {`,
+    "      #generated",
+    ...metadataLines("      ", [
+      ["tfModule", fold.calls.map((call) => `module.${call}`).join(".")],
+    ]),
+    ...inner.map((line) => (line === "" ? line : `  ${line}`)),
+    "    }",
+  ];
+}
+
 /** The `model` block: each module with its elements, then the relations between modules. */
-function modelLines(modules: readonly Module[], relations: readonly Relation[]): string[] {
+function modelLines(
+  modules: readonly Module[],
+  relations: readonly Relation[],
+  ends: ReadonlyMap<ResourcePath, End>,
+): string[] {
   const lines = ["model {"];
   modules.forEach((module, index) => {
     if (index > 0) lines.push("");
@@ -451,7 +600,14 @@ function modelLines(modules: readonly Module[], relations: readonly Relation[]):
       "    #generated",
       ...(module.description === undefined ? [] : [`    description ${quote(module.description)}`]),
       ...metadataLines("    ", [["tfRoot", module.root]]),
-      ...module.elements.flatMap(elementLines),
+      ...(module.fold === undefined
+        ? module.elements.flatMap(elementLines)
+        : [
+            ...module.elements
+              .filter(({ path }) => must(ends.get(path)).parent === module.id)
+              .flatMap(elementLines),
+            ...module.fold.folds.flatMap(foldLines),
+          ]),
     );
     const inner = relations.filter((relation) => relation.module === module.id);
     if (inner.length > 0) lines.push("");
@@ -482,6 +638,7 @@ function splitViews(
   relations: readonly Relation[],
   several: boolean,
 ): Split[] {
+  const folded = new Set(modules.filter(({ fold }) => fold !== undefined).map(({ id }) => id));
   return SPLIT_VIEWS.map((split, index) => {
     const unclaimed = relations.filter(
       (relation) =>
@@ -503,11 +660,12 @@ function splitViews(
       ...new Set(
         fed
           .map(({ source, target }) => ({
-            to: fullId(target),
-            from: source.module,
+            to: refOf(target),
+            // `.*` finds nothing in the box of a module call.
+            from: `${source.module}.${folded.has(source.module) ? "**" : "*"}`,
           }))
           .sort((a, b) => compare(a.to, b.to) || compare(a.from, b.from))
-          .map(({ from, to }) => `include ${from}.* -> ${to}`),
+          .map(({ from, to }) => `include ${from} -> ${to}`),
       ),
     ];
     // The view draws the relations at the kind's ends and those into its feeders, as they are.
@@ -545,22 +703,35 @@ interface View {
   readonly body: readonly string[];
 }
 
+/** What a view of a root module without boxes for its module calls draws. */
+const unfolded = (module: Module, view: string): Fold => ({
+  ref: module.id,
+  view,
+  title: module.title,
+  calls: [],
+  elements: module.elements.filter(({ kind }) => !SPLIT_KINDS.has(kind)),
+  folds: [],
+});
+
 /**
- * The view `name` of one module: frames by module call and VPC, then the module's elements without
- * those of the split kinds. `drawable` are the relations it may draw, and `crossModule` the rules that
- * keep split elements from coming back as module boxes.
+ * The view of one module, or of the box of a call in it: frames by module call and VPC, then its
+ * elements without those of the split kinds. `drawable` are the relations into, out of and in it, and
+ * `crossModule` the rules that keep split elements from coming back as module boxes.
  */
 function moduleView(
-  name: string,
   module: Module,
+  { ref, view, title, elements, folds }: Fold,
   splits: readonly Split[],
   drawable: readonly Relation[],
   crossModule: readonly string[],
 ): View {
-  const member = ({ id, modules }: ModuleElement): Member => ({ id, parents: modules });
-  const shown = module.elements.filter((element) => !SPLIT_KINDS.has(element.kind));
+  // A call whose elements are here and that is no box has no other element, so it gets no frame.
+  const member = ({ id, modules }: ModuleElement): Member => ({
+    id,
+    parents: module.fold === undefined ? modules : [],
+  });
   const byVpc = new Map<ResourcePath, InVpc[]>();
-  for (const element of shown)
+  for (const element of elements)
     if (element.place !== undefined)
       byVpc.set(element.place.vpc, [
         ...(byVpc.get(element.place.vpc) ?? []),
@@ -573,31 +744,33 @@ function moduleView(
     .sort((a, b) => compare(a.title, b.title));
   // The root becomes a frame too, since LikeC4 draws no frame inside the box of an element.
   const root = rootFrame(
-    maskAccountIds(module.title),
-    shown.filter(({ place }) => place === undefined).map(member),
+    maskAccountIds(title),
+    [
+      ...elements.filter(({ place }) => place === undefined).map(member),
+      ...folds.map((fold) => ({ id: fold.ref.slice(ref.length + 1), parents: [] })),
+    ],
     vpcs,
   );
   const framed = root.groups.length > 0;
   const left = splits.filter((split) => split.owners.includes(module));
-  // LikeC4 draws an end in another module as that module, and an element that it leaves out as its own.
-  const touching = drawable.filter(({ source, target }) =>
-    [source.module, target.module].includes(module.id),
+  const arrows = drawable.map(
+    ({ source, target }) => [boxIn(ref, source), boxIn(ref, target)] as const,
   );
-  const box = (end: End) => (end.module === module.id ? fullId(end) : end.module);
   return {
-    head: `${name} of ${module.id}`,
+    head: `${view} of ${ref}`,
     graph: leafGraph(
       [
-        module.id,
-        ...shown.map(({ id }) => `${module.id}.${id}`),
-        ...touching.flatMap(({ source, target }) => [source.module, target.module]),
+        ref,
+        ...elements.map(({ id }) => `${ref}.${id}`),
+        ...folds.map((fold) => fold.ref),
+        ...arrows.flat(),
       ],
-      touching.map(({ source, target }) => [box(source), box(target)]),
+      arrows,
     ),
     body: [
-      ...(framed ? groupLines(module.id, root) : []),
+      ...(framed ? groupLines(ref, root) : []),
       "include *",
-      ...(framed ? [`exclude ${module.id}`] : []),
+      ...(framed ? [`exclude ${ref}`] : []),
       ...left.map(({ kind }) => `exclude ${module.id}.* where kind is ${kind}`),
       ...crossModule,
     ],
@@ -641,6 +814,7 @@ function viewLines(
   const drawable = relations.filter(
     ({ source, target }) => !SPLIT_KINDS.has(source.kind) && !SPLIT_KINDS.has(target.kind),
   );
+  const byBox = relationsByBox(drawable);
   const views = [
     ...(several
       ? [
@@ -652,11 +826,13 @@ function viewLines(
             ),
             body: ["include *", ...crossModule],
           },
-          ...modules.map((module) =>
-            moduleView(viewIdOf(module.id), module, splits, drawable, crossModule),
-          ),
         ]
-      : modules.map((module) => moduleView("index", module, splits, drawable, crossModule))),
+      : []),
+    ...modules.flatMap((module) =>
+      allFolds(module.fold ?? unfolded(module, several ? viewIdOf(module.id) : "index")).map(
+        (fold) => moduleView(module, fold, splits, byBox.get(fold.ref) ?? [], crossModule),
+      ),
+    ),
     ...splits.flatMap((split, index) =>
       split.owners.length === 0 ? [] : [splitView(split, splits.slice(0, index), several)],
     ),
@@ -741,7 +917,7 @@ function deploymentLines(
             "  #generated",
             ...metadataLines("  ", [["tfRoot", module.root]]),
             ...instances
-              .map(fullId)
+              .map(refOf)
               .sort(compare)
               .map((ref) => `  instanceOf ${ref}`),
             "}",

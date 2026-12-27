@@ -99,6 +99,30 @@ describe("rank rules agree with what LikeC4 draws", () => {
     expect(index?.ranks).toEqual(index?.expected);
   }, 60000);
 
+  it("moves boxes in the views of calls, which draw the outermost box around what is outside", async () => {
+    const text = emitText(
+      [
+        rootWith("App", {
+          ...Object.fromEntries(
+            ["0", "1", "2", "3", "4"].map((index) => [`a/b/F${index}`, "function" as const]),
+          ),
+          "a/c/d/T": "database",
+          "a/c/d/U": "database",
+          "a/c/V": "database",
+          "a/W": "database",
+        }),
+      ],
+      ["0", "1", "2", "3", "4"].map((index) => edge(`App/a/b/F${index}`, "App/a/c/d/T")),
+      { foldModules: true },
+    );
+    const { errors, views } = await drawn(text);
+    expect(errors).toEqual([]);
+    for (const each of views) expect([each.id, each.ranks]).toEqual([each.id, each.expected]);
+    const inner = views.find(({ id }) => id === "app--a--b");
+    expect(inner?.arrows.map(([, to]) => to)).toContain("app.module-c");
+    expect(inner?.ranks).toHaveLength(1);
+  }, 60000);
+
   const callers = ["Api", "Batch", "Cron", "Etl", "Web"];
   const fives = ["F0", "F1", "F2", "F3", "F4"];
   const functions = Object.fromEntries(fives.map((f) => [f, "function" as const]));

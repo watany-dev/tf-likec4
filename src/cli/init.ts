@@ -20,6 +20,7 @@ ${out === undefined ? '  // out: "architecture/generated",' : `  out: ${JSON.str
   // describe: { "terraform.jobs": "Orders to ship" },
   // kinds: { aws_iot_topic_rule: "queue" },
   // hide: ["aws_ecr_repository"],
+  // foldModules: true,
 } satisfies UserConfig;
 `;
 

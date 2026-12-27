@@ -43,6 +43,7 @@ describe("parseConfig", () => {
       describe: new Map([["app", "注文 API"]]),
       kinds: new Map(),
       hide: new Set(),
+      foldModules: undefined,
       out: undefined,
       minConfidence: "high",
     });
@@ -134,7 +135,7 @@ describe("parseConfig", () => {
         '  "Title" (did you mean: title?)',
         '  "renam" (did you mean: rename?)',
         '  "zzz"',
-        "Fix: Use only plans, rename, title, describe, kinds, hide, out, relations.",
+        "Fix: Use only plans, rename, title, describe, kinds, hide, foldModules, out, relations.",
       ].join("\n"),
     );
     expect(failure({ relations: { minConfidense: "high" } })).toBe(
@@ -193,6 +194,15 @@ describe("parseConfig", () => {
     expect(failure({ relations: "high" })).toBe(
       `${FILE} sets relations to a string.\n` +
         'Fix: Set relations to an object such as { minConfidence: "medium" }, or leave it out.',
+    );
+  });
+
+  it("reads foldModules, and rejects what is neither true nor false", () => {
+    for (const foldModules of [true, false])
+      expect(parseConfig({ foldModules }, FILE).foldModules).toBe(foldModules);
+    expect(failure({ foldModules: "yes" })).toBe(
+      `${FILE} sets foldModules to a string.\nFix: Set foldModules to true or false, or leave it ` +
+        "out to fold the module calls of large root modules only.",
     );
   });
 

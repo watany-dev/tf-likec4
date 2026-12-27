@@ -10,7 +10,8 @@ interface Model {
 }
 
 const MODULE = /^ {2}(\w+) = module '/;
-const ELEMENT = /^ {4}(\w+) = (\w+) '((?:[^'\\]|\\.)*)' \{$/;
+/** In its module, or deeper in the boxes of module calls, whose ids have a `-`. */
+const ELEMENT = /^ {4,}(\w+) = (\w+) '((?:[^'\\]|\\.)*)' \{$/;
 const RELATION = /^ +([\w.]+) -\[(\w+)\]-> ([\w.]+) \{$/;
 const METADATA = /^ +(?:tfAddress|via|confidence) '((?:[^'\\]|\\.)*)'$/;
 
