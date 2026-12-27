@@ -175,6 +175,38 @@ describe("parts of an FSx file system", () => {
     ]);
     expect(relations).toEqual(["fsxOntapStorageVirtualMachineS uses ssmParameterId (ref, high)"]);
   });
+
+  const VOLUME = "fsx_ontap_volume";
+  const volume = {
+    [`${VOLUME}.v`]: `storage_virtual_machine_id = aws_${SVM}.s.id`,
+  };
+
+  it("are in its box through each other", () => {
+    expect(
+      boxesOf({
+        ...FS,
+        [`${SVM}.s`]: "file_system_id = aws_fsx_ontap_file_system.a.id",
+        ...volume,
+      }),
+    ).toEqual([`fsxOntapFileSystemA: fsx_ontap_file_system, ${SVM}, ${VOLUME}`, apart[1]]);
+  });
+
+  it("are in the box of the part that stands alone, when the file system is in no plan", () => {
+    const blocks = { ...FS, [`${SVM}.s`]: 'file_system_id = "fs-0123456789abcdef0"', ...volume };
+    expect(boxesOf(blocks)).toEqual([...apart.slice(0, 2), `${apart[2]}, ${VOLUME}`]);
+    const { relations, warnings, unlisted } = tell(resources(blocks));
+    expect([relations, warnings, unlisted]).toEqual([[], [], []]);
+  });
+
+  it("are a box of their own when the part that they belong to is in no plan", () => {
+    const blocks = {
+      ...FS,
+      [`${VOLUME}.v`]: 'storage_virtual_machine_id = "svm-0123456789abcdef0"',
+    };
+    expect(boxesOf(blocks)).toEqual([...apart.slice(0, 2), `fsxOntapVolumeV: ${VOLUME}`]);
+    const { relations, warnings, unlisted } = tell(resources(blocks));
+    expect([relations, warnings, unlisted]).toEqual([[], [], []]);
+  });
 });
 
 describe("volumes of an FSx for OpenZFS file system and their access points", () => {

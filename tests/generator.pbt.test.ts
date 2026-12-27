@@ -4,6 +4,7 @@ import { InputError, maskAccountIds } from "../src/core/index.js";
 import type { PlanInput } from "../src/core/index.js";
 import { isJsonObject } from "../src/core/ir.js";
 import type { Json, JsonObject } from "../src/core/ir.js";
+import { must } from "../src/core/must.js";
 import { appOf, expectedArrows, nameOf, PLAIN, render, styleOf, typeOf } from "./apps.js";
 import type { App, Style } from "./apps.js";
 import { generate } from "./output-contract.js";
@@ -325,41 +326,69 @@ describe("the diagram of an app", () => {
   });
 
   it("INV-33: has a part in the box of its one parent, and else in its own, which uses what may be the parent", () => {
-    const parents = { a: ["a"], b: ["b"], none: [], either: ["a", "b"] };
+    const FS = "aws_fsx_ontap_file_system";
+    /** The parts of a file system, each with how it names its parent, which is of the row before. */
+    const PARTS: readonly (readonly [type: string, body: (id: string) => string])[] = [
+      ["aws_fsx_ontap_storage_virtual_machine", (id) => `file_system_id = ${id}`],
+      ["aws_fsx_ontap_volume", (id) => `storage_virtual_machine_id = ${id}`],
+    ];
     const part = fc.record({
-      parent: fc.constantFrom("a", "b", "none", "either"),
+      parents: fc.uniqueArray(fc.nat(2), { maxLength: 2 }),
       isInner: fc.boolean(),
       count: fc.integer({ min: 0, max: 2 }),
     });
+    const rows = fc.tuple(...PARTS.map(() => fc.array(part, { minLength: 1, maxLength: 3 })));
+    /** An id that is one of those, or one that no plan has. */
+    const oneOf = ([first, second]: readonly string[]) =>
+      first === undefined
+        ? '"elsewhere"'
+        : second === undefined
+          ? first
+          : `var.first ? ${first} : ${second}`;
     fc.assert(
-      fc.property(fc.array(part, { minLength: 1, maxLength: 4 }), (parts) => {
-        const FS = "aws_fsx_ontap_file_system";
-        const SVM = "aws_fsx_ontap_storage_virtual_machine";
+      fc.property(rows, (drawn) => {
+        let above = ["a", "b"].map((name) => ({ id: `${FS}.${name}.id`, box: `${FS}.${name}` }));
         let root = `variable "first" {\n}\nresource "${FS}" "a" {\n}\nresource "${FS}" "b" {\n}\n`;
-        let inner = 'variable "a" {\n}\nvariable "b" {\n}\nvariable "first" {\n}\n';
-        for (const [index, { parent, isInner, count }] of parts.entries()) {
-          const [a, b] = isInner ? ["var.a", "var.b"] : [`${FS}.a.id`, `${FS}.b.id`];
-          const id = { a, b, none: '"fs-0"', either: `var.first ? ${a} : ${b}` }[parent];
-          const repeat = count === 0 ? "" : `  count = ${count}\n`;
-          const block = `resource "${SVM}" "s${index}" {\n${repeat}  file_system_id = ${id}\n}\n`;
-          if (isInner) inner += block;
-          else root += block;
-        }
-        root += `module "m" {\n  source = "./m"\n  a = ${FS}.a.id\n  b = ${FS}.b.id\n  first = var.first\n}\n`;
+        let inner = 'variable "first" {\n}\n';
+        let passed = "  first = var.first\n";
+        const boxes = new Map(above.map(({ box }) => [box, new Set([FS])]));
+        const relations: string[] = [];
+        for (const [row, [type, body]] of PARTS.entries())
+          above = must(drawn[row]).map(({ parents, isInner, count }, index) => {
+            const name = `p${row}${index}`;
+            const named = [...new Set(parents.map((each) => each % above.length))].map((each) =>
+              must(above[each]),
+            );
+            const ids = named.map(({ id }, each) => {
+              if (!isInner) return id;
+              inner += `variable "${name}_${each}" {\n}\n`;
+              passed += `  ${name}_${each} = ${id}\n`;
+              return `var.${name}_${each}`;
+            });
+            const repeat = count === 0 ? "" : `  count = ${count}\n`;
+            const block = `resource "${type}" "${name}" {\n${repeat}  ${body(oneOf(ids))}\n}\n`;
+            const own = `${type}.${name}${count === 0 ? "" : "[0]"}.id`;
+            if (isInner) inner += `${block}output "${name}" {\n  value = ${own}\n}\n`;
+            else root += block;
+            const id = isInner ? `module.m.${name}` : own;
+
+            const [parent, ...others] = new Set(named.map(({ box }) => box));
+            if (parent !== undefined && others.length === 0) {
+              boxes.get(parent)?.add(type);
+              return { id, box: parent };
+            }
+            const box = `${isInner ? "module.m." : ""}${type}.${name}`;
+            boxes.set(box, new Set([type]));
+            if (parent !== undefined)
+              for (const each of [parent, ...others]) relations.push(`${box} uses ${each} medium`);
+            return { id, box };
+          });
+        root += `module "m" {\n  source = "./m"\n${passed}}\n`;
         const { model, warnings } = generate([planOf({ modules: { "": root, m: inner } })]);
-        const apart = parts.flatMap(({ parent, isInner }, index) =>
-          parents[parent].length === 1
-            ? []
-            : [{ parent, address: `${isInner ? "module.m." : ""}${SVM}.s${index}` }],
-        );
         const elements = elementsOf(model);
-        expect(elements.map(({ address }) => address).sort()).toEqual(
-          [`${FS}.a`, `${FS}.b`, ...apart.map(({ address }) => address)].sort(),
+        expect(new Map(elements.map(({ address, types }) => [address, new Set(types)]))).toEqual(
+          boxes,
         );
-        for (const name of ["a", "b"])
-          expect(elements.find(({ address }) => address === `${FS}.${name}`)?.types).toEqual(
-            parts.some(({ parent }) => parent === name) ? [FS, SVM] : [FS],
-          );
         const addressOf = new Map(elements.map(({ id, address }) => [id, address]));
         expect(
           relationsOf(model)
@@ -367,13 +396,7 @@ describe("the diagram of an app", () => {
               [addressOf.get(from), kind, addressOf.get(to), confidence].join(" "),
             )
             .sort(),
-        ).toEqual(
-          apart
-            .flatMap(({ parent, address }) =>
-              parents[parent].map((name) => `${address} uses ${FS}.${name} medium`),
-            )
-            .sort(),
-        );
+        ).toEqual(relations.sort());
         expect(warnings).toEqual([]);
       }),
     );

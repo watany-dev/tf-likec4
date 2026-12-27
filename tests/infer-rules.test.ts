@@ -276,6 +276,42 @@ describe("parts of an FSx file system", () => {
       ],
     });
   });
+
+  const volumeOfEither = (one: string, other: string) => {
+    const SVM = "fsx_ontap_storage_virtual_machine";
+    const { model, relations } = tell(
+      `variable "first" {\n}\n${resources({
+        ...FS,
+        [`${SVM}.one`]: `file_system_id = ${one}`,
+        [`${SVM}.other`]: `file_system_id = ${other}`,
+        "fsx_ontap_volume.data": `storage_virtual_machine_id = var.first ? aws_${SVM}.one.id : aws_${SVM}.other.id`,
+      })}`,
+    );
+    return { boxes: elementsOf(model).map(({ id: box }) => box), relations };
+  };
+
+  it("use each box that the part that may be theirs is in", () => {
+    expect(volumeOfEither("aws_fsx_ontap_file_system.a.id", '"fs-0123456789abcdef0"')).toEqual({
+      boxes: [
+        "fsxOntapFileSystemA",
+        "fsxOntapFileSystemB",
+        "fsxOntapStorageVirtualMachineOther",
+        "fsxOntapVolumeData",
+      ],
+      relations: [
+        "fsxOntapVolumeData uses fsxOntapFileSystemA (ref, medium)",
+        "fsxOntapVolumeData uses fsxOntapStorageVirtualMachineOther (ref, medium)",
+      ],
+    });
+  });
+
+  it("are in the one box that all the parts that may be theirs are in", () => {
+    const a = "aws_fsx_ontap_file_system.a.id";
+    expect(volumeOfEither(a, a)).toEqual({
+      boxes: ["fsxOntapFileSystemA", "fsxOntapFileSystemB"],
+      relations: [],
+    });
+  });
 });
 
 describe("volumes of FSx for OpenZFS file systems and their access points", () => {
