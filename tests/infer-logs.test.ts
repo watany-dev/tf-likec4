@@ -58,6 +58,39 @@ describe("who writes a log group", () => {
       },
       "ecsTaskDefinitionT",
     ],
+    [
+      "the function that logs to the name of the group",
+      {
+        "lambda_function.f": `function_name = "f"
+  logging_config {
+    log_group = "/aws/lambda/F"
+  }`,
+        "cloudwatch_log_group.g": 'name = "/aws/lambda/F"',
+      },
+      "lambdaFunctionF",
+    ],
+    [
+      "the containers that log to the name of the group",
+      {
+        "ecs_task_definition.t": `container_definitions = jsonencode([{
+    logConfiguration = { options = { awslogs-group = "app" } }
+  }])`,
+        "cloudwatch_log_group.g": 'name = "app"',
+      },
+      "ecsTaskDefinitionT",
+    ],
+    [
+      "the project that logs to the name of the group",
+      {
+        "codebuild_project.p": `logs_config {
+    cloudwatch_logs {
+      group_name = "app"
+    }
+  }`,
+        "cloudwatch_log_group.g": 'name = "app"',
+      },
+      "codebuildProjectP",
+    ],
   ])("is %s", (_, blocks, writer) => {
     expect(relationsOf({ ...FILTER, ...blocks })).toEqual(wrote(writer));
   });
@@ -99,8 +132,8 @@ describe("who writes a log group", () => {
 
 describe("what a log group leads to", () => {
   const WRITER = {
-    "lambda_function.f": 'function_name = "f"',
-    "cloudwatch_log_group.g": 'name = "/aws/lambda/f"',
+    "lambda_function.f": 'function_name = "fn"',
+    "cloudwatch_log_group.g": 'name = "/aws/lambda/fn"',
   };
   it("is what it is subscribed to", () => {
     expect(
@@ -111,6 +144,70 @@ describe("what a log group leads to", () => {
   destination_arn = aws_kinesis_stream.s.arn`,
       }),
     ).toEqual(["lambdaFunctionF trigger kinesisStreamS (event-source, high)"]);
+  });
+
+  const FORWARD = {
+    "lambda_function.to": 'function_name = "to"',
+    "cloudwatch_log_subscription_filter.s": `log_group_name = aws_cloudwatch_log_group.g.name
+  destination_arn = aws_lambda_function.to.arn`,
+  };
+  const TRAIL = 'cloud_watch_logs_group_arn = "${aws_cloudwatch_log_group.g.arn}:*"';
+
+  it("comes from the group itself, as a box, when nothing in the plans writes it", () => {
+    const { relations, model, warnings } = tell(
+      resources({ ...FORWARD, "cloudwatch_log_group.g": 'name = "sns/delivery"' }),
+    );
+    expect(relations).toEqual([
+      "cloudwatchLogGroupG trigger lambdaFunctionTo (event-source, high)",
+    ]);
+    expect(model).toContain("cloudwatchLogGroupG = management 'g' {");
+    expect(warnings).toEqual([]);
+  });
+
+  it("comes from the group itself when only a setting of nothing in the plans writes it", () => {
+    expect(
+      relationsOf({
+        ...FORWARD,
+        "cloudwatch_log_group.g": 'name = "x"',
+        "api_gateway_stage.gone": `rest_api_id = "gone"
+  access_log_settings {
+    destination_arn = aws_cloudwatch_log_group.g.arn
+  }`,
+      }),
+    ).toEqual(["cloudwatchLogGroupG trigger lambdaFunctionTo (event-source, high)"]);
+  });
+
+  it("is told when several write the group, which is then no box", () => {
+    const several = {
+      ...FORWARD,
+      "cloudwatch_log_group.g": 'name = "x"',
+      "cloudtrail.a": TRAIL,
+      "cloudtrail.b": TRAIL,
+    };
+    const { relations, model, warnings } = tell(resources(several));
+    expect(relations).toEqual([]);
+    expect(model).not.toContain("cloudwatchLogGroupG");
+    expect(warnings).toEqual([
+      "aws_cloudwatch_log_subscription_filter.s: several resources write aws_cloudwatch_log_group.g; no relation inferred.",
+    ]);
+    // Where the logs go is in no plan, so no relation is missing.
+    const gone = {
+      "cloudwatch_log_subscription_filter.s": `log_group_name = aws_cloudwatch_log_group.g.name
+  destination_arn = "arn:aws:lambda:eu-west-1:123456789012:function:gone"`,
+    };
+    expect(tell(resources({ ...several, ...gone })).warnings.join()).not.toContain("several");
+  });
+
+  it("is no box for a group that no box is subscribed to", () => {
+    const { model, relations } = tell(
+      resources({
+        "cloudwatch_log_group.g": 'name = "x"',
+        "cloudwatch_log_group.h": 'name = "y"',
+        "cloudwatch_log_subscription_filter.s": `log_group_name = aws_cloudwatch_log_group.g.name
+  destination_arn = "arn:aws:logs:eu-west-1:123456789012:destination:x"`,
+      }),
+    );
+    expect([relations, model.includes("cloudwatchLogGroup")]).toEqual([[], false]);
   });
 
   it("is no relation of a box with itself", () => {

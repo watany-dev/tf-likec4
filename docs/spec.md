@@ -66,7 +66,7 @@ Terraform の言語の部分集合を、値が分かる範囲で評価する。�
 - **描く**: どの表にもない AWS の型も含めて箱になる。kind とアイコンは `KIND_RULES` の最初の行。
 - **付属**（`ATTACH_RULES`）: 名前で指した持ち主の箱に入る。`aws_s3_bucket_policy`、`aws_lambda_permission`、`aws_apigatewayv2_route`、`aws_subnet` など。持ち主がどの plan にもなければ描かず、件数だけ知らせる。
 - **共有**（`SHARED_RULES`）: セキュリティグループ、ターゲットグループ、タスク定義など。使う箱が1つだけで、その箱が持ってよいものなら入り、そうでなければ自分の箱になって使う側から `uses` を引く（INV-17）。Blue/Green で入れ替わるターゲットグループは、いつも自分の箱。
-- **隠す**（`HIDDEN`）: IAM のロールとポリシー（関係になる）、ロググループ（書く側と読む側の関係になる）、アカウント全体の設定など。
+- **隠す**（`HIDDEN`）: IAM のロールとポリシー（関係になる）、ロググループ（書く側と読む側の関係になる。Lambda などが購読していて、書く側が plan にないものだけは箱にする）、アカウント全体の設定など。
 
 ID は module 呼び出し・型・名前から作る（`module.api.aws_lambda_function.this` → `apiLambdaFunctionThis`）。英数字だけにし、LikeC4 の予約語と先頭の数字を避け、衝突は `InputError` にする（INV-3）。
 タイトルは名前で、`this`・`main`・`default` のように何も言わない名前なら module か型の名前にする。

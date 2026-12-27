@@ -185,6 +185,18 @@ resource "aws_cloudwatch_log_subscription_filter" "triage" {
   role_arn        = aws_iam_role.this["logs"].arn
 }
 
+# SNS writes the deliveries itself, so no resource here names what writes this group.
+resource "aws_cloudwatch_log_group" "deliveries" {
+  name = "sns/ap-northeast-1/security"
+}
+
+resource "aws_cloudwatch_log_subscription_filter" "deliveries" {
+  name            = "deliveries"
+  log_group_name  = aws_cloudwatch_log_group.deliveries.name
+  filter_pattern  = "FAILURE"
+  destination_arn = aws_lambda_function.triage.arn
+}
+
 resource "aws_kinesis_firehose_delivery_stream" "logs" {
   name        = "logs"
   destination = "extended_s3"

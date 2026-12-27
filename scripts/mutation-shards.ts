@@ -11,7 +11,7 @@ export const SHARDS: readonly (readonly string[])[] = [
   ["src/core/hcl.ts"],
   ["src/core/emit.ts", "src/core/types.ts"],
   ["src/core/relation-rules.ts"],
-  ["src/core/functions.ts", "src/core/infer-logs.ts"],
+  ["src/core/functions.ts", "src/core/infer-logs.ts", "src/core/log-writers.ts"],
   ["src/core/source.ts", "src/core/value.ts"],
   ["src/cli/main.ts", "src/core/infer-iam.ts", "src/cli/load.ts"],
   ["src/core/plan.ts", "src/core/names.ts", "src/core/naming.ts"],

@@ -138,6 +138,16 @@ model {
       }
     }
 
+    cloudwatchLogGroupDeliveries = management 'deliveries' {
+      #generated
+      description 'aws_cloudwatch_log_group.deliveries'
+      icon aws:cloud-watch
+      metadata {
+        tfAddress 'aws_cloudwatch_log_group.deliveries'
+        tfTypes 'aws_cloudwatch_log_group'
+      }
+    }
+
     cloudwatchLogMetricFilterRootLogin = management 'root_login' {
       #generated
       description 'aws_cloudwatch_log_metric_filter.root_login'
@@ -234,7 +244,7 @@ model {
       icon aws:lambda
       metadata {
         tfAddress 'aws_lambda_function.triage'
-        tfTypes 'aws_lambda_function'
+        tfTypes 'aws_cloudwatch_log_subscription_filter, aws_lambda_function'
       }
     }
 
@@ -334,6 +344,13 @@ model {
         evidence 'aws_cloudwatch_event_target.findings: rule, arn'
       }
     }
+    cloudwatchLogGroupDeliveries -[trigger]-> lambdaFunctionTriage {
+      metadata {
+        via 'event-source'
+        confidence 'high'
+        evidence 'aws_cloudwatch_log_subscription_filter.deliveries: log_group_name, destination_arn'
+      }
+    }
     cloudwatchLogMetricFilterRootLogin -[publish]-> cloudwatchMetricAlarmRootLogin {
       metadata {
         via 'metric'
@@ -424,6 +441,7 @@ deployment {
         instanceOf terraform.cloudwatchCompositeAlarmAny
         instanceOf terraform.cloudwatchDashboardAudit
         instanceOf terraform.cloudwatchEventRuleFindings
+        instanceOf terraform.cloudwatchLogGroupDeliveries
         instanceOf terraform.cloudwatchLogMetricFilterRootLogin
         instanceOf terraform.cloudwatchMetricAlarmErrors
         instanceOf terraform.cloudwatchMetricAlarmRootLogin
@@ -449,6 +467,7 @@ views {
     exclude terraform.* where kind is alarm
     exclude terraform.* where kind is key
     rank sink {
+      terraform.configDeliveryChannelMain,
       terraform.guarddutyDetectorMain,
       terraform.syntheticsCanarySite
     }
