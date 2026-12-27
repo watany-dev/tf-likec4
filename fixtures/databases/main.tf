@@ -284,6 +284,23 @@ resource "aws_fsx_ontap_volume" "documents" {
   storage_virtual_machine_id = aws_fsx_ontap_storage_virtual_machine.documents.id
 }
 
+resource "aws_fsx_s3_access_point_attachment" "documents" {
+  name = "documents"
+  type = "ONTAP"
+
+  ontap_configuration {
+    volume_id = aws_fsx_ontap_volume.documents.id
+
+    file_system_identity {
+      type = "UNIX"
+
+      unix_user {
+        name = "documents"
+      }
+    }
+  }
+}
+
 resource "aws_fsx_openzfs_file_system" "home" {
   deployment_type     = "SINGLE_AZ_1"
   storage_capacity    = 64

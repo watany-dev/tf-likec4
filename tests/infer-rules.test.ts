@@ -362,6 +362,37 @@ describe("volumes of FSx for OpenZFS file systems and their access points", () =
   });
 });
 
+describe("an S3 access point of an FSx for ONTAP volume", () => {
+  const blocks = (volume: string) => ({
+    "fsx_ontap_volume.a": "",
+    "fsx_ontap_volume.b": "",
+    "fsx_s3_access_point_attachment.ap": `ontap_configuration {\n volume_id = ${volume}\n }`,
+    "lambda_function.f": "role = aws_iam_role.f.arn",
+    "iam_role.f": "",
+    "iam_role_policy.f": `role = aws_iam_role.f.id
+  policy = jsonencode({ Statement = [{
+    Effect   = "Allow"
+    Action   = "s3:GetObject"
+    Resource = "\${aws_fsx_s3_access_point_attachment.ap.s3_access_point_arn}/object/*"
+  }] })`,
+  });
+
+  it("has what reads through it read the volume, and uses nothing in its box", () => {
+    expect(tell(resources(blocks("aws_fsx_ontap_volume.a.id"))).relations).toEqual([
+      "lambdaFunctionF read fsxOntapVolumeA (iam, high)",
+    ]);
+  });
+
+  it("uses each volume that may be its own from a box of its own", () => {
+    const either = "var.first ? aws_fsx_ontap_volume.a.id : aws_fsx_ontap_volume.b.id";
+    expect(tell(`variable "first" {\n}\n${resources(blocks(either))}`).relations).toEqual([
+      "fsxS3AccessPointAttachmentAp uses fsxOntapVolumeA (ref, medium)",
+      "fsxS3AccessPointAttachmentAp uses fsxOntapVolumeB (ref, medium)",
+      "lambdaFunctionF read fsxS3AccessPointAttachmentAp (iam, high)",
+    ]);
+  });
+});
+
 describe("keys", () => {
   it("are used by what they encrypt, by any attribute for one, through an alias too", () => {
     const { relations, evidence } = tell(

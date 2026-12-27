@@ -618,6 +618,53 @@
      }
     },
     {
+     "address": "aws_fsx_s3_access_point_attachment.documents",
+     "mode": "managed",
+     "type": "aws_fsx_s3_access_point_attachment",
+     "name": "documents",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "name": "documents",
+      "ontap_configuration": [
+       {
+        "file_system_identity": [
+         {
+          "type": "UNIX",
+          "unix_user": [
+           {
+            "name": "documents"
+           }
+          ],
+          "windows_user": []
+         }
+        ]
+       }
+      ],
+      "openzfs_configuration": [],
+      "region": "ap-northeast-1",
+      "s3_access_point": [],
+      "timeouts": null,
+      "type": "ONTAP"
+     },
+     "sensitive_values": {
+      "ontap_configuration": [
+       {
+        "file_system_identity": [
+         {
+          "unix_user": [
+           {}
+          ],
+          "windows_user": []
+         }
+        ]
+       }
+      ],
+      "openzfs_configuration": [],
+      "s3_access_point": []
+     }
+    },
+    {
      "address": "aws_fsx_s3_access_point_attachment.user[\"alice\"]",
      "mode": "managed",
      "type": "aws_fsx_s3_access_point_attachment",
@@ -2324,6 +2371,46 @@
         "aws_fsx_openzfs_file_system.home.root_volume_id",
         "aws_fsx_openzfs_file_system.home"
        ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_fsx_s3_access_point_attachment.documents",
+     "mode": "managed",
+     "type": "aws_fsx_s3_access_point_attachment",
+     "name": "documents",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "documents"
+      },
+      "ontap_configuration": [
+       {
+        "file_system_identity": [
+         {
+          "type": {
+           "constant_value": "UNIX"
+          },
+          "unix_user": [
+           {
+            "name": {
+             "constant_value": "documents"
+            }
+           }
+          ]
+         }
+        ],
+        "volume_id": {
+         "references": [
+          "aws_fsx_ontap_volume.documents.id",
+          "aws_fsx_ontap_volume.documents"
+         ]
+        }
+       }
+      ],
+      "type": {
+       "constant_value": "ONTAP"
       }
      },
      "schema_version": 0
