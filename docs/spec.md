@@ -49,9 +49,11 @@ plan の JSON は次を落とすので、`.tf` を読んで補う。
 | `locals` を通る参照                 | `local.x` という名前だけ | 参照を解けない。警告する         |
 | `jsonencode` の中                   | 参照先の一覧だけ         | `uses`（medium）で描き、警告する |
 | `dynamic` ブロックの中              | ない                     | 気づけない                       |
+| `ephemeral` ブロックを通る参照      | ブロックのアドレスだけ   | 参照を解けない。警告する         |
 | `for_each` のどのキーがどれを指すか | `for_each` 全体の参照    | どれか1つと見て medium           |
 
 `.tf` は plan と食い違わないときだけ使う（INV-16）。ブロックの一覧、属性の名前、式が指すものを比べ、違えばその module かブロックを plan だけで読み、`terraform plan` のやり直しを促す。
+`ephemeral` ブロックは箱にせず、`data` と同じように、それが読むリソースへの参照として扱う（5章）。ブロックの中身は plan にないので、`.tf` と比べられない。`.tf` がないときの警告は、`aws_` で始まる型のものだけに出す。ほかの provider の `ephemeral`（`random_password` など）は、plan のリソースを読まない。
 `module` の `source` がローカルのパスならその先を、そうでなければ `.terraform/modules/modules.json` の指す先を読む。`*.tf.json` と override ファイルのある module は plan だけで読む。
 
 ### 式の評価
@@ -86,7 +88,7 @@ ID は module 呼び出し・型・名前から作る（`module.api.aws_lambda_f
 | `security-group` | 通信を許す規則                                                                                                           | medium                                            |
 
 - 参照先が1つに決まらない（`each.value` の一部しか分からないなど）ときは medium。
-- `data` を指す参照は、その `data` が読むリソースを指すものとする。引数がリソースへの参照なら high、名前か ARN の文字列なら medium。`aws_secretsmanager_secret_version` は `secret_id` のシークレットを読むものとする。
+- `data` か `ephemeral` を指す参照は、そのブロックが読むリソースを指すものとする。引数がリソースへの参照なら high、名前か ARN の文字列なら medium。`aws_secretsmanager_secret_version` は `secret_id` のシークレットを読むものとする。
 - `aws_rds_cluster` の `master_username`・`master_password`・`master_password_wo` か、`aws_db_instance` の `username`・`password`・`password_wo` がシークレットのバージョンを指せば、データベースからシークレットへ `uses` を引く。文字列で書いた値と、シークレットにも同じものを入れただけの値（`random_password` など）からは、何も引かない。
 - 同じ2つの箱の同じ向きの関係は1本にする。確度の高いものを選び、同じなら `src/core/index.ts` の `inferRelations` の順（イベント・統合、IAM、参照、鍵、セキュリティグループ）で最初のものを選ぶ。kind と via が同じ関係の根拠は足し合わせる。
 - `Resource: "*"` と、`NotAction`・`NotResource` の文は、対象を特定しないので関係にしない。件数を知らせ、`--verbose` で1件ずつ出す。`Deny` は関係にしない。条件（`Condition`）は見ない。
@@ -145,4 +147,4 @@ npm の公開 API は `defineConfig` と設定の型だけで、生成器の関�
 
 - 関係の表と型の表は手で保守する。AWS provider の新しい型は、表になければアイコンのない箱として出る。スキーマは `npm run aws-schema:update` で更新し、表にある名前が消えればテストが落ちる。
 - サンプルはこのリポジトリのために書いた構成なので、実際の環境での精度の証拠としては弱い。
-- `.tf` を読めない module（レジストリの module で `terraform init` をしていないなど）では、`locals` と `dynamic` の中の関係が落ちる。
+- `.tf` を読めない module（レジストリの module で `terraform init` をしていないなど）では、`locals`・`dynamic` の中と `ephemeral` を通る関係が落ちる。
