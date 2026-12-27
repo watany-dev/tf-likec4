@@ -98,6 +98,8 @@ docs/spec.md                  CLI の仕様とロードマップ
 docs/invariants.md            INV の契約
 .claude/skills/               変更の種類ごとの手順と検証の skill
 .claude/settings.json         Claude Code 用 pstack plugin の有効化
+.claude/pstack/               上流のまま取り込んだ pstack (pstack:update、手編集しない)
+.claude/commands/pstack/      plugin が読み込まれない環境での /pstack:poteto-mode の入口
 ```
 
 ## 全コマンド
@@ -114,6 +116,7 @@ docs/invariants.md            INV の契約
 | `npm run terraform-values:update`                   | `tests/expressions.ts` の式の答えを `terraform console` で再生成                                                              |
 | `npm run terraform-values:check`                    | ランダムな式で、評価器の答えと Terraform の答えを比べる（`-- <個数>`、`FC_SEED` で種を固定）                                  |
 | `npm run perf`                                      | build:cli の後、合成 plan の `gen` を5回ずつ測る（`-- <回数>`）                                                               |
+| `npm run pstack:update`                             | cursor/plugins の pstack を `.claude/pstack/` に取り込み直す（`-- <commit>` で版を指定、要ネットワーク）                      |
 | `npm run typecheck` / `npm run lint`                | strict tsc / `vp lint`（Oxlint + type-aware）                                                                                 |
 | `npm run format` / `npm run format:check`           | Oxfmt の書き込み / チェック                                                                                                   |
 | `npm run trace`                                     | docs の INV の番号（重複・抜け）と PBT テスト名の対応                                                                         |

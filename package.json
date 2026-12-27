@@ -67,6 +67,7 @@
     "plan:update": "tsx scripts/plan-fixtures.ts",
     "plan:check": "tsx scripts/plan-fixtures.ts --check",
     "aws-schema:update": "tsx scripts/update-aws-schema.ts",
+    "pstack:update": "tsx scripts/update-pstack.ts",
     "terraform-values:update": "tsx scripts/update-terraform-values.ts",
     "terraform-values:check": "tsx scripts/check-terraform-values.ts"
   },

@@ -180,6 +180,13 @@ const REFS: readonly RelationRule[] = [
       from: [type === "api_gateway_authorizer" ? "rest_api_id" : "api_id"],
     }),
   ),
+  ref("appsync_graphql_api", "invoke", [
+    "lambda_authorizer_config.authorizer_uri",
+    "additional_authentication_provider.lambda_authorizer_config.authorizer_uri",
+  ]),
+  ref("appsync_api", "invoke", [
+    "event_config.auth_provider.lambda_authorizer_config.authorizer_uri",
+  ]),
   ref("cloudfront_distribution", "invoke", [
     "default_cache_behavior.lambda_function_association.lambda_arn",
     "ordered_cache_behavior.lambda_function_association.lambda_arn",
