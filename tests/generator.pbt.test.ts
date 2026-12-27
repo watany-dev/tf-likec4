@@ -234,6 +234,11 @@ describe("the diagram of an app", () => {
                 `  secret_id = aws_secretsmanager_secret.${path}r9.id\n  secret_string = local.token\n}\n`,
             )
             .concat(
+              `data "aws_secretsmanager_secret_version" "${path}r9" {\n  secret_id = var.hidden\n}\n` +
+                `resource "aws_rds_cluster" "${path}r9" {\n  master_username = var.hidden\n` +
+                `  master_password = data.aws_secretsmanager_secret_version.${path}r9.secret_string\n}\n`,
+            )
+            .concat(
               `resource "aws_lambda_function" "${path}r8" {\n  role = aws_iam_role.${path}r8.arn\n}\n` +
                 `resource "aws_iam_role" "${path}r8" {\n}\n` +
                 `resource "aws_iam_role_policy" "${path}r8" {\n  role = aws_iam_role.${path}r8.id\n` +
