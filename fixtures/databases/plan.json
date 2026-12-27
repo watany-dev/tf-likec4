@@ -468,6 +468,37 @@
      }
     },
     {
+     "address": "aws_fsx_ontap_volume.documents",
+     "mode": "managed",
+     "type": "aws_fsx_ontap_volume",
+     "name": "documents",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "aggregate_configuration": [],
+      "bypass_snaplock_enterprise_retention": false,
+      "copy_tags_to_backups": false,
+      "final_backup_tags": null,
+      "junction_path": "/documents",
+      "name": "documents",
+      "region": "ap-northeast-1",
+      "size_in_megabytes": 1024,
+      "skip_final_backup": false,
+      "snaplock_configuration": [],
+      "storage_efficiency_enabled": true,
+      "tags": null,
+      "tiering_policy": [],
+      "timeouts": null,
+      "volume_type": "ONTAP"
+     },
+     "sensitive_values": {
+      "aggregate_configuration": [],
+      "snaplock_configuration": [],
+      "tags_all": {},
+      "tiering_policy": []
+     }
+    },
+    {
      "address": "aws_iam_policy.function",
      "mode": "managed",
      "type": "aws_iam_policy",
@@ -1980,6 +2011,34 @@
       }
      },
      "schema_version": 1
+    },
+    {
+     "address": "aws_fsx_ontap_volume.documents",
+     "mode": "managed",
+     "type": "aws_fsx_ontap_volume",
+     "name": "documents",
+     "provider_config_key": "aws",
+     "expressions": {
+      "junction_path": {
+       "constant_value": "/documents"
+      },
+      "name": {
+       "constant_value": "documents"
+      },
+      "size_in_megabytes": {
+       "constant_value": 1024
+      },
+      "storage_efficiency_enabled": {
+       "constant_value": true
+      },
+      "storage_virtual_machine_id": {
+       "references": [
+        "aws_fsx_ontap_storage_virtual_machine.documents.id",
+        "aws_fsx_ontap_storage_virtual_machine.documents"
+       ]
+      }
+     },
+     "schema_version": 0
     },
     {
      "address": "aws_iam_policy.function",

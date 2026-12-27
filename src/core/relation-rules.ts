@@ -324,6 +324,7 @@ const REFS: readonly RelationRule[] = [
   ),
   ref("db_instance", "uses", ["replicate_source_db"]),
   ref("fsx_ontap_storage_virtual_machine", "uses", ["file_system_id"]),
+  ref("fsx_ontap_volume", "uses", ["storage_virtual_machine_id"]),
   ref("db_proxy", "uses", ["auth.secret_arn"]),
   ref("ssm_parameter", "uses", ["value"]),
   ref("ecs_task_definition", "uses", ["container_definitions.environment.value"], {

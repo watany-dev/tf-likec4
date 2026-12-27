@@ -174,7 +174,7 @@ model {
       icon aws:fsx
       metadata {
         tfAddress 'aws_fsx_ontap_file_system.documents'
-        tfTypes 'aws_fsx_ontap_file_system, aws_fsx_ontap_storage_virtual_machine'
+        tfTypes 'aws_fsx_ontap_file_system, aws_fsx_ontap_storage_virtual_machine, aws_fsx_ontap_volume'
       }
     }
 
