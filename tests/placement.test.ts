@@ -147,6 +147,20 @@ describe("placeInVpcs", () => {
     ).toEqual(["fs: v isolated"]);
   });
 
+  it("leaves a bucket out of the VPC that an access point of it takes requests from", () => {
+    const inVpc = "vpc_configuration {\n vpc_id = aws_vpc.v.id\n }";
+    expect(
+      placed({
+        "vpc.v": "",
+        "s3_bucket.b": "",
+        "s3_access_point.a": `bucket = aws_s3_bucket.b.id\n ${inVpc}`,
+        // The same block of other types is where they are.
+        "codestarconnections_host.h": inVpc,
+        "iot_topic_rule_destination.d": inVpc,
+      }),
+    ).toEqual(["d: v -", "h: v -"]);
+  });
+
   it("puts what an ECS target runs in the subnets, and not the rule", () => {
     expect(
       placed({
