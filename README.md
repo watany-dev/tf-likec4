@@ -187,6 +187,9 @@ plan は PR のブランチから作ります。資格情報の要る `terraform
 - run: npx tf-likec4 check
 ```
 
+PR が並行するときは、GitHub の branch protection か ruleset で「Require branches to be up to date before merging」を有効にするか、merge queue を使ってください（workflow に `merge_group` トリガーが要ります）。
+それぞれの PR で `check` が通っても、合わせた main では図が古くなることがあります。たとえば、キューを足す PR と、そのキューを ARN で許可する PR は、Git が衝突なしでマージし、矢印のない図が main に残ります。
+
 このリポジトリは GitHub Action でもあります。`check` を実行し、PR が図の何を変えるかを job summary に出します。`comment: true` なら PR のコメントにも書き、次からは同じコメントを直します。
 
 ```yaml

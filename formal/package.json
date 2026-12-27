@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "check": "tla src/deployment.ts",
+    "check": "tla src/deployment.ts && tla src/watch.ts && tla src/merge.ts",
     "test": "npm run typecheck && npm run check && node scripts/negative-control.ts"
   },
   "devDependencies": {

@@ -165,7 +165,7 @@ interface Run {
   readonly fix: string;
   /** How many times watch has run gen before. */
   readonly time?: number;
-  /** Takes each file and directory that the run reads, for watch. */
+  /** Takes each file and directory before the run reads it, for watch. */
   readonly onRead?: (path: string) => void;
 }
 
@@ -196,13 +196,7 @@ function runApp(io: Io, cwd: string, run: Run): Promise<number> {
       (configured.length > 0
         ? configured
         : [{ environment: undefined, root: DEFAULT_ROOT, plan: DEFAULT_PLAN, source: undefined }]);
-    for (const { plan, source } of plans) {
-      read(plan);
-      read(source ?? dirname(plan));
-    }
-    const inputs = plans.map((plan) => loadPlan(cwd, plan));
-    for (const { sources } of inputs)
-      for (const files of sources.values()) for (const { name } of files) read(dirname(name));
+    const inputs = plans.map((plan) => loadPlan(cwd, plan, read));
     if (run.command === "explain") {
       for (const line of explainPlans(inputs, run.args, config)) io.stdout(line);
       return 0;
@@ -429,10 +423,8 @@ export async function main(
     ].join(" ");
     const run = { command, args, plans, out, config, verbose, fix };
     if (command !== "watch") return runApp(io, cwd, run);
-    await watch(async (time) => {
-      const read = new Set<string>();
-      await runApp(io, cwd, { ...run, time, onRead: (path) => read.add(path) });
-      return read;
+    await watch(async (time, onRead) => {
+      await runApp(io, cwd, { ...run, time, onRead });
     }, signal);
     return 0;
   }

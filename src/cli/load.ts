@@ -82,7 +82,13 @@ function installed(root: string): ReadonlyMap<string, string> {
 }
 
 /** The files of the root module in `root` and of each module it calls, as far as they are on disk. */
-function loadSources(plan: Json, root: string, shown: string): Sources {
+function loadSources(
+  plan: Json,
+  root: string,
+  shown: string,
+  onRead: (path: string) => void,
+): Sources {
+  onRead(root);
   const files = sourceFiles(root, shown);
   if (files === undefined) return new Map();
   const manifest = installed(root);
@@ -103,6 +109,7 @@ function loadSources(plan: Json, root: string, shown: string): Sources {
           ? { dir: resolve(root, known), shown: showPath(shown, known) }
           : undefined;
     if (at === undefined) continue;
+    onRead(at.dir);
     const found = byDir.get(at.dir) ?? sourceFiles(at.dir, at.shown);
     if (found === undefined) continue;
     byDir.set(at.dir, found);
@@ -112,11 +119,16 @@ function loadSources(plan: Json, root: string, shown: string): Sources {
   return sources;
 }
 
-/** Reads a plan and the `.tf` files of its modules. */
-export function loadPlan(cwd: string, { environment, root, plan, source }: PlanFile): PlanInput {
+/** Reads a plan and the `.tf` files of its modules, each file and directory after `onRead` has it. */
+export function loadPlan(
+  cwd: string,
+  { environment, root, plan, source }: PlanFile,
+  onRead: (path: string) => void = () => {},
+): PlanInput {
+  onRead(resolve(cwd, plan));
   const json = readPlanJson(resolve(cwd, plan), plan);
   const dir = source ?? showPath(dirname(plan));
-  const sources = loadSources(json, resolve(cwd, dir), dir);
+  const sources = loadSources(json, resolve(cwd, dir), dir, onRead);
   if (source !== undefined && sources.size === 0)
     throw new InputError(
       `${source} has no .tf files.`,
