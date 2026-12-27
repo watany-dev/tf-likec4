@@ -73,8 +73,11 @@ function isExact(value: number): boolean {
   return /^[\d.]+$/.test(digits) && digits.replace(".", "").length <= 15;
 }
 
-export const known = (value: Scalar): Value =>
-  typeof value === "number" && !isExact(value) ? UNKNOWN : { type: "known", value };
+/** Terraform normalizes every string. */
+export const known = (value: Scalar): Value => {
+  if (typeof value === "number" && !isExact(value)) return UNKNOWN;
+  return { type: "known", value: typeof value === "string" ? value.normalize("NFC") : value };
+};
 
 export const isNull = (value: Value): boolean => value.type === "known" && value.value === null;
 
