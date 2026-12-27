@@ -1,5 +1,6 @@
 import { compare } from "./compare.js";
 import { jsonOf } from "./ir.js";
+import { must } from "./must.js";
 import {
   fails,
   fromJson,
@@ -63,13 +64,19 @@ const isUnordered = (value: Value): boolean =>
 const madeFrom = (args: readonly Value[]): Value =>
   args.length === 0 ? UNKNOWN : { type: "some", of: args };
 
+const isCollection = ({ type }: Value): boolean => type === "list" || type === "object";
+
 /** Runs `apply` on the texts of the arguments, one for each of its own, when all of them are known. */
 const onTexts =
   (apply: (...texts: string[]) => Scalar | undefined) =>
   (args: readonly Value[]): Value => {
-    // Terraform fails without an argument, or with one too many.
+    // Terraform fails without an argument, with one too many, and on null or a collection.
     if (args.length !== apply.length) return MISSING;
     const texts = args.map(textOf);
+    if (
+      args.some((arg, index) => isCollection(arg) || (isKnown(arg) && texts[index] === undefined))
+    )
+      return MISSING;
     if (!texts.every((text) => text !== undefined))
       return textValue(args.filter((arg) => !isKnown(arg)));
     const result = apply(...texts);
@@ -152,8 +159,6 @@ const onItems =
     return items === undefined ? madeFrom(args) : apply(items, args);
   };
 
-const isCollection = ({ type }: Value): boolean => type === "list" || type === "object";
-
 /** An item for the type of an empty list that has one, which its items do not tell. */
 const untold = (args: readonly Value[]): readonly Value[] =>
   args.some((arg) => arg.type === "list" && arg.kind !== "tuple" && arg.items.length === 0)
@@ -173,6 +178,12 @@ const converting =
   (read: (value: Value) => Value): Fn =>
   ([of = UNKNOWN]) =>
     isNull(of) || !isKnown(of) ? of : read(of);
+
+/** `apply`, but null for null. */
+const orNull =
+  (apply: Fn): Fn =>
+  (args, itemsOf) =>
+    args.length === 1 && args.every(isNull) ? known(null) : apply(args, itemsOf);
 
 /** A number as Terraform reads the text of one. */
 function numberOf(value: Value): Value {
@@ -220,17 +231,30 @@ function product(lists: readonly (readonly Value[])[]): readonly Value[] {
     .map(tuple);
 }
 
-/** Larger than any use, so that a wrong number does not fill the memory. */
+/** Terraform fails on a longer one. */
 const MAX_RANGE = 1024;
 
 function range(args: readonly Value[]): Value {
-  const numbers = args.map((arg) => Number(textOf(arg) ?? Number.NaN));
+  const given = args.map((arg) => (isKnown(arg) ? numberOf(arg) : arg));
+  if (args.length === 0 || args.length > 3 || given.some(fails)) return MISSING;
+  const numbers = given.map((arg) => Number(textOf(arg) ?? Number.NaN));
+  if (numbers.some(Number.isNaN)) return UNKNOWN;
   const [start = 0, limit = 0, step = start <= limit ? 1 : -1] =
     numbers.length === 1 ? [0, ...numbers] : numbers;
-  const length = Math.max(0, Math.ceil((limit - start) / step));
-  return Number.isFinite(length) && length <= MAX_RANGE
-    ? list(Array.from({ length }, (_, index) => known(start + index * step)))
-    : UNKNOWN;
+  if (start === limit) return list([]);
+  // A step of 0, or away from the limit, never gets there.
+  if (step === 0 || step < 0 === start < limit) return MISSING;
+  const length = Math.ceil((limit - start) / step);
+  return length > MAX_RANGE
+    ? MISSING
+    : list(Array.from({ length }, (_, index) => known(start + index * step)));
+}
+
+/** A whole number, NaN for a value that is certainly none, or undefined when it is not known. */
+function wholeOf(value: Value): number | undefined {
+  if (!isKnown(value)) return undefined;
+  const number = Number(textOf(numberOf(value)));
+  return Number.isInteger(number) ? number : Number.NaN;
 }
 
 type Fn = (args: readonly Value[], itemsOf: ItemsOf) => Value;
@@ -280,7 +304,10 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
       };
     },
   ],
-  ["tostring", ([of = UNKNOWN]) => (isNull(of) ? of : textValue([of]))],
+  [
+    "tostring",
+    ([of = UNKNOWN]) => (isNull(of) ? of : isCollection(of) ? MISSING : textValue([of])),
+  ],
   ["tonumber", converting(numberOf)],
   ["tobool", converting(flagOf)],
   ["merge", merge],
@@ -294,9 +321,9 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
       return kinds.has(undefined) ? { type: "list", items: made } : list(made);
     }),
   ],
-  ["tolist", ofOneType(list)],
+  ["tolist", orNull(ofOneType(list))],
   ["flatten", onItems((items) => tuple(flatten(items)))],
-  ["toset", ofOneType(asSet)],
+  ["toset", orNull(ofOneType(asSet))],
   [
     "setunion",
     onItems((items, args) =>
@@ -329,13 +356,15 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
     "one",
     onItems((items) => {
       const [only] = items;
-      return only === undefined ? known(null) : items.length === 1 ? only : madeFrom(items);
+      if (only === undefined) return known(null);
+      return items.length === 1 ? only : isKnown(tuple(items)) ? MISSING : madeFrom(items);
     }),
   ],
   [
     "length",
     ([of = UNKNOWN], itemsOf) => {
       if (isUnordered(of)) return UNKNOWN;
+      if (of.type === "known" && typeof of.value !== "string") return MISSING;
       const text = textOf(of);
       const length = text === undefined ? itemsOf(of)?.length : lettersOf(text).length;
       return length === undefined ? UNKNOWN : known(length);
@@ -356,10 +385,10 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
     "element",
     ([of = UNKNOWN, index = UNKNOWN], itemsOf) => {
       const items = itemsOf(of);
-      const at = Number(textOf(index) ?? Number.NaN);
-      return items === undefined || items.length === 0 || isUnordered(of) || !Number.isInteger(at)
-        ? madeFrom([of])
-        : (items.at(at % items.length)?.[1] ?? UNKNOWN);
+      const at = wholeOf(index);
+      if (of.type === "list" && of.kind === "set") return MISSING;
+      if (items === undefined || at === undefined || isUnordered(of)) return madeFrom([of]);
+      return items.length === 0 ? MISSING : must(items.at(at % items.length))[1];
     },
   ],
   [
@@ -416,6 +445,7 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
   [
     "setproduct",
     (args, itemsOf) => {
+      if (args.length < 2) return MISSING;
       const lists = args.map((arg) => {
         const items = itemsOf(arg)?.map(([, item]) => item);
         return items && unify(items);
@@ -446,10 +476,13 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
     "slice",
     ([of = UNKNOWN, ...ends], itemsOf) => {
       const items = itemsOf(of)?.map(([, item]) => item);
-      const [from, to] = ends.map(textOf);
-      return items === undefined || from === undefined || to === undefined || isUnordered(of)
-        ? madeFrom([of])
-        : listLike(of, items.slice(Number(from), Number(to)));
+      const [from, to] = ends.map(wholeOf);
+      if (ends.length !== 2 || (of.type === "list" && of.kind === "set")) return MISSING;
+      if (items === undefined || from === undefined || to === undefined || isUnordered(of))
+        return madeFrom([of]);
+      return 0 <= from && from <= to && to <= items.length
+        ? listLike(of, items.slice(from, to))
+        : MISSING;
     },
   ],
   [
@@ -520,9 +553,59 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
   ],
 ]);
 
+/**
+ * The arguments of the functions that have to be lists or objects, by the position of the first and
+ * the last. Terraform fails on another value there, and most fail on null too.
+ */
+const COLLECTIONS: Readonly<
+  Record<string, readonly [type: "list" | "object", from: number, to: number]>
+> = {
+  compact: ["list", 0, 0],
+  concat: ["list", 0, Infinity],
+  contains: ["list", 0, 0],
+  distinct: ["list", 0, 0],
+  element: ["list", 0, 0],
+  flatten: ["list", 0, 0],
+  join: ["list", 1, Infinity],
+  keys: ["object", 0, 0],
+  lookup: ["object", 0, 0],
+  one: ["list", 0, 0],
+  reverse: ["list", 0, 0],
+  setproduct: ["list", 0, Infinity],
+  setunion: ["list", 0, Infinity],
+  slice: ["list", 0, 0],
+  sort: ["list", 0, 0],
+  values: ["object", 0, 0],
+  zipmap: ["list", 0, 1],
+  // These take null too.
+  merge: ["object", 0, Infinity],
+  tolist: ["list", 0, 0],
+  tomap: ["object", 0, 0],
+  toset: ["list", 0, 0],
+};
+const NULLABLE: ReadonlySet<string> = new Set(["merge", "tolist", "tomap", "toset"]);
+
+/** The arguments of the functions that have to be whole numbers, by the position of the first. */
+const WHOLE: Readonly<Record<string, number>> = { element: 1, slice: 1, substr: 1 };
+
+/** Whether an argument of the function is certainly none that Terraform takes there. */
+function isMistyped(name: string, args: readonly Value[]): boolean {
+  const [type, from, to] = COLLECTIONS[name] ?? ["list", 0, -1];
+  const others = [type === "list" ? "object" : "list", "known", "text", "json"];
+  return args.some(
+    (arg, index) =>
+      (index >= from &&
+        index <= to &&
+        others.includes(arg.type) &&
+        !(isNull(arg) && NULLABLE.has(name))) ||
+      (index >= (WHOLE[name] ?? Infinity) && Number.isNaN(wholeOf(arg))),
+  );
+}
+
 /** The value of a call; one of a function that is not in the table is made from some of its arguments. */
 export function callFunction(name: string, args: readonly Value[], itemsOf: ItemsOf): Value {
   const own = name.replace(/^core::/, "");
+  if (isMistyped(own, args)) return MISSING;
   const value = (FUNCTIONS.get(own) ?? madeFrom)(args, itemsOf);
   if (own !== "try" && isKnown(value) && args.some(fails)) return MISSING;
   if (value.type === "list" && value.kind !== "set" && own !== "sort" && args.some(isUnordered))
