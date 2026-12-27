@@ -88,12 +88,16 @@ const VERB = /(%[-+ #0]*\d*(?:\.\d+)?[a-zA-Z%])/;
 /** What a verb of `format` makes of an argument: all of its text, or else something of it. */
 function formatted(verb: string, arg: Value): Value {
   const text = textOf(arg);
-  if (verb.endsWith("d") && text !== undefined && !/^-?\d+$/.test(text))
-    return Number.isInteger(Number(text)) ? madeFrom([arg]) : MISSING;
-  if (/^%[sdv]$/.test(verb)) return arg;
+  if (!verb.endsWith("d") || text === undefined)
+    return /^%[sdv]$/.test(verb) ? arg : madeFrom([arg]);
+  if (!/^-?\d+$/.test(text))
+    return fails(numberOf(arg)) || !Number.isInteger(Number(text)) ? MISSING : madeFrom([arg]);
+  // The number that the text says: `007` is 7.
+  const digits = String(BigInt(text));
+  if (verb === "%d") return known(digits);
   const [, zeros] = /^%0(\d+)d$/.exec(verb) ?? [];
-  return zeros !== undefined && text !== undefined && /^\d+$/.test(text)
-    ? known(text.padStart(Number(zeros), "0"))
+  return zeros !== undefined && !digits.startsWith("-")
+    ? known(digits.padStart(Number(zeros), "0"))
     : madeFrom([arg]);
 }
 
