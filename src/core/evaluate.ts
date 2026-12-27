@@ -1,10 +1,9 @@
-import type { Json } from "./ir.js";
 import type { Block, Body, Expr } from "./hcl.js";
 import { SPLAT_ITEM } from "./hcl.js";
 import { callFunction, iterate, truth } from "./functions.js";
 import type { ConfigBlock, ConfigModule, Instance, Key, ModuleCall, Plan } from "./plan.js";
 import { must } from "./must.js";
-import { convert, sameTypes, taken } from "./types.js";
+import { areEqual, convert, taken } from "./types.js";
 import {
   fails,
   fromJson,
@@ -17,7 +16,6 @@ import {
   objectOf,
   textOf,
   textValue,
-  toJson,
   tuple,
   UNKNOWN,
   unknownFrom,
@@ -175,12 +173,6 @@ function compared(operator: string, left: Scalar, right: Scalar): Scalar | undef
   }
 }
 
-/** JSON with every number and boolean as the text of it. */
-const looseText = (json: Json) =>
-  JSON.stringify(json, (_, each: Json) =>
-    typeof each === "number" || typeof each === "boolean" ? String(each) : each,
-  );
-
 function binary(operator: string, left: Value, right: Value): Value {
   const isFailure = fails(left) || fails(right);
   if (operator === "&&" || operator === "||") {
@@ -198,13 +190,8 @@ function binary(operator: string, left: Value, right: Value): Value {
   }
   if (isFailure) return MISSING;
   if (operator === "==" || operator === "!=") {
-    const [a, b] = [toJson(left), toJson(right)];
-    if (a === undefined || b === undefined || !sameTypes(left, right))
-      return unknownFrom([left, right]);
-    const isEqual = JSON.stringify(a) === JSON.stringify(b);
-    // `1` and `"1"` differ, but the type of a variable can have made one the other.
-    if (!isEqual && looseText(a) === looseText(b)) return unknownFrom([left, right]);
-    return known(isEqual === (operator === "=="));
+    const equal = areEqual(left, right);
+    return equal === undefined ? unknownFrom([left, right]) : known(equal === (operator === "=="));
   }
   const result =
     left.type === "known" && right.type === "known"

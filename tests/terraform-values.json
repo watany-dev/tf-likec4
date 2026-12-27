@@ -163,6 +163,13 @@
   "{ a = 1 } == { a = 1 }": true,
   "tomap({ a = 1 }) == { a = 1 }": false,
   "[local.absent] == null": false,
+  "{ a = 1, b = 2 } == { b = 2, a = 1 }": true,
+  "[{ a = { b = 1, c = 2 } }] != [{ a = { c = 2, b = 1 } }]": false,
+  "tomap({ a = 1, b = 2 }) == tomap({ b = 2, a = 1 })": true,
+  "contains([{ a = 1, b = 2 }], { b = 2, a = 1 })": true,
+  "length(distinct([{ a = 1, b = 2 }, { b = 2, a = 1 }]))": 1,
+  "length(toset([{ a = 1, b = 2 }, { b = 2, a = 1 }]))": 1,
+  "{ a = 1, b = 2 } == { b = \"2\", a = 1 }": false,
   "[for key, each in setunion([\"a\"], [\"b\"]) : key]": [
     "a",
     "b"

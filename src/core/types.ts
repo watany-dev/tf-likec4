@@ -1,9 +1,12 @@
 import { compare } from "./compare.js";
 import type { Expr } from "./hcl.js";
+import type { Json } from "./ir.js";
+import { isJsonObject } from "./ir.js";
 import { must } from "./must.js";
 import {
   isKnown,
   isNull,
+  jsonencode,
   known,
   MISSING,
   partsOf,
@@ -227,7 +230,7 @@ export function distinct(items: readonly Value[]): readonly Value[] {
   return items.filter((item) => {
     const json = toJson(item);
     if (json === undefined) return true;
-    const text = JSON.stringify(json);
+    const text = jsonencode(json);
     if (seen.has(text)) return false;
     seen.add(text);
     return true;
@@ -368,4 +371,21 @@ export function sameTypes(a: Value, b: Value): boolean {
       })
     );
   return true;
+}
+
+/** JSON with every number and boolean as the text of it. */
+function loosened(json: Json): Json {
+  if (Array.isArray(json)) return json.map(loosened);
+  if (isJsonObject(json))
+    return Object.fromEntries(Object.entries(json).map(([key, each]) => [key, loosened(each)]));
+  return json === null ? null : String(json);
+}
+
+/** Whether the values are equal to Terraform, or undefined when that is not certain. */
+export function areEqual(a: Value, b: Value): boolean | undefined {
+  const [left, right] = [toJson(a), toJson(b)];
+  if (left === undefined || right === undefined || !sameTypes(a, b)) return undefined;
+  if (jsonencode(left) === jsonencode(right)) return true;
+  // `1` and `"1"` differ, but the type of a variable can have made one the other.
+  return jsonencode(loosened(left)) === jsonencode(loosened(right)) ? undefined : false;
 }
