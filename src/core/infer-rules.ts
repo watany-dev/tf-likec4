@@ -79,7 +79,7 @@ export class Inference {
       ends.length > 1 && ends.every(({ certain }) => !certain);
     if (isGuess(from) && isGuess(to)) {
       this.notes.warn(
-        `${block.address}: the plan does not tell which ${rule.from.join(", ")} goes with which ` +
+        `${this.notes.nameOf(block)}: the plan does not tell which ${rule.from.join(", ")} goes with which ` +
           `${rule.to.join(", ")}; no relation inferred. Pass the directory of the .tf files with ` +
           "--source.",
       );
@@ -112,7 +112,7 @@ export class Inference {
       )
         this.notes.unlist(
           "outside",
-          `${instance.block.address}: ${path} names a resource that is in no plan.`,
+          `${this.notes.nameOf(instance.block)}: ${path} names a resource that is in no plan.`,
         );
   }
 

@@ -98,7 +98,11 @@ interface Environment {
   readonly plans: readonly Plan[];
 }
 
+const isSeveral = (inputs: readonly PlanInput[]): boolean =>
+  new Set(inputs.map(({ root }) => root)).size > 1;
+
 function environmentsOf(inputs: readonly PlanInput[], notes: Notes): readonly Environment[] {
+  const several = isSeveral(inputs);
   const environments = new Map<string, { name: string | undefined; plans: Map<string, Plan> }>();
   for (const { environment: name, root, file, plan, sources } of inputs) {
     const environment = environments.get(name ?? "") ?? { name, plans: new Map() };
@@ -108,7 +112,7 @@ function environmentsOf(inputs: readonly PlanInput[], notes: Notes): readonly En
         `Two plans are of the root module ${root}${name === undefined ? "" : ` in the environment ${name}`}.`,
         "Name each root module, and each environment, with --plan [<environment>/]<root>=<file>.",
       );
-    const read = readPlan(plan, file, root, overlayOf(sources));
+    const read = readPlan(plan, file, root, overlayOf(sources, several ? `${root}/` : ""));
     for (const warning of read.warnings) notes.warn(warning);
     environment.plans.set(root, read);
   }
@@ -217,7 +221,7 @@ function build(
   inputs: readonly PlanInput[],
   config: Config,
 ): { readonly result: GenerateResult; readonly index: () => ExplainIndex } {
-  const notes = new Notes();
+  const notes = new Notes(isSeveral(inputs));
   const environments = environmentsOf(inputs, notes).map((each) => ({
     ...each,
     graph: new Graph(each.plans, notes),

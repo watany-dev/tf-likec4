@@ -25,7 +25,7 @@ const metricKeys = (metric: Value, namespace: string, name: string): readonly st
  * what it is subscribed to, and a filter publishes the metrics that an alarm is on.
  */
 export function inferLogs(inference: Inference): readonly Edge[] {
-  const { graph } = inference;
+  const { graph, notes } = inference;
   const writers = new Map<BlockInstance, ResourcePath | undefined>();
   const writerFor = (group: BlockInstance) => {
     if (!writers.has(group)) writers.set(group, writerOf(inference, group));
@@ -65,8 +65,9 @@ export function inferLogs(inference: Inference): readonly Edge[] {
           .flatMap(({ instance }) => inference.boxesOf(instance));
         const writer = writerFor(group);
         if (writer === undefined && readers.length > 0)
-          inference.notes.warn(
-            `${address}: several resources write ${group.block.address}; no relation inferred.`,
+          notes.warn(
+            `${notes.nameOf(subscription.block)}: several resources write ` +
+              `${notes.nameOf(group.block)}; no relation inferred.`,
           );
         return between(writer, readers, {
           kind: "trigger",

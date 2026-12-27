@@ -152,7 +152,7 @@ export class Graph {
     const { locals } = mentionsOf(value);
     if (locals.size > 0)
       this.notes.warn(
-        `${block.address}: ${attribute} refers to ${[...locals].sort(compare).join(", ")}, which ` +
+        `${this.notes.nameOf(block)}: ${attribute} refers to ${[...locals].sort(compare).join(", ")}, which ` +
           "the plan does not describe; relations through it are missing. Pass the directory of " +
           "the .tf files with --source.",
       );
@@ -190,7 +190,7 @@ export class Graph {
       if (owners.size === 0)
         this.notes.unlist(
           "unowned",
-          `${instance.block.address}: what it belongs to is in no plan.`,
+          `${this.notes.nameOf(instance.block)}: what it belongs to is in no plan.`,
         );
     }
     this.owned.set(instance, owners);
