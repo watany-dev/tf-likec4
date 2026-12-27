@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { InputError } from "../src/core/errors.js";
+import { graphsOf } from "./graphs.js";
 import { generate } from "./output-contract.js";
 import { elementsOf, planOf } from "./plans.js";
 import { resources, tell } from "./relate.js";
@@ -86,6 +87,28 @@ describe("a name in the configuration in place of a reference", () => {
       "lambdaFunctionF uses s3BucketB (env, medium)",
       "snsTopicT trigger sqsQueueQ (event-source, medium)",
     ]);
+  });
+});
+
+describe("an ARN that is in no plan", () => {
+  it.each([
+    ["written", "arn:aws:s3:::written", true],
+    ["not written", "arn:aws:s3:::given", false],
+  ])("is looked for in the configuration only once when %s", (_, arn, written) => {
+    const [graph] = graphsOf(`locals {
+  arns = ["arn:aws:s3:::other", "arn:aws:s3:::written/*"]
+}`).graphs;
+    const includes = vi.spyOn(String.prototype, "includes");
+    try {
+      const searches = () => includes.mock.calls.filter(([text]) => text === arn).length;
+      expect(graph?.isWrittenArn(arn)).toBe(written);
+      const first = searches();
+      expect(first).toBeGreaterThan(0);
+      expect(graph?.isWrittenArn(arn)).toBe(written);
+      expect(searches()).toBe(first);
+    } finally {
+      includes.mockRestore();
+    }
   });
 });
 
