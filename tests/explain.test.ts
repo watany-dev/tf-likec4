@@ -101,6 +101,31 @@ describe("explain", () => {
     expect(lines[0]).toBe(`resource ${address.replace(/^terraform\/|\[.*/g, "")}`);
     expect(lines.slice(2)).toEqual(["  root: terraform", "  environments: default", `  ${fate}`]);
   });
+  it("says both the box of a part and the ones of what it belongs to", () => {
+    const planned = (environment: string, id: string) =>
+      planOf({
+        environment,
+        modules: {
+          "": `variable "fs" {\n}\nresource "aws_fsx_ontap_file_system" "fs" {}
+resource "aws_fsx_ontap_storage_virtual_machine" "svm" {
+  file_system_id = ${id}
+}
+`,
+        },
+      });
+    const address = "aws_fsx_ontap_storage_virtual_machine.svm";
+    const own = planned("dev", '"fs-0123456789abcdef0"');
+    const inFs = planned("prod", "aws_fsx_ontap_file_system.fs.id");
+    const fateIn = (...inputs: Parameters<typeof explainPlans>[0]) =>
+      explainPlans(inputs, [address]).at(-1);
+    expect(fateIn(own)).toBe("  drawn as: terraform.fsxOntapStorageVirtualMachineSvm");
+    expect(fateIn(inFs)).toBe(
+      "  drawn in: terraform.fsxOntapFileSystemFs, which it is a setting of",
+    );
+    expect(fateIn(own, inFs)).toBe(
+      "  drawn as: terraform.fsxOntapStorageVirtualMachineSvm, and in: terraform.fsxOntapFileSystemFs, which it is a setting of",
+    );
+  });
   it("says that no plan has an instance of a block", () => {
     expect(explain(["aws_db_parameter_group.off"])).toEqual([
       "resource aws_db_parameter_group.off",

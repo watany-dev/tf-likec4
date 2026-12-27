@@ -319,6 +319,61 @@ describe("the diagram of an app", () => {
     );
   });
 
+  it("INV-33: has a part in the box of its one parent, and else in its own, which uses what may be the parent", () => {
+    const parents = { a: ["a"], b: ["b"], none: [], either: ["a", "b"] };
+    const part = fc.record({
+      parent: fc.constantFrom("a", "b", "none", "either"),
+      isInner: fc.boolean(),
+      count: fc.integer({ min: 0, max: 2 }),
+    });
+    fc.assert(
+      fc.property(fc.array(part, { minLength: 1, maxLength: 4 }), (parts) => {
+        const FS = "aws_fsx_ontap_file_system";
+        const SVM = "aws_fsx_ontap_storage_virtual_machine";
+        let root = `variable "first" {\n}\nresource "${FS}" "a" {\n}\nresource "${FS}" "b" {\n}\n`;
+        let inner = 'variable "a" {\n}\nvariable "b" {\n}\nvariable "first" {\n}\n';
+        for (const [index, { parent, isInner, count }] of parts.entries()) {
+          const [a, b] = isInner ? ["var.a", "var.b"] : [`${FS}.a.id`, `${FS}.b.id`];
+          const id = { a, b, none: '"fs-0"', either: `var.first ? ${a} : ${b}` }[parent];
+          const repeat = count === 0 ? "" : `  count = ${count}\n`;
+          const block = `resource "${SVM}" "s${index}" {\n${repeat}  file_system_id = ${id}\n}\n`;
+          if (isInner) inner += block;
+          else root += block;
+        }
+        root += `module "m" {\n  source = "./m"\n  a = ${FS}.a.id\n  b = ${FS}.b.id\n  first = var.first\n}\n`;
+        const { model, warnings } = generate([planOf({ modules: { "": root, m: inner } })]);
+        const apart = parts.flatMap(({ parent, isInner }, index) =>
+          parents[parent].length === 1
+            ? []
+            : [{ parent, address: `${isInner ? "module.m." : ""}${SVM}.s${index}` }],
+        );
+        const elements = elementsOf(model);
+        expect(elements.map(({ address }) => address).sort()).toEqual(
+          [`${FS}.a`, `${FS}.b`, ...apart.map(({ address }) => address)].sort(),
+        );
+        for (const name of ["a", "b"])
+          expect(elements.find(({ address }) => address === `${FS}.${name}`)?.types).toEqual(
+            parts.some(({ parent }) => parent === name) ? [FS, SVM] : [FS],
+          );
+        const addressOf = new Map(elements.map(({ id, address }) => [id, address]));
+        expect(
+          relationsOf(model)
+            .map(({ from, kind, to, confidence }) =>
+              [addressOf.get(from), kind, addressOf.get(to), confidence].join(" "),
+            )
+            .sort(),
+        ).toEqual(
+          apart
+            .flatMap(({ parent, address }) =>
+              parents[parent].map((name) => `${address} uses ${FS}.${name} medium`),
+            )
+            .sort(),
+        );
+        expect(warnings).toEqual([]);
+      }),
+    );
+  });
+
   it("INV-11: draws a frame around the boxes of each module call with two or more, and each box once", () => {
     fc.assert(
       fc.property(appOf(9), styleOf(), (app, style) => {
