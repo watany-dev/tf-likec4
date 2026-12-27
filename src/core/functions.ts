@@ -463,7 +463,7 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
       const [by, whole] = [textOf(separator), textOf(text)];
       return by === undefined || whole === undefined
         ? madeFrom([text])
-        : list(whole.split(by).map(known));
+        : list((by === "" ? Array.from(whole) : whole.split(by)).map(known));
     },
   ],
   // Terraform maps each letter alone to one: İ to i, and ß to itself.
@@ -508,9 +508,11 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
   [
     "replace",
     // A pattern between slashes is a regular expression of Go, which is not one of JavaScript.
-    onTexts((text: string, from: string, to: string) =>
-      /^\/.*\/$/s.test(from) ? undefined : text.replaceAll(from, () => to),
-    ),
+    onTexts((text: string, from: string, to: string) => {
+      if (/^\/.*\/$/s.test(from)) return undefined;
+      // Around each letter, of which JavaScript would halve those past U+FFFF.
+      return from === "" ? ["", ...Array.from(text), ""].join(to) : text.replaceAll(from, () => to);
+    }),
   ],
 ]);
 
