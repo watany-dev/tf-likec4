@@ -69,6 +69,21 @@ describe("the .tf files", () => {
     );
   });
 
+  it("are read when the plan has the value of what refers to something, and not with other references", () => {
+    const bucket = (value: string) => `variable "on" {}
+variable "off" {}
+resource "aws_s3_bucket" "b" {
+  force_destroy = ${value}
+}
+`;
+    const written = bucket("var.on || true");
+    expect(told(written, { "main.tf": written }).warnings).toEqual([]);
+    for (const other of ["true", "var.off || true", "null"])
+      expect(told(written, { "main.tf": bucket(other) }).warnings).toEqual([
+        stale("aws_s3_bucket.b"),
+      ]);
+  });
+
   it("are not read when they have other blocks than the plan", () => {
     const more = `${SUBSCRIPTION}resource "aws_sqs_queue" "c" {}\n`;
     const [local] = [localWarning("aws_sns_topic_subscription.s: endpoint")];

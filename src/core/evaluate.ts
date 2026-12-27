@@ -588,6 +588,7 @@ export class Evaluator {
           this.evaluate(expression.right, scope),
         );
       case "mentions":
+        if (expression.value !== undefined) return this.evaluate(expression.value, scope);
         return some(expression.refs.map((ref) => this.evaluate(ref, scope)));
     }
   }

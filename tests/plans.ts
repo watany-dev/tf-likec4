@@ -101,7 +101,13 @@ function expressionJson(expression: Expr): Json {
   const value = expression.type === "call" ? undefined : constant(expression);
   if (value !== undefined) return value === null ? {} : { constant_value: value };
   const names = unique(references(expression));
-  return names.length === 0 ? {} : { references: names };
+  // `x || true` has a value whatever `x` is, and Terraform writes both.
+  const always =
+    expression.type === "binary" && expression.operator === "||" && constant(expression.right);
+  return {
+    ...(always === true ? { constant_value: true } : {}),
+    ...(names.length === 0 ? {} : { references: names }),
+  };
 }
 
 /** Arguments that the provider's schema has as a list, and that a configuration writes as blocks. */
