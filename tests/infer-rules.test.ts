@@ -402,7 +402,7 @@ describe("parts of an FSx file system", () => {
   });
 });
 
-describe("volumes of FSx for OpenZFS file systems and their access points", () => {
+describe("volumes of FSx for OpenZFS file systems, their access points and snapshots", () => {
   const FS = { "fsx_openzfs_file_system.a": "", "fsx_openzfs_file_system.b": "" };
   const either =
     "var.first ? aws_fsx_openzfs_file_system.a.root_volume_id : aws_fsx_openzfs_file_system.b.root_volume_id";
@@ -445,6 +445,16 @@ describe("volumes of FSx for OpenZFS file systems and their access points", () =
       relations: [
         "fsxS3AccessPointAttachmentAp uses fsxOpenzfsFileSystemA (ref, medium)",
         "fsxS3AccessPointAttachmentAp uses fsxOpenzfsVolumeY (ref, medium)",
+      ],
+    });
+  });
+
+  it("use each file system whose root volume may be a snapshot's", () => {
+    expect(told({ "fsx_openzfs_snapshot.daily": `volume_id = ${either}` })).toEqual({
+      boxes: ["fsxOpenzfsFileSystemA", "fsxOpenzfsFileSystemB", "fsxOpenzfsSnapshotDaily"],
+      relations: [
+        "fsxOpenzfsSnapshotDaily uses fsxOpenzfsFileSystemA (ref, medium)",
+        "fsxOpenzfsSnapshotDaily uses fsxOpenzfsFileSystemB (ref, medium)",
       ],
     });
   });
