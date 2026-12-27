@@ -182,8 +182,11 @@ export function* textsIn(expression: Expr): Generator<string> {
   for (const child of childrenOf(expression)) yield* textsIn(child);
 }
 
+const isWithin = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
+  [...a].every((each) => b.has(each));
+
 const same = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
-  a.size === b.size && [...a].every((each) => b.has(each));
+  a.size === b.size && isWithin(a, b);
 
 /** Whether the plan can have been made from `source`, as far as the plan tells. */
 function agree(source: Expr | undefined, plan: Expr | undefined): boolean {
@@ -217,8 +220,20 @@ const namesOf = ({ attributes, blocks }: Body) =>
     ...blocks.filter(({ type }) => type !== "dynamic").map(({ type }) => type),
   ]);
 
+/**
+ * Whether the plan can have these blocks as an argument that takes a list, such as `route`. It leaves
+ * out what the blocks in them refer to, as for `tagging` in the `actions` of a malware protection plan.
+ */
+function sameList(blocks: readonly Block[], plan: Expr): boolean {
+  const planned = subjectsOf(plan);
+  const own = blocks.map(({ body }): Body => ({ ...body, blocks: [] }));
+  return (
+    own.every((body) => isWithin(blockSubjects(body), planned)) &&
+    isWithin(planned, blockSubjects({ attributes: new Map(), blocks }))
+  );
+}
+
 function sameBody(source: Body, plan: Body): boolean {
-  // The plan has the blocks of an argument that takes a list, such as `route`, as that argument.
   const typed = (body: Body, type: string): Body => ({
     attributes: new Map([...body.attributes].filter(([name]) => name === type)),
     blocks: body.blocks.filter((block) => block.type === type),
@@ -226,9 +241,12 @@ function sameBody(source: Body, plan: Body): boolean {
   return [...new Set([...namesOf(source), ...namesOf(plan)])].every((name) => {
     const inSource = typed(source, name);
     const inPlan = typed(plan, name);
+    const argument = plan.attributes.get(name);
+    if (inSource.blocks.length > 0 && argument !== undefined)
+      return sameList(inSource.blocks, argument);
     return inSource.blocks.length + inPlan.blocks.length > 0
       ? same(blockSubjects(inSource), blockSubjects(inPlan))
-      : agree(source.attributes.get(name), plan.attributes.get(name));
+      : agree(source.attributes.get(name), argument);
   });
 }
 

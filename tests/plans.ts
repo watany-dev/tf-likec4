@@ -106,6 +106,7 @@ function expressionJson(expression: Expr): Json {
 
 /** Arguments that the provider's schema has as a list, and that a configuration writes as blocks. */
 const LISTS: Readonly<Record<string, readonly string[]>> = {
+  aws_guardduty_malware_protection_plan: ["actions"],
   aws_default_route_table: ["route"],
   aws_default_security_group: ["egress", "ingress"],
   aws_network_acl: ["egress", "ingress"],
@@ -113,16 +114,14 @@ const LISTS: Readonly<Record<string, readonly string[]>> = {
   aws_security_group: ["egress", "ingress"],
 };
 
-/** What the blocks of such an argument refer to, all in one. */
+/** What the blocks of such an argument refer to, all in one, without the blocks that are in them. */
 function withLists(type: string, expressions: JsonRecord): JsonRecord {
-  const refs = (json: Json): string[] =>
-    Array.isArray(json)
-      ? json.flatMap(refs)
-      : isJsonObject(json)
-        ? Object.entries(json).flatMap(([key, each]) =>
-            key === "references" ? (each as string[]) : refs(each),
-          )
-        : [];
+  const refs = (blocks: Json): string[] =>
+    (blocks as JsonRecord[]).flatMap((block) =>
+      Object.values(block).flatMap((json) =>
+        isJsonObject(json) ? ((json.references as string[] | undefined) ?? []) : [],
+      ),
+    );
   return Object.fromEntries(
     Object.entries(expressions).map(([name, json]) =>
       LISTS[type]?.includes(name) === true && Array.isArray(json)

@@ -19,7 +19,7 @@ provider "aws" {
 }
 
 data "aws_iam_policy_document" "assume" {
-  for_each = toset(["lambda", "synthetics", "firehose", "logs", "config"])
+  for_each = toset(["malware-protection-plan.guardduty", "lambda", "synthetics", "firehose", "logs", "config"])
   statement {
     actions = ["sts:AssumeRole"]
     principals {
@@ -122,6 +122,26 @@ resource "aws_sns_topic" "security" {
 
 resource "aws_guardduty_detector" "main" {
   enable = true
+}
+
+variable "scan_tags" {
+  type    = string
+  default = "ENABLED"
+}
+
+resource "aws_guardduty_malware_protection_plan" "audit" {
+  role = aws_iam_role.this["malware-protection-plan.guardduty"].arn
+  protected_resource {
+    s3_bucket {
+      bucket_name = aws_s3_bucket.audit.id
+    }
+  }
+  # The plan JSON leaves out what a block in an argument of this kind refers to.
+  actions {
+    tagging {
+      status = var.scan_tags
+    }
+  }
 }
 
 resource "aws_securityhub_account" "main" {

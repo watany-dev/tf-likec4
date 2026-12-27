@@ -122,6 +122,35 @@ module "m" {
     expect(relations).toEqual(["snsTopicT sqsQueueA"]);
   });
 
+  it("are read when only a block in an argument that takes a list tells more than the plan", () => {
+    const text = (group: string, status: string, more = "") => `${QUEUES}
+resource "aws_guardduty_malware_protection_plan" "p" {
+  actions {
+    group = ${group}
+    tagging {
+      status = ${status}
+    }
+    ${more}
+  }
+}
+`;
+    const plan = text("aws_sqs_queue.a.arn", "aws_sqs_queue.b.arn");
+    const warned = (source: string) =>
+      told(plan, { "main.tf": source }).warnings.filter((each) => each.includes("do not match"));
+    const isStale = [stale("aws_guardduty_malware_protection_plan.p")];
+    expect(warned(plan)).toEqual([]);
+    const other = "  actions {\n    group = aws_sns_topic.t.arn\n  }\n}\n";
+    expect(warned(plan.replace(/\}\n$/, other))).toEqual(isStale);
+    // The plan does not tell what is in `tagging`, and so not that it was another.
+    expect(warned(text("aws_sqs_queue.a.arn", '"ENABLED"'))).toEqual([]);
+    expect(warned(text("aws_sqs_queue.b.arn", "aws_sqs_queue.b.arn"))).toEqual(isStale);
+    expect(warned(text('"x"', "aws_sqs_queue.a.arn"))).toEqual([]);
+    expect(warned(text('"x"', "aws_sqs_queue.b.arn"))).toEqual(isStale);
+    expect(warned(text("aws_sqs_queue.a.arn", '"x"', "url = aws_sns_topic.t.arn"))).toEqual(
+      isStale,
+    );
+  });
+
   it("are not read for a block with an argument that the plan does not have, or the other way round", () => {
     for (const [plan, source] of [
       ["", 'raw = "x"'],
