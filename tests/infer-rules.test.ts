@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { elementsOf } from "./plans.js";
 import { resources, tell } from "./relate.js";
 
 /** The relations of blocks by `<type>.<name>`, each with its arguments. */
@@ -182,6 +183,35 @@ describe("rules that name both ends in one block", () => {
     ],
   ])("%s", (_, blocks, relations) => {
     expect(relationsOf(blocks)).toEqual(relations);
+  });
+});
+
+describe("parts of an FSx file system", () => {
+  const FS = { "fsx_ontap_file_system.a": "", "fsx_ontap_file_system.b": "" };
+  const svmOf = (id: string) => {
+    const { model, relations } = tell(
+      `variable "first" {\n}\n${resources({ ...FS, "fsx_ontap_storage_virtual_machine.svm": `file_system_id = ${id}` })}`,
+    );
+    return { boxes: elementsOf(model).map(({ id: box }) => box), relations };
+  };
+
+  it("use nothing in the box of their file system", () => {
+    expect(svmOf("aws_fsx_ontap_file_system.a.id")).toEqual({
+      boxes: ["fsxOntapFileSystemA", "fsxOntapFileSystemB"],
+      relations: [],
+    });
+  });
+
+  it("use each file system that may be theirs from a box of their own", () => {
+    expect(
+      svmOf("var.first ? aws_fsx_ontap_file_system.a.id : aws_fsx_ontap_file_system.b.id"),
+    ).toEqual({
+      boxes: ["fsxOntapFileSystemA", "fsxOntapFileSystemB", "fsxOntapStorageVirtualMachineSvm"],
+      relations: [
+        "fsxOntapStorageVirtualMachineSvm uses fsxOntapFileSystemA (ref, medium)",
+        "fsxOntapStorageVirtualMachineSvm uses fsxOntapFileSystemB (ref, medium)",
+      ],
+    });
   });
 });
 

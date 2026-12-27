@@ -221,8 +221,10 @@ export function explain(index: ExplainIndex, args: readonly string[]): readonly 
       return `not drawn: ${type} is no box; IAM becomes relations`;
     if (boxes.length === 0 && isHidden) return `not drawn: hide in ${index.config} names its box`;
     if (boxes.length === 0) return "not drawn: what it belongs to is in no plan";
-    const ids = boxes.map(idOf).join(", ");
-    if (boxes.includes(path)) return `drawn as: ${ids}`;
+    const others = boxes.filter((box) => box !== path);
+    const ids = others.map(idOf).join(", ");
+    if (boxes.includes(path))
+      return `drawn as: ${idOf(path)}${others.length === 0 ? "" : `, and in: ${ids}, which it is a setting of`}`;
     return role === "attach"
       ? `drawn in: ${ids}, which it is a setting of`
       : `drawn in: ${ids}, the only one that uses it`;
