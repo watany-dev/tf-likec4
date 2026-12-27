@@ -46,8 +46,8 @@ export type Expr =
       readonly left: Expr;
       readonly right: Expr;
     }
-  /** Some expression over `refs`: all that the plan JSON tells of one that is no constant. */
-  | { readonly type: "mentions"; readonly refs: readonly Expr[] };
+  /** Some expression over `refs`: all that the plan JSON tells, with its value if none of them changes that. */
+  | { readonly type: "mentions"; readonly refs: readonly Expr[]; readonly value?: Expr };
 
 export type BinaryOperator =
   | "||"
