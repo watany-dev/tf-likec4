@@ -314,11 +314,23 @@ export interface AttachRule {
   readonly to: readonly string[];
   /** What it can belong to, where the attributes name other things too. */
   readonly owners?: readonly Pattern[];
+  /** Whether an instance that belongs to none, or to one of several, is a box of its own. */
+  readonly standsAlone?: true;
 }
 
 const attach = (type: Pattern, ...to: readonly string[]): AttachRule => ({ type, to });
 
-/** Settings of another resource, which are in its box and in none without it. The first match wins. */
+/** A part of an FSx file system. `REFS` has a row for each, to what it may belong to when it stands alone. */
+const fsxPart = (type: Pattern, ...to: readonly string[]): AttachRule => ({
+  ...attach(type, ...to),
+  owners: ["fsx_*"],
+  standsAlone: true,
+});
+
+/**
+ * Settings of another resource, which are in its box and, unless they stand alone, in none without it.
+ * The first match wins.
+ */
 export const ATTACH_RULES: readonly AttachRule[] = [
   attach("acm_certificate_validation", "certificate_arn"),
   ...["lb", "alb"].flatMap((lb) => [
@@ -396,6 +408,7 @@ export const ATTACH_RULES: readonly AttachRule[] = [
   attach("elasticache_subnet_group", "subnet_ids"),
   attach("elb_attachment", "elb"),
   attach("flow_log", "vpc_id", "subnet_id", "transit_gateway_id"),
+  fsxPart("fsx_ontap_storage_virtual_machine", "file_system_id"),
   attach("globalaccelerator_endpoint_group", "listener_arn"),
   attach("globalaccelerator_listener", "accelerator_arn"),
   attach("glue_catalog_table", "database_name"),

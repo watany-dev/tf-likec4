@@ -261,6 +261,21 @@ resource "aws_efs_access_point" "shared" {
   file_system_id = aws_efs_file_system.shared.id
 }
 
+resource "aws_fsx_ontap_file_system" "documents" {
+  storage_capacity    = 1024
+  throughput_capacity = 128
+  deployment_type     = "SINGLE_AZ_1"
+  subnet_ids          = [aws_subnet.data[local.zones[0]].id]
+  preferred_subnet_id = aws_subnet.data[local.zones[0]].id
+  security_group_ids  = [aws_security_group.data["files"].id]
+  kms_key_id          = aws_kms_key.data.arn
+}
+
+resource "aws_fsx_ontap_storage_virtual_machine" "documents" {
+  name           = "documents"
+  file_system_id = aws_fsx_ontap_file_system.documents.id
+}
+
 resource "aws_iam_role" "function" {
   name               = "data-function"
   assume_role_policy = data.aws_iam_policy_document.assume["lambda"].json
