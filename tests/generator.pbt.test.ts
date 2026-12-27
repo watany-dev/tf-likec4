@@ -379,6 +379,65 @@ describe("the diagram of an app", () => {
     );
   });
 
+  it("INV-33: has OpenZFS volumes nested to any depth, and their access points, in the box where their parents end", () => {
+    const FS = "aws_fsx_openzfs_file_system";
+    const VOLUME = "aws_fsx_openzfs_volume";
+    const POINT = "aws_fsx_s3_access_point_attachment";
+    const parent = fc.oneof(
+      fc.constantFrom("a", "b", "none"),
+      // One of the volumes before it, or else of no plan.
+      fc.nat({ max: 5 }),
+    );
+    const volume = fc.record({ parents: fc.tuple(parent, parent), hasPoint: fc.boolean() });
+    fc.assert(
+      fc.property(fc.array(volume, { minLength: 1, maxLength: 6 }), (volumes) => {
+        const boxes: string[] = [];
+        const uses: string[] = [];
+        const types = new Map([`${FS}.a`, `${FS}.b`].map((box) => [box, new Set([FS])]));
+        let source = `variable "first" {\n}\nresource "${FS}" "a" {\n}\nresource "${FS}" "b" {\n}\n`;
+        for (const [index, { parents, hasPoint }] of volumes.entries()) {
+          const named = parents.map((each) => {
+            if (each === "a" || each === "b")
+              return { id: `${FS}.${each}.root_volume_id`, box: `${FS}.${each}` };
+            const box = typeof each === "number" && each < index ? boxes[each] : undefined;
+            return box === undefined ? { id: '"fsvol-0"' } : { id: `${VOLUME}.v${each}.id`, box };
+          });
+          const [id, other = id] = [...new Set(named.map((each) => each.id))];
+          const owners = new Set(named.flatMap(({ box }) => (box === undefined ? [] : [box])));
+          const own = `${VOLUME}.v${index}`;
+          const [only = own] = owners;
+          const box = owners.size === 1 ? only : own;
+          if (box === own) {
+            types.set(own, new Set());
+            uses.push(...[...owners].map((owner) => `${own} uses ${owner} medium`));
+          }
+          boxes.push(box);
+          types.get(box)?.add(VOLUME);
+          source += `resource "${VOLUME}" "v${index}" {\n  parent_volume_id = ${id === other ? id : `var.first ? ${id} : ${other}`}\n}\n`;
+          if (!hasPoint) continue;
+          types.get(box)?.add(POINT);
+          source += `resource "${POINT}" "p${index}" {\n  openzfs_configuration {\n    volume_id = ${own}.id\n  }\n}\n`;
+        }
+        const { model, warnings } = generate([planOf({ modules: { "": source } })]);
+        const elements = elementsOf(model);
+        expect(
+          elements.map(({ address, types: each }) => `${address}: ${each.join(", ")}`).sort(),
+        ).toEqual(
+          [...types].map(([address, each]) => `${address}: ${[...each].sort().join(", ")}`).sort(),
+        );
+        const addressOf = new Map(elements.map(({ id, address }) => [id, address]));
+        expect(
+          relationsOf(model)
+            .map(({ from, kind, to, confidence }) =>
+              [addressOf.get(from), kind, addressOf.get(to), confidence].join(" "),
+            )
+            .sort(),
+        ).toEqual(uses.sort());
+        expect(warnings).toEqual([]);
+      }),
+    );
+  });
+
   it("INV-11: draws a frame around the boxes of each module call with two or more, and each box once", () => {
     fc.assert(
       fc.property(appOf(9), styleOf(), (app, style) => {

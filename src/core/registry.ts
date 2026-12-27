@@ -409,6 +409,8 @@ export const ATTACH_RULES: readonly AttachRule[] = [
   attach("elb_attachment", "elb"),
   attach("flow_log", "vpc_id", "subnet_id", "transit_gateway_id"),
   fsxPart("fsx_ontap_storage_virtual_machine", "file_system_id"),
+  fsxPart("fsx_openzfs_volume", "parent_volume_id"),
+  fsxPart("fsx_s3_access_point_attachment", "openzfs_configuration.volume_id"),
   attach("globalaccelerator_endpoint_group", "listener_arn"),
   attach("globalaccelerator_listener", "accelerator_arn"),
   attach("glue_catalog_table", "database_name"),

@@ -468,6 +468,221 @@
      }
     },
     {
+     "address": "aws_fsx_openzfs_file_system.home",
+     "mode": "managed",
+     "type": "aws_fsx_openzfs_file_system",
+     "name": "home",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "automatic_backup_retention_days": 0,
+      "backup_id": null,
+      "copy_tags_to_backups": false,
+      "copy_tags_to_volumes": false,
+      "delete_options": null,
+      "deployment_type": "SINGLE_AZ_1",
+      "final_backup_tags": null,
+      "preferred_subnet_id": null,
+      "read_cache_configuration": [],
+      "region": "ap-northeast-1",
+      "skip_final_backup": false,
+      "storage_capacity": 64,
+      "storage_type": "SSD",
+      "tags": null,
+      "throughput_capacity": 64,
+      "timeouts": null
+     },
+     "sensitive_values": {
+      "disk_iops_configuration": [],
+      "network_interface_ids": [],
+      "read_cache_configuration": [],
+      "root_volume_configuration": [],
+      "route_table_ids": [],
+      "security_group_ids": [],
+      "subnet_ids": [],
+      "tags_all": {}
+     }
+    },
+    {
+     "address": "aws_fsx_openzfs_volume.user[\"alice\"]",
+     "mode": "managed",
+     "type": "aws_fsx_openzfs_volume",
+     "name": "user",
+     "index": "alice",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "copy_tags_to_snapshots": null,
+      "data_compression_type": "NONE",
+      "delete_volume_options": null,
+      "name": "alice",
+      "nfs_exports": [],
+      "origin_snapshot": [],
+      "record_size_kib": 128,
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null,
+      "volume_type": "OPENZFS"
+     },
+     "sensitive_values": {
+      "nfs_exports": [],
+      "origin_snapshot": [],
+      "tags_all": {},
+      "user_and_group_quotas": []
+     }
+    },
+    {
+     "address": "aws_fsx_openzfs_volume.user[\"bob\"]",
+     "mode": "managed",
+     "type": "aws_fsx_openzfs_volume",
+     "name": "user",
+     "index": "bob",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "copy_tags_to_snapshots": null,
+      "data_compression_type": "NONE",
+      "delete_volume_options": null,
+      "name": "bob",
+      "nfs_exports": [],
+      "origin_snapshot": [],
+      "record_size_kib": 128,
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null,
+      "volume_type": "OPENZFS"
+     },
+     "sensitive_values": {
+      "nfs_exports": [],
+      "origin_snapshot": [],
+      "tags_all": {},
+      "user_and_group_quotas": []
+     }
+    },
+    {
+     "address": "aws_fsx_openzfs_volume.users",
+     "mode": "managed",
+     "type": "aws_fsx_openzfs_volume",
+     "name": "users",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "copy_tags_to_snapshots": null,
+      "data_compression_type": "NONE",
+      "delete_volume_options": null,
+      "name": "users",
+      "nfs_exports": [],
+      "origin_snapshot": [],
+      "record_size_kib": 128,
+      "region": "ap-northeast-1",
+      "tags": null,
+      "timeouts": null,
+      "volume_type": "OPENZFS"
+     },
+     "sensitive_values": {
+      "nfs_exports": [],
+      "origin_snapshot": [],
+      "tags_all": {},
+      "user_and_group_quotas": []
+     }
+    },
+    {
+     "address": "aws_fsx_s3_access_point_attachment.user[\"alice\"]",
+     "mode": "managed",
+     "type": "aws_fsx_s3_access_point_attachment",
+     "name": "user",
+     "index": "alice",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "name": "alice",
+      "ontap_configuration": [],
+      "openzfs_configuration": [
+       {
+        "file_system_identity": [
+         {
+          "posix_user": [
+           {
+            "gid": 1001,
+            "secondary_gids": null,
+            "uid": 1001
+           }
+          ],
+          "type": "POSIX"
+         }
+        ]
+       }
+      ],
+      "region": "ap-northeast-1",
+      "s3_access_point": [],
+      "timeouts": null,
+      "type": "OPENZFS"
+     },
+     "sensitive_values": {
+      "ontap_configuration": [],
+      "openzfs_configuration": [
+       {
+        "file_system_identity": [
+         {
+          "posix_user": [
+           {}
+          ]
+         }
+        ]
+       }
+      ],
+      "s3_access_point": []
+     }
+    },
+    {
+     "address": "aws_fsx_s3_access_point_attachment.user[\"bob\"]",
+     "mode": "managed",
+     "type": "aws_fsx_s3_access_point_attachment",
+     "name": "user",
+     "index": "bob",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "name": "bob",
+      "ontap_configuration": [],
+      "openzfs_configuration": [
+       {
+        "file_system_identity": [
+         {
+          "posix_user": [
+           {
+            "gid": 1001,
+            "secondary_gids": null,
+            "uid": 1001
+           }
+          ],
+          "type": "POSIX"
+         }
+        ]
+       }
+      ],
+      "region": "ap-northeast-1",
+      "s3_access_point": [],
+      "timeouts": null,
+      "type": "OPENZFS"
+     },
+     "sensitive_values": {
+      "ontap_configuration": [],
+      "openzfs_configuration": [
+       {
+        "file_system_identity": [
+         {
+          "posix_user": [
+           {}
+          ]
+         }
+        ]
+       }
+      ],
+      "s3_access_point": []
+     }
+    },
+    {
      "address": "aws_iam_policy.function",
      "mode": "managed",
      "type": "aws_iam_policy",
@@ -1980,6 +2195,129 @@
       }
      },
      "schema_version": 1
+    },
+    {
+     "address": "aws_fsx_openzfs_file_system.home",
+     "mode": "managed",
+     "type": "aws_fsx_openzfs_file_system",
+     "name": "home",
+     "provider_config_key": "aws",
+     "expressions": {
+      "deployment_type": {
+       "constant_value": "SINGLE_AZ_1"
+      },
+      "security_group_ids": {
+       "references": [
+        "aws_security_group.data[\"files\"].id",
+        "aws_security_group.data[\"files\"]",
+        "aws_security_group.data"
+       ]
+      },
+      "storage_capacity": {
+       "constant_value": 64
+      },
+      "subnet_ids": {
+       "references": [
+        "aws_subnet.data",
+        "local.zones[0]",
+        "local.zones"
+       ]
+      },
+      "throughput_capacity": {
+       "constant_value": 64
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_fsx_openzfs_volume.user",
+     "mode": "managed",
+     "type": "aws_fsx_openzfs_volume",
+     "name": "user",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "references": [
+        "each.key"
+       ]
+      },
+      "parent_volume_id": {
+       "references": [
+        "aws_fsx_openzfs_volume.users.id",
+        "aws_fsx_openzfs_volume.users"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_fsx_openzfs_volume.users",
+     "mode": "managed",
+     "type": "aws_fsx_openzfs_volume",
+     "name": "users",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "users"
+      },
+      "parent_volume_id": {
+       "references": [
+        "aws_fsx_openzfs_file_system.home.root_volume_id",
+        "aws_fsx_openzfs_file_system.home"
+       ]
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_fsx_s3_access_point_attachment.user",
+     "mode": "managed",
+     "type": "aws_fsx_s3_access_point_attachment",
+     "name": "user",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "references": [
+        "each.key"
+       ]
+      },
+      "openzfs_configuration": [
+       {
+        "file_system_identity": [
+         {
+          "posix_user": [
+           {
+            "gid": {
+             "constant_value": 1001
+            },
+            "uid": {
+             "constant_value": 1001
+            }
+           }
+          ],
+          "type": {
+           "constant_value": "POSIX"
+          }
+         }
+        ],
+        "volume_id": {
+         "references": [
+          "each.value.id",
+          "each.value"
+         ]
+        }
+       }
+      ],
+      "type": {
+       "constant_value": "OPENZFS"
+      }
+     },
+     "schema_version": 0,
+     "for_each_expression": {
+      "references": [
+       "aws_fsx_openzfs_volume.user"
+      ]
+     }
     },
     {
      "address": "aws_iam_policy.function",

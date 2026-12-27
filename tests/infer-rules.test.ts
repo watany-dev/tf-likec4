@@ -231,6 +231,54 @@ describe("parts of an FSx file system", () => {
   });
 });
 
+describe("volumes of FSx for OpenZFS file systems and their access points", () => {
+  const FS = { "fsx_openzfs_file_system.a": "", "fsx_openzfs_file_system.b": "" };
+  const either =
+    "var.first ? aws_fsx_openzfs_file_system.a.root_volume_id : aws_fsx_openzfs_file_system.b.root_volume_id";
+  const told = (blocks: Readonly<Record<string, string>>) => {
+    const { model, relations } = tell(`variable "first" {\n}\n${resources({ ...FS, ...blocks })}`);
+    return { boxes: elementsOf(model).map(({ id }) => id), relations };
+  };
+
+  it("use each file system that may be a volume's, and its access point is in its box", () => {
+    expect(
+      told({
+        "fsx_openzfs_volume.data": `parent_volume_id = ${either}`,
+        "fsx_s3_access_point_attachment.ap":
+          "openzfs_configuration {\n volume_id = aws_fsx_openzfs_volume.data.id\n }",
+      }),
+    ).toEqual({
+      boxes: ["fsxOpenzfsFileSystemA", "fsxOpenzfsFileSystemB", "fsxOpenzfsVolumeData"],
+      relations: [
+        "fsxOpenzfsVolumeData uses fsxOpenzfsFileSystemA (ref, medium)",
+        "fsxOpenzfsVolumeData uses fsxOpenzfsFileSystemB (ref, medium)",
+      ],
+    });
+  });
+
+  it("use the box of each volume that may be an access point's", () => {
+    expect(
+      told({
+        "fsx_openzfs_volume.x": "parent_volume_id = aws_fsx_openzfs_file_system.a.root_volume_id",
+        "fsx_openzfs_volume.y": 'parent_volume_id = "fsvol-0"',
+        "fsx_s3_access_point_attachment.ap":
+          "openzfs_configuration {\n volume_id = var.first ? aws_fsx_openzfs_volume.x.id : aws_fsx_openzfs_volume.y.id\n }",
+      }),
+    ).toEqual({
+      boxes: [
+        "fsxOpenzfsFileSystemA",
+        "fsxOpenzfsFileSystemB",
+        "fsxOpenzfsVolumeY",
+        "fsxS3AccessPointAttachmentAp",
+      ],
+      relations: [
+        "fsxS3AccessPointAttachmentAp uses fsxOpenzfsFileSystemA (ref, medium)",
+        "fsxS3AccessPointAttachmentAp uses fsxOpenzfsVolumeY (ref, medium)",
+      ],
+    });
+  });
+});
+
 describe("keys", () => {
   it("are used by what they encrypt, by any attribute for one, through an alias too", () => {
     const { relations, evidence } = tell(
