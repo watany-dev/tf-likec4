@@ -39,7 +39,7 @@ Terraform は `plan:*`・`aws-schema:update`・`terraform-values:*` だけに要
 ```sh
 npm ci
 npm run formal:install
-npm run check        # typecheck/lint/format/trace/unit+PBT/verify:fold/validate/formal/build/build:cli/verify:cli
+npm run check        # typecheck/lint/format/trace/unit+PBT/verify:fold/verify:arn/validate/formal/build/build:cli/verify:cli
 npm run pack:smoke   # npm pack の tarball を別ディレクトリに入れて型検査と gen/check
 npm run perf         # 1,000リソース超の合成 plan で gen を測り、中央値が5秒を超えるか、3倍の大きさで4倍を超えて伸びたら失敗
 npm run diagram:export
@@ -67,6 +67,7 @@ CI は `docs/ci.md` を参照。ローカル成功と GitHub Actions 実行を�
 | サンプルの構成、型・属性の表、関係の規則    | `.claude/skills/change-fixture/SKILL.md`   |
 | CLI の挙動を実物で確かめる                  | `.claude/skills/verify-tf-likec4/SKILL.md` |
 | 共有設定の畳み込み（`fold.ts`、`boxes.ts`） | `.claude/skills/verify-fold/SKILL.md`      |
+| ARN とリソースの名前の照合（`names.ts`）    | `.claude/skills/verify-arn/SKILL.md`       |
 | 式の評価・関数・HCL の構文解析              | `.claude/skills/verify-evaluator/SKILL.md` |
 | PR を出す前の自己レビュー                   | `.claude/skills/review-change/SKILL.md`    |
 
@@ -88,7 +89,7 @@ tests/plans.ts                .tf の文字列から plan の JSON を作る、�
 tests/output-contract.ts      どの出力も守る規則。PBT の generate はここを通す
 tests/aws-schema.json         AWS provider のリソースの型と属性の名前 (aws-schema:update)
 tests/terraform-values.json   固定した式の Terraform の答え (terraform-values:update)
-scripts/                      INV trace、mutation の shard 分割と統合、fold の全探索、fixture の plan、ゴールデン再生成、gen の性能計測、LikeC4 validate/DOT、SVG/PNG export、npm pack の smoke test
+scripts/                      INV trace、mutation の shard 分割と統合、fold の全探索、Z3 による ARN の照合の検査、fixture の plan、ゴールデン再生成、gen の性能計測、LikeC4 validate/DOT、SVG/PNG export、npm pack の smoke test
 scripts/browser/              ブラウザで動くコードを含むスクリプト (DOM の型を使うので tsconfig を分ける)
 action.yml、action/run.sh     利用者の PR で check と diff を回す GitHub Action
 formal/                       別 npm/lock/tsconfig の tla-ts 仕様
@@ -117,6 +118,7 @@ docs/invariants.md            INV の契約
 | `npm run format` / `npm run format:check`           | Oxfmt の書き込み / チェック                                                                                                   |
 | `npm run trace`                                     | docs の INV の番号（重複・抜け）と PBT テスト名の対応                                                                         |
 | `npm run verify:fold`                               | 共有設定の畳み込みの有界全探索 (INV-17) + negative control                                                                    |
+| `npm run verify:arn`                                | ARN が指すリソースの読み方が仕様と食い違う例を Z3 で探す (INV-9・INV-12) + negative control                                   |
 | `npm test`                                          | unit + ゴールデン + PBT + coverage (src 全体95%以上)                                                                          |
 | `npm run test:watch` / `npm run test:pbt`           | watch / PBT のみ                                                                                                              |
 | `npm run diagram:validate`                          | 各 `fixtures/*/expected` を `likec4 validate`                                                                                 |
@@ -125,7 +127,7 @@ docs/invariants.md            INV の契約
 | `npm run formal:install` / `npm run formal:check`   | 独立 formal の `npm ci` / 型検査 + 全状態モデル検査 + negative control                                                        |
 | `npm run mutation`                                  | Stryker（既定は src 全体、incremental）、90%以上。`--mutate <files>` で絞り、`--force` で全 mutant を測り直す                 |
 | `npm run verify:cli`                                | ビルドした CLI を使い捨てのフォルダで動かし、全機能の出力・終了コード・書かれたファイルを確かめる（先に `npm run build:cli`） |
-| `npm run check`                                     | typecheck → lint → format → trace → test → verify:fold → validate → formal → build → build:cli → verify:cli                   |
+| `npm run check`                                     | typecheck → lint → format → trace → test → verify:fold → verify:arn → validate → formal → build → build:cli → verify:cli      |
 
 `npm pack`・`npm publish` は `prepack` で `build:cli` を実行する。実行時の依存はなく、`likec4` は `check` だけが使う peerDependency にする。
 
@@ -137,7 +139,8 @@ docs/invariants.md            INV の契約
   plan の JSON は `tests/plans.ts` の小さい Terraform が作る。これが本物と同じ形を作ることは `tests/plans.test.ts` が fixture の plan と比べて確かめる。
 - **差分テスト**: 式の評価は `terraform console` と比べる。固定した式は `npm test`、ランダムな式は `npm run terraform-values:check`。
 - **全探索**: 共有設定の畳み込みは小さい入力の全通り（`npm run verify:fold`）。
-- **形式検査**: 図と構成を揃える手順の有限モデル（`formal/`）。実 AWS の障害・IAM・任意サイズのグラフを証明するものではない。
+- **Z3**: ARN の照合は、長さを限らない文字列の制約として仕様と比べる（`npm run verify:arn`）。
+- **形式検査**: 図と構成を揃える手順、並行する PR、`watch` の有限モデル（`formal/`）。実 AWS の障害・IAM・任意サイズのグラフを証明するものではない。
 - **表**: `registry.ts`・`relation-rules.ts` の型と属性が AWS provider のスキーマにあり、どの行も使われることを `tests/registry.test.ts` が検査する。
 
 INV の一覧と、どのテストが守るかは [不変条件](docs/invariants.md)。

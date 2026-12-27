@@ -58,9 +58,10 @@
     "formal:check": "npm --prefix formal test",
     "trace": "tsx scripts/check-invariants.ts",
     "verify:fold": "tsx scripts/verify-fold.ts",
+    "verify:arn": "tsx scripts/verify-arn.ts",
     "verify:cli": "bash .claude/skills/verify-tf-likec4/drive.sh all",
     "mutation": "stryker run",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run trace && npm test && npm run verify:fold && npm run diagram:validate && npm run formal:check && npm run build && npm run build:cli && npm run verify:cli",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run trace && npm test && npm run verify:fold && npm run verify:arn && npm run diagram:validate && npm run formal:check && npm run build && npm run build:cli && npm run verify:cli",
     "golden:update": "tsx scripts/update-goldens.ts",
     "perf": "npm run build:cli && tsx scripts/perf.ts",
     "plan:update": "tsx scripts/plan-fixtures.ts",
@@ -79,7 +80,8 @@
     "playwright": "1.66.1",
     "tsx": "4.23.16",
     "typescript": "6.0.3",
-    "vite-plus": "1.11.1"
+    "vite-plus": "1.11.1",
+    "z3-solver": "5.5.0"
   },
   "peerDependencies": {
     "likec4": "^1.61.1"
