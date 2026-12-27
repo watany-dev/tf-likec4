@@ -42,7 +42,8 @@ export interface ExplainIndex {
   readonly config: string;
 }
 
-const RELATION = /^(.+?)\s*(?:-\[[^\]]*\]->|->)\s*(.+)$/;
+/** `<from> -> <to>` in one argument. An arrow in the key of an instance does not divide it. */
+const RELATION = /^((?:\["(?:[^"\\]|\\.)*"\]|(?!\[").)+?)\s*(?:-\[[^\]]*\]->|->)\s*(.+)$/s;
 const USAGE_FIX =
   "Pass an id from model.c4 (<module>.<element>, or the element alone when one module has it) or a " +
   "Terraform address; for a relation pass its two ends: explain <from> <to>.";
