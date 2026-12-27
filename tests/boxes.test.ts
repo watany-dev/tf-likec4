@@ -95,6 +95,73 @@ describe("settings are in the box of what they belong to", () => {
   });
 });
 
+describe("parts of an FSx file system", () => {
+  const FS = { "fsx_ontap_file_system.a": "", "fsx_ontap_file_system.b": "" };
+  const SVM = "fsx_ontap_storage_virtual_machine";
+  const apart = [
+    "fsxOntapFileSystemA: fsx_ontap_file_system",
+    "fsxOntapFileSystemB: fsx_ontap_file_system",
+    `fsxOntapStorageVirtualMachineS: ${SVM}`,
+  ];
+
+  it("are in its box", () => {
+    expect(
+      boxesOf({ ...FS, [`${SVM}.s`]: "file_system_id = aws_fsx_ontap_file_system.a.id" }),
+    ).toEqual([`fsxOntapFileSystemA: fsx_ontap_file_system, ${SVM}`, apart[1]]);
+  });
+
+  it("are in the box of each when the instances of one block have one each, and beside a box for one that has none", () => {
+    const svms = (ids: Readonly<Record<string, string>>) => {
+      const entries = Object.entries(ids).map(([key, id]) => `${key} = ${id}`);
+      const { model } = generate([
+        planOf({
+          modules: {
+            "": resources({
+              ...FS,
+              [`${SVM}.s`]: `for_each = { ${entries.join(", ")} }\n file_system_id = each.value`,
+            }),
+          },
+          keys: { [`aws_${SVM}.s`]: Object.keys(ids) },
+        }),
+      ]);
+      return elementsOf(model).map(({ id, types }) => `${id}: ${types.join(", ")}`);
+    };
+    const each = {
+      a: "aws_fsx_ontap_file_system.a.id",
+      b: "aws_fsx_ontap_file_system.b.id",
+    };
+    const both = ["A", "B"].map(
+      (name) => `fsxOntapFileSystem${name}: aws_fsx_ontap_file_system, aws_${SVM}`,
+    );
+    expect(svms(each)).toEqual(both);
+    expect(svms({ ...each, c: '"fs-0123456789abcdef0"' })).toEqual([
+      ...both,
+      `fsxOntapStorageVirtualMachineS: aws_${SVM}`,
+    ]);
+  });
+
+  it("are a box of their own when it is in no plan, and nothing is left out", () => {
+    const blocks = { ...FS, [`${SVM}.s`]: 'file_system_id = "fs-0123456789abcdef0"' };
+    expect(boxesOf(blocks)).toEqual(apart);
+    const { relations, warnings, unlisted } = tell(resources(blocks));
+    expect([relations, warnings, unlisted]).toEqual([[], [], []]);
+  });
+
+  it("are not in the box of what only holds its id", () => {
+    const { model, relations } = tell(
+      resources({
+        "ssm_parameter.id": 'name = "fs"',
+        [`${SVM}.s`]: "file_system_id = aws_ssm_parameter.id.value",
+      }),
+    );
+    expect(elementsOf(model).map(({ id }) => id)).toEqual([
+      "fsxOntapStorageVirtualMachineS",
+      "ssmParameterId",
+    ]);
+    expect(relations).toEqual(["fsxOntapStorageVirtualMachineS uses ssmParameterId (ref, high)"]);
+  });
+});
+
 describe("shared settings", () => {
   const GROUP = { "security_group.g": "" };
   const uses = "vpc_security_group_ids = [aws_security_group.g.id]";
