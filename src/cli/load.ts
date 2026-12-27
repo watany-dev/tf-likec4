@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { asError, InputError, jsonOf, moduleCalls } from "../core/index.js";
+import { asError, InputError, jsonOf, jsonProblem, moduleCalls } from "../core/index.js";
 import type { PlanInput, SourceFile, Sources } from "../core/index.js";
 import type { Json, JsonObject } from "../core/ir.js";
 import { isJsonObject } from "../core/ir.js";
@@ -37,7 +37,7 @@ function readPlanJson(path: string, shown: string): Json {
   try {
     return jsonOf(decode(bytes));
   } catch (error) {
-    throw new InputError(`${shown} is not valid JSON (${asError(error).message}).`, PLAN_HINT);
+    throw new InputError(`${shown} is not valid JSON (${jsonProblem(error)}).`, PLAN_HINT);
   }
 }
 

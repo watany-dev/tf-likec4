@@ -65,7 +65,7 @@ describe("loadPlan", () => {
       /^plan\.json is a plan file, not its JSON\.\nFix: Run `terraform plan /,
     );
     expect(failure(() => loadPlan(dir, { ...FILE, plan: "bad.json" }))).toMatch(
-      /^bad\.json is not valid JSON \(.+\)\.\nFix: Run `terraform plan /,
+      /^bad\.json is not valid JSON \(a character that JSON does not allow\)\.\nFix: Run `terraform plan /,
     );
   });
   it("reads the .tf and .tf.json files next to the plan by name, not hidden ones or directories", () => {

@@ -4,6 +4,20 @@ export function asError(error: unknown): Error {
   throw error;
 }
 
+/**
+ * What `JSON.parse` says is wrong with a text, without its words: those quote the text, and a plan has
+ * passwords in it.
+ */
+export function jsonProblem(error: unknown): string {
+  const { message } = asError(error);
+  if (message === "Unexpected end of JSON input") return "it ends too early";
+  const [, line, column] =
+    /^[^"]* at position \d+ \(line (\d+) column (\d+)\)$/.exec(message) ?? [];
+  return line === undefined
+    ? "a character that JSON does not allow"
+    : `line ${line}, column ${column}`;
+}
+
 /** An input problem the user can fix. The CLI maps it to exit code 2. */
 export class InputError extends Error {
   override readonly name = "InputError";
