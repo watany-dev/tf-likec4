@@ -5,7 +5,7 @@ description: tf-likec4 の変更を PR に出す前に、差分の影響範囲�
 
 # PR を出す前の自己レビュー
 
-pstack の `/pstack:blast-radius`・`/pstack:interrogate`・`/pstack:no-comments`・`/pstack:unslop` が使えるなら使う。使えない環境では、下の手順がその代わりになる。
+pstack の `/pstack:blast-radius`・`/pstack:interrogate`・`/pstack:no-comments`・`/pstack:unslop` を使う（plugin が無い環境では `.claude/pstack/skills/<name>/SKILL.md` を読む）。下の手順は、tf-likec4 で必ず見る点。
 終わったら、PR の本文に「確かめたこと」と「確かめていないこと」を分けて書く。
 
 ## 1. 影響範囲を洗い出す

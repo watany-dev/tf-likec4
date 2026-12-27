@@ -32,6 +32,8 @@ const generated = [
   "diagrams/**",
   ".cache/**",
   ".stryker-tmp/**",
+  // 上流のまま取り込んだ pstack（pstack:update）
+  ".claude/pstack/**",
 ];
 
 export default defineConfig({
