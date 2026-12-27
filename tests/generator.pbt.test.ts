@@ -326,22 +326,39 @@ describe("the diagram of an app", () => {
   });
 
   it("INV-33: has a part in the box of its one parent, and else in its own, which uses what may be the parent", () => {
-    const FS = "aws_fsx_ontap_file_system";
-    /** The parts of a file system, each with how it names its parent, which is of the row before. */
-    const PARTS: readonly (readonly [type: string, body: (id: string) => string])[] = [
-      ["aws_fsx_ontap_storage_virtual_machine", (id) => `file_system_id = ${id}`],
-      ["aws_fsx_ontap_volume", (id) => `storage_virtual_machine_id = ${id}`],
-      [
-        "aws_fsx_s3_access_point_attachment",
-        (id) => `ontap_configuration {\n    volume_id = ${id}\n  }`,
-      ],
+    /** File systems and their parts, each part with how it names its parent, which is of the row before. */
+    const FILE_SYSTEMS: readonly {
+      readonly fs: string;
+      readonly parts: readonly (readonly [type: string, body: (id: string) => string])[];
+    }[] = [
+      {
+        fs: "aws_fsx_ontap_file_system",
+        parts: [
+          ["aws_fsx_ontap_storage_virtual_machine", (id) => `file_system_id = ${id}`],
+          ["aws_fsx_ontap_volume", (id) => `storage_virtual_machine_id = ${id}`],
+          [
+            "aws_fsx_s3_access_point_attachment",
+            (id) => `ontap_configuration {\n    volume_id = ${id}\n  }`,
+          ],
+        ],
+      },
+      {
+        fs: "aws_fsx_lustre_file_system",
+        parts: [["aws_fsx_data_repository_association", (id) => `file_system_id = ${id}`]],
+      },
     ];
     const part = fc.record({
       parents: fc.uniqueArray(fc.nat(2), { maxLength: 2 }),
       isInner: fc.boolean(),
       count: fc.integer({ min: 0, max: 2 }),
     });
-    const rows = fc.tuple(...PARTS.map(() => fc.array(part, { minLength: 1, maxLength: 3 })));
+    const drawnParts = fc
+      .constantFrom(...FILE_SYSTEMS)
+      .chain(({ fs, parts }) =>
+        fc
+          .tuple(...parts.map(() => fc.array(part, { minLength: 1, maxLength: 3 })))
+          .map((rows) => ({ fs, parts, rows })),
+      );
     /** An id that is one of those, or one that no plan has. */
     const oneOf = ([first, second]: readonly string[]) =>
       first === undefined
@@ -350,15 +367,15 @@ describe("the diagram of an app", () => {
           ? first
           : `var.first ? ${first} : ${second}`;
     fc.assert(
-      fc.property(rows, (drawn) => {
-        let above = ["a", "b"].map((name) => ({ id: `${FS}.${name}.id`, box: `${FS}.${name}` }));
-        let root = `variable "first" {\n}\nresource "${FS}" "a" {\n}\nresource "${FS}" "b" {\n}\n`;
+      fc.property(drawnParts, ({ fs, parts, rows }) => {
+        let above = ["a", "b"].map((name) => ({ id: `${fs}.${name}.id`, box: `${fs}.${name}` }));
+        let root = `variable "first" {\n}\nresource "${fs}" "a" {\n}\nresource "${fs}" "b" {\n}\n`;
         let inner = 'variable "first" {\n}\n';
         let passed = "  first = var.first\n";
-        const boxes = new Map(above.map(({ box }) => [box, new Set([FS])]));
+        const boxes = new Map(above.map(({ box }) => [box, new Set([fs])]));
         const relations: string[] = [];
-        for (const [row, [type, body]] of PARTS.entries())
-          above = must(drawn[row]).map(({ parents, isInner, count }, index) => {
+        for (const [row, [type, body]] of parts.entries())
+          above = must(rows[row]).map(({ parents, isInner, count }, index) => {
             const name = `p${row}${index}`;
             const named = [...new Set(parents.map((each) => each % above.length))].map((each) =>
               must(above[each]),
