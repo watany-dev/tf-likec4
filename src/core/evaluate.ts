@@ -3,7 +3,7 @@ import { SPLAT_ITEM } from "./hcl.js";
 import { callFunction, iterate } from "./functions.js";
 import type { ConfigBlock, ConfigModule, Instance, Key, ModuleCall, Plan } from "./plan.js";
 import { must } from "./must.js";
-import { areEqual, convert, taken } from "./types.js";
+import { areEqual, convert, numberOf, taken } from "./types.js";
 import {
   fails,
   fromJson,
@@ -129,7 +129,8 @@ function itemOf(value: Value, key: Value, evaluator: Evaluator): Value {
     case "list":
       return text === undefined || value.unordered === true
         ? chosen(key, value.items)
-        : (value.items[Number(text)] ?? (value.kind === undefined ? UNKNOWN : MISSING));
+        : (value.items[Number(textOf(numberOf(key)))] ??
+            (value.kind === undefined ? UNKNOWN : MISSING));
     case "module":
       return text === undefined ? unknownFrom([value]) : evaluator.output(value.at, text);
     case "some":
