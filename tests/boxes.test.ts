@@ -347,6 +347,65 @@ describe("an S3 access point of an FSx for ONTAP volume", () => {
   });
 });
 
+describe("a data repository association of an FSx for Lustre file system", () => {
+  const FS = { "fsx_lustre_file_system.a": "", "fsx_lustre_file_system.b": "" };
+  const ASSOCIATION = "fsx_data_repository_association";
+  const told = (id: string) => {
+    const { model, relations, warnings, unlisted } = tell(
+      `variable "first" {\n}\n${resources({
+        ...FS,
+        "s3_bucket.data": "",
+        [`${ASSOCIATION}.data`]: `file_system_id = ${id}
+  data_repository_path = "s3://\${aws_s3_bucket.data.id}"
+  file_system_path = "/data"`,
+      })}`,
+    );
+    const boxes = elementsOf(model).map(({ id: box, types }) => `${box}: ${types.join(", ")}`);
+    return { boxes, relations, warnings, unlisted };
+  };
+  const alone = [
+    `fsxDataRepositoryAssociationData: aws_${ASSOCIATION}`,
+    "fsxLustreFileSystemA: aws_fsx_lustre_file_system",
+    "fsxLustreFileSystemB: aws_fsx_lustre_file_system",
+    "s3BucketData: aws_s3_bucket",
+  ];
+
+  it("is in the box of the file system, as in issue 98", () => {
+    expect(told("aws_fsx_lustre_file_system.a.id")).toEqual({
+      boxes: [
+        `fsxLustreFileSystemA: aws_${ASSOCIATION}, aws_fsx_lustre_file_system`,
+        ...alone.slice(2),
+      ],
+      relations: [],
+      warnings: [],
+      unlisted: [],
+    });
+  });
+
+  it("is a box of its own when the file system is in no plan", () => {
+    expect(told('"fs-0123456789abcdef0"')).toEqual({
+      boxes: alone,
+      relations: [],
+      warnings: [],
+      unlisted: [],
+    });
+  });
+
+  it("is a box that uses each file system that it can be of", () => {
+    expect(
+      told("var.first ? aws_fsx_lustre_file_system.a.id : aws_fsx_lustre_file_system.b.id"),
+    ).toEqual({
+      boxes: alone,
+      relations: [
+        "fsxDataRepositoryAssociationData uses fsxLustreFileSystemA (ref, medium)",
+        "fsxDataRepositoryAssociationData uses fsxLustreFileSystemB (ref, medium)",
+      ],
+      warnings: [],
+      unlisted: [],
+    });
+  });
+});
+
 describe("shared settings", () => {
   const GROUP = { "security_group.g": "" };
   const uses = "vpc_security_group_ids = [aws_security_group.g.id]";

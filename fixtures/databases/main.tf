@@ -301,6 +301,20 @@ resource "aws_fsx_s3_access_point_attachment" "documents" {
   }
 }
 
+resource "aws_fsx_lustre_file_system" "training" {
+  deployment_type             = "PERSISTENT_2"
+  storage_capacity            = 1200
+  per_unit_storage_throughput = 125
+  subnet_ids                  = [aws_subnet.data[local.zones[0]].id]
+  security_group_ids          = [aws_security_group.data["files"].id]
+}
+
+resource "aws_fsx_data_repository_association" "training" {
+  file_system_id       = aws_fsx_lustre_file_system.training.id
+  data_repository_path = "s3://tf-likec4-training"
+  file_system_path     = "/training"
+}
+
 resource "aws_fsx_openzfs_file_system" "home" {
   deployment_type     = "SINGLE_AZ_1"
   storage_capacity    = 64

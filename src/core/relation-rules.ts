@@ -354,6 +354,7 @@ const REFS: readonly RelationRule[] = [
   ref("rds_cluster", "uses", ["master_username", "master_password", "master_password_wo"], {
     targets: ["secretsmanager_secret"],
   }),
+  ref("fsx_data_repository_association", "uses", ["file_system_id"]),
   ref("fsx_ontap_storage_virtual_machine", "uses", ["file_system_id"]),
   ref("fsx_ontap_volume", "uses", ["storage_virtual_machine_id"]),
   ref("fsx_openzfs_snapshot", "uses", ["volume_id"]),

@@ -168,6 +168,16 @@ model {
       }
     }
 
+    fsxLustreFileSystemTraining = filesystem 'training' {
+      #generated
+      description 'aws_fsx_lustre_file_system.training'
+      icon aws:fsx
+      metadata {
+        tfAddress 'aws_fsx_lustre_file_system.training'
+        tfTypes 'aws_fsx_data_repository_association, aws_fsx_lustre_file_system'
+      }
+    }
+
     fsxOntapFileSystemDocuments = filesystem 'documents' {
       #generated
       description 'aws_fsx_ontap_file_system.documents'
@@ -348,6 +358,13 @@ model {
         evidence 'aws_elasticache_replication_group.sessions: security_group_ids'
       }
     }
+    fsxLustreFileSystemTraining -[uses]-> securityGroupData {
+      metadata {
+        via 'ref'
+        confidence 'high'
+        evidence 'aws_fsx_lustre_file_system.training: security_group_ids'
+      }
+    }
     fsxOntapFileSystemDocuments -[uses]-> kmsKeyData {
       metadata {
         via 'ref'
@@ -474,6 +491,7 @@ deployment {
         instanceOf terraform.dbProxyAurora
         instanceOf terraform.efsFileSystemShared
         instanceOf terraform.elasticacheReplicationGroupSessions
+        instanceOf terraform.fsxLustreFileSystemTraining
         instanceOf terraform.fsxOntapFileSystemDocuments
         instanceOf terraform.fsxOpenzfsFileSystemHome
         instanceOf terraform.kmsKeyData
@@ -509,6 +527,7 @@ views {
             terraform.dbProxyAurora,
             terraform.efsFileSystemShared,
             terraform.elasticacheReplicationGroupSessions,
+            terraform.fsxLustreFileSystemTraining,
             terraform.fsxOntapFileSystemDocuments,
             terraform.fsxOpenzfsFileSystemHome,
             terraform.lambdaFunctionRotate,
