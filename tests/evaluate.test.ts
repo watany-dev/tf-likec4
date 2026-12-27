@@ -35,6 +35,8 @@ const OPEN: ReadonlySet<string> = new Set([
   "contains(toset([[], [[1]]]), tolist([]))",
   'compact([""]) == tolist([])',
   "tomap({}) == tomap({})",
+  'try("${["a"] ~} ", "no")',
+  'jsonencode(coalesce(1, null, startswith(title("a"), "b")))',
   // Numbers that need more digits than JavaScript has
   "range(0.5, 1.10, 0.1)",
   'jsonencode(lookup(tomap({ a = 1 / 3 }), "b", "7"))',

@@ -22,7 +22,7 @@ for (const [index, expression] of expressions.entries()) {
   const expected = values[index];
   if (expected === undefined) continue;
   const own = evaluated(expression);
-  if (own === undefined && evaluated(`try(${expression}, "fails")`) === "fails")
+  if (own === undefined && evaluated(`try(${expression}\n, "fails")`) === "fails")
     wrong.push(`${expression}\n  tf-likec4: fails\n  terraform: ${show(expected)}`);
   else if (own === undefined) open++;
   else if (show(own) === show(expected)) same++;

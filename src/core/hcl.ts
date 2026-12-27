@@ -1,4 +1,5 @@
 import { must } from "./must.js";
+import { trimEnd, trimStart } from "./white-space.js";
 
 /** An expression of the Terraform language, or what the plan JSON says about one. */
 export type Expr =
@@ -108,6 +109,11 @@ const ESCAPES: Readonly<Record<string, string>> = { n: "\n", r: "\r", t: "\t" };
 const MAX_DEPTH = 200;
 
 type Literal = Extract<Expr, { type: "literal" }>;
+
+/** A part of a template: text, an expression in it, or null for a directive that has none. */
+type Part = string | Expr | null;
+
+const isLine = (part: Part): part is string => typeof part === "string" && part.endsWith("\n");
 
 const text = (value: string): Literal => ({ type: "literal", value });
 
@@ -415,35 +421,43 @@ class Parser {
       if (!this.peek('"')) return false;
       this.at++;
       return true;
-    }, true);
+    });
   }
 
   private heredoc(): Expr {
     const [, indented, word] = this.match(HEREDOC) ?? this.fail("expected a heredoc");
     const end = new RegExp(`[ \\t]*${must(word)}(?=[ \\t]*\\r?(?:\\n|$))`, "uy");
     let lineStart = true;
-    const template = this.template((read) => {
-      lineStart ||= read === "\n";
-      if (this.at >= this.source.length) this.fail(`the heredoc has no ${word}`);
-      if (!lineStart) return false;
-      lineStart = false;
-      return this.match(end) !== null;
-    }, false);
-    return indented === "-" ? unindented(template) : template;
+    return this.template(
+      (read) => {
+        lineStart ||= read === "\n";
+        if (this.at >= this.source.length) this.fail(`the heredoc has no ${word}`);
+        if (!lineStart) return false;
+        lineStart = false;
+        return this.match(end) !== null;
+      },
+      indented === "-" ? unindented : (parts) => parts,
+    );
   }
 
-  /** Text with `${ }` and `%{ }` in it until `ends`, which gets the character read last. */
-  private template(ends: (read: string) => boolean, escapes: boolean): Expr {
+  /**
+   * Text with `${ }` and `%{ }` in it until `ends`, which gets the character read last. The parts of a
+   * heredoc, whose text has no escapes, go through `edit`, with each line on its own.
+   */
+  private template(
+    ends: (read: string) => boolean,
+    edit?: (parts: readonly Part[]) => readonly Part[],
+  ): Expr {
     return this.within(false, () => {
-      const parts: Expr[] = [];
+      const parts: Part[] = [];
       const names: string[] = [];
       let directs = false;
       let run = "";
       let read = "";
       let trims = false;
       const flush = () => {
-        const kept = trims ? run.trimStart() : run;
-        if (kept !== "") parts.push(text(kept));
+        if (run !== "") parts.push(trims ? trimStart(run) : run);
+        trims = false;
         run = "";
       };
       while (!ends(read)) {
@@ -455,11 +469,13 @@ class Parser {
           const directive = this.peek("%{");
           directs ||= directive;
           this.at += 2;
+          flush();
           if (this.peek("~")) {
             this.at++;
-            run = run.trimEnd();
+            const before = parts.pop();
+            if (before !== undefined)
+              parts.push(typeof before === "string" ? trimEnd(before) : before);
           }
-          flush();
           this.within(true, () => {
             if (directive) this.directive(parts, names);
             else parts.push(this.expression());
@@ -469,21 +485,21 @@ class Parser {
             if (!this.peek("}")) this.fail('expected "}"');
             this.at++;
           });
-        } else if (escapes && this.peek("\\")) {
+        } else if (edit === undefined && this.peek("\\")) {
           run += this.escape();
         } else {
           read = String.fromCodePoint(must(this.source.codePointAt(this.at)));
           this.at += read.length;
           run += read;
+          if (edit !== undefined && read === "\n") flush();
         }
       }
       flush();
-      if (directs) return { type: "directive", parts, names };
-      const [only] = parts;
-      if (only === undefined) return text("");
-      return parts.length === 1 && (only.type === "literal" || escapes)
-        ? only
-        : { type: "template", parts };
+      const joined = expressionsOf(edit?.(parts) ?? parts);
+      if (directs) return { type: "directive", parts: joined, names };
+      if (parts.every((part) => typeof part === "string")) return joined[0] ?? text("");
+      // Beside text it is text, also when `~` leaves nothing of that.
+      return parts.length === 1 ? must(joined[0]) : { type: "template", parts: joined };
     });
   }
 
@@ -499,53 +515,52 @@ class Parser {
   }
 
   /** Adds the expression that decides a directive to `parts`; the text it decides follows it there. */
-  private directive(parts: Expr[], names: string[]): void {
+  private directive(parts: Part[], names: string[]): void {
     if (this.word("if")) parts.push(this.expression());
     else if (this.word("for")) {
       names.push(this.identifier());
       if (this.take(",")) names.push(this.identifier());
       if (!this.word("in")) this.fail('expected "in"');
       parts.push(this.expression());
-    } else if (!this.word("else") && !this.word("endif") && !this.word("endfor"))
-      this.fail("unknown template directive");
+    } else if (this.word("else") || this.word("endif") || this.word("endfor")) parts.push(null);
+    else this.fail("unknown template directive");
   }
 }
 
-/** `<<-`: without the spaces that every line starts with. */
-function unindented(template: Expr): Expr {
-  const parts = template.type === "template" ? template.parts : [template];
-  const lines = (visit: (part: Literal, lineStart: boolean) => Expr) => {
-    let lineStart = true;
-    return parts.map((part) => {
-      if (part.type !== "literal") {
-        lineStart = false;
-        return part;
-      }
-      const visited = visit(part, lineStart);
-      lineStart = String(part.value).endsWith("\n");
-      return visited;
-    });
-  };
-  let indent = Number.POSITIVE_INFINITY;
-  lines((part, lineStart) => {
-    for (const [index, line] of String(part.value).split("\n").entries())
-      if ((index > 0 || lineStart) && line.trim() !== "")
-        indent = Math.min(indent, line.length - line.trimStart().length);
-    return part;
+/** `<<-`: without the spaces that every line starts with, which are none for one with a `${ }` first. */
+function unindented(parts: readonly Part[]): readonly Part[] {
+  let isStart = true;
+  const isIndented = parts.map((part) => {
+    // A line of nothing but spaces does not count, and stays as it is.
+    const counts = isStart && !(isLine(part) && trimStart(part) === "");
+    isStart = isLine(part);
+    return counts;
   });
-  const kept = lines((part, lineStart) =>
-    text(
-      String(part.value)
-        .split("\n")
-        .map((line, index) =>
-          index > 0 || lineStart
-            ? line.slice(Math.min(indent, line.length - line.trimStart().length))
-            : line,
-        )
-        .join("\n"),
-    ),
+  const indents = parts
+    .filter((_, index) => isIndented[index])
+    .map((part) => (typeof part === "string" ? part.length - trimStart(part).length : 0));
+  const indent = Math.min(...indents);
+  return parts.map((part, index) =>
+    isIndented[index] === true && typeof part === "string" ? part.slice(indent) : part,
   );
-  return template.type === "template" ? { type: "template", parts: kept } : must(kept[0]);
+}
+
+/** The parts with the text between two expressions as one, and without empty text. */
+function expressionsOf(parts: readonly Part[]): readonly Expr[] {
+  const joined: Expr[] = [];
+  let run = "";
+  const flush = () => {
+    if (run !== "") joined.push(text(run));
+    run = "";
+  };
+  for (const part of parts)
+    if (typeof part === "string") run += part;
+    else {
+      flush();
+      if (part !== null) joined.push(part);
+    }
+  flush();
+  return joined;
 }
 
 /** Reads a `.tf` file. Throws an `HclError` for a text that is not in the language. */

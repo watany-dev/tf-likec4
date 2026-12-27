@@ -24,6 +24,31 @@ const WORDS = [
 
 const quoted = (text: string) => `"${text}"`;
 
+const OPEN = fc.constantFrom("${", "${", "${~ ");
+const CLOSE = fc.constantFrom("}", "}", " ~}");
+
+/** A heredoc, whose lines are text and expressions with spaces before, between and after them. */
+const heredoc = fc
+  .tuple(
+    fc.constantFrom("<<EOT", "<<-EOT"),
+    fc.array(
+      fc.array(
+        fc.oneof(
+          fc.constantFrom("  ", "    ", "\t", "a", "b c", "$${x}"),
+          fc
+            .tuple(OPEN, fc.constantFrom("var.env", '" y "', "1", "local.names[1]"), CLOSE)
+            .map((all) => all.join("")),
+        ),
+        { maxLength: 4 },
+      ),
+      { maxLength: 4 },
+    ),
+    fc.constantFrom("", "  "),
+  )
+  .map(([open, lines, indent]) =>
+    [open, ...lines.map((line) => line.join("")), `${indent}EOT`].join("\n"),
+  );
+
 type Types = Readonly<
   Record<"text" | "number" | "flag" | "list" | "map" | "mixed" | "record", string>
 >;
@@ -42,6 +67,11 @@ const typed = fc.letrec<Types>((tie) => {
   const record = tie("record");
   const word = fc.constantFrom(...WORDS).map(quoted);
   const key = fc.constantFrom("a", "b", "team", "Z").map(quoted);
+  /** A key of an object: an expression, or a name alone. */
+  const named = fc.oneof(
+    key.map((each) => `(${each})`),
+    key.map((each) => each.slice(1, -1)),
+  );
   const small = fc.integer({ min: 0, max: 3 }).map(String);
   const infix = (
     left: fc.Arbitrary<string>,
@@ -78,7 +108,7 @@ const typed = fc.letrec<Types>((tie) => {
     .array(
       fc.oneof(
         fc.constantFrom("-", "/", ":", " "),
-        fc.oneof(text, number, flag).map((each) => `\${${each}}`),
+        fc.tuple(OPEN, fc.oneof(text, number, flag), CLOSE).map((all) => all.join("")),
       ),
       { minLength: 1, maxLength: 3 },
     )
@@ -169,8 +199,8 @@ const typed = fc.letrec<Types>((tie) => {
       { maxDepth: 3, depthSize: "small" },
       fc.constant("local.tags"),
       fc
-        .array(fc.tuple(key, text), { maxLength: 3 })
-        .map((entries) => `tomap({ ${entries.map(([a, b]) => `(${a}) = ${b}`).join(", ")} })`),
+        .array(fc.tuple(named, text), { maxLength: 3 })
+        .map((entries) => `tomap({ ${entries.map(([a, b]) => `${a} = ${b}`).join(", ")} })`),
       call("merge", map, map),
       list.map((each) => `{ for item in toset(${each}) : item => upper(item) }`),
       list.map((each) => `zipmap(${each}, ${each})`),
@@ -202,8 +232,8 @@ const typed = fc.letrec<Types>((tie) => {
       { maxDepth: 3, depthSize: "small" },
       fc.constantFrom("var.service", "var.labels", "local.sizes"),
       fc
-        .array(fc.tuple(key, fc.oneof(text, number, mixed, record)), { maxLength: 3 })
-        .map((entries) => `{ ${entries.map(([a, b]) => `(${a}) = ${b}`).join(", ")} }`),
+        .array(fc.tuple(named, fc.oneof(text, number, mixed, record)), { maxLength: 3 })
+        .map((entries) => `{ ${entries.map(([a, b]) => `${a} = ${b}`).join(", ")} }`),
       call("tomap", record),
       call("merge", record, fc.oneof(map, record)),
       either(fc.oneof(map, record)),
@@ -220,4 +250,5 @@ export const expressionArb: fc.Arbitrary<string> = fc.oneof(
   typed.flag,
   typed.mixed,
   typed.record,
+  heredoc,
 );
