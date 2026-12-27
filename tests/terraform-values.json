@@ -30,6 +30,12 @@
   "<<EOT\n${\"x\" ~}\n  b\nEOT": "x  b\n",
   "<<EOT\n${\"x\" ~}\n\n b\nEOT": "x\n b\n",
   "<<-EOT\n    a ${\"x\" ~}\n    b\n    ${~ \"y\"}\n  EOT": "    a x    b\ny\n",
+  "<<EOT\n    a\n      b\n    EOT": "    a\n      b\n",
+  "<<EOT\na EOT\n b\nEOT": "a EOT\n b\n",
+  "<<EOT\n${\"x\"}EOT\nEOT": "xEOT\n",
+  "<<EOT\na\\n\\${var.env}\nEOT": "a\\n\\prod\n",
+  "<<EOT\nEOT": "",
+  "\"${\"x\" ~}  a  b\"": "xa  b",
   "\"${\"x \"}${~ \"y\" ~}${\" z\"}\"": "x y z",
   "\"${1 ~} \"": "1",
   "\"${true ~}\\n\"": "true",
@@ -647,6 +653,54 @@
     0
   ],
   "tonumber(\"1p3\")": 8,
+  "[tonumber(\"12.50\"), tonumber(\".25\"), tonumber(\"2e+1\"), tonumber(\"2E-1\"), tonumber(\"1e10\")]": [
+    12.5,
+    0.25,
+    20,
+    0.2,
+    10000000000
+  ],
+  "tonumber(\"-12.5p-10\")": -0.01220703125,
+  "try(tonumber(\"Inf\") > 1, \"no\")": true,
+  "[for each in [\"x1\", \"1x\", \"1e\", \"1p\", \"xinf\", \"infx\", \"a1p3\", \"1p3b\", \".\"] : try(tonumber(each), \"no\")]": [
+    "no",
+    "no",
+    "no",
+    "no",
+    "no",
+    "no",
+    "no",
+    "no",
+    "no"
+  ],
+  "[substr(\"abc\", 0, 0), substr(\"abc\", 0, 1), substr(\"abc\", -9, 2)]": [
+    "",
+    "a",
+    "ab"
+  ],
+  "try(1 == true, \"no\")": false,
+  "[try(tobool(1), \"no\"), try(tobool(\"1\"), \"no\")]": [
+    "no",
+    true
+  ],
+  "try(lookup(tomap({ a = \"x\" }), \"b\", null), \"no\")": null,
+  "try(lookup(tomap({ a = [1] }), \"b\", \"x\"), \"no\")": "no",
+  "jsonencode(lookup(tomap({ a = [1] }), \"b\", [\"2\"]))": "[2]",
+  "[for each in [{ a = [null, \"1\"] }] : each == { a = [null, 1] }]": [
+    false
+  ],
+  "[sort([\"ab\", \"a\", \"b\", \"\"]), sort([\"a\", \"a\"])]": [
+    [
+      "",
+      "a",
+      "ab",
+      "b"
+    ],
+    [
+      "a",
+      "a"
+    ]
+  ],
   "tonumber(null)": null,
   "[\"1\" ? 1 : 2, \"0\" ? 1 : 2, \"1\" || false, \"0\" || false]": [
     1,
