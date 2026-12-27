@@ -143,6 +143,18 @@ describe("what an ARN written in the configuration names", () => {
     expect(at("us-east-2", partly)).toEqual([]);
   });
 
+  it("is no resource when the name has a wildcard, and one when only what is after it has", () => {
+    const tables = ["orders", "orders-dev"]
+      .map((name, at) => `resource "aws_dynamodb_table" "t${at}" {\n  name = "${name}"\n}\n`)
+      .join("");
+    const read = (resource: string) =>
+      granted(tables, "dynamodb:GetItem", `"arn:aws:dynamodb:*:*:${resource}"`);
+    for (const name of ["orders-*", "*-dev", "orders-de?", "order*", "*", "orders*/index/*"])
+      expect(read(`table/${name}`)).toEqual([]);
+    for (const after of ["", "/*", "/index/*", "/index/by-?"])
+      expect(read(`table/orders-dev${after}`)).toEqual(["read dynamodbTableT1"]);
+  });
+
   const NESTED = [
     ["aws_ecr_repository", "ecr:PutImage", "ecr:us-east-1:1:repository/", ""],
     ["aws_ssm_parameter", "ssm:GetParameter", "ssm:us-east-1:1:parameter/", ""],
@@ -188,7 +200,7 @@ describe("what an ARN written in the configuration names", () => {
     const one = secret("db", "app/db");
     for (const end of ["", "-a1B2c3", "-??????", "-*", "-a1B2c3:user::", ":user::"])
       expect(read(one, `app/db${end}`)).toEqual(["read secretsmanagerSecretDb"]);
-    for (const end of ["-a1B2c", "-a1B2c3d", "-a1B2c3/x", "a1B2c3", "/other-*"])
+    for (const end of ["-a1B2c", "-a1B2c3d", "-a1B2c3/x", "a1B2c3", "/other-*", "*", "-**"])
       expect(read(one, `app/db${end}`)).toEqual([]);
     // The one with the whole name comes first.
     expect(read(one + secret("other", "app/db-abcdef"), "app/db-abcdef")).toEqual([

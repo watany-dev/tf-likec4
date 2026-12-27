@@ -5,7 +5,7 @@ import { isNull, textOf } from "./value.js";
 import { matches } from "./wildcard.js";
 
 /** How an ARN names a resource by the name that its configuration gives it. */
-interface NamedType {
+export interface NamedType {
   readonly attribute: string;
   readonly service: string;
   /** What is before the name in the resource part of the ARNs. */
@@ -25,7 +25,7 @@ function withPath(name: string, body: Value): string | undefined {
   return text === undefined ? undefined : `${text}${name}`.slice(1);
 }
 
-const NAMED: Readonly<Record<string, NamedType>> = {
+export const NAMED: Readonly<Record<string, NamedType>> = {
   aws_cloudwatch_event_bus: {
     attribute: "name",
     service: "events",
@@ -204,5 +204,15 @@ function namesIn({ prefixes, nested, suffix }: NamedType, resource: string): rea
     // `<name>/*`, `<name>/index/*`, `<name>:*` are parts of what has the name.
     const name = resource.slice(prefix.length).replace(nested === true ? /:[^]*/ : /[/:][^]*/, "");
     return suffix === undefined ? [name] : [name, name.replace(suffix, "")];
+  });
+}
+
+/** Whether a text is an ARN with a wildcard in place of the name or in it, which names no one resource. */
+export function isWildcardArn(text: string): boolean {
+  const [, , service, , , resource = ""] = ARN.exec(text) ?? [];
+  if (resource === "*") return true;
+  return Object.values(NAMED).some((rule) => {
+    const names = rule.service === service ? namesIn(rule, resource) : [];
+    return names.length > 0 && names.every((name) => /[*?]/.test(name));
   });
 }
