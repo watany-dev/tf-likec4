@@ -51,9 +51,10 @@ plan の JSON は次を落とすので、`.tf` を読んで補う。
 | `dynamic` ブロックの中              | ない                     | 気づけない                       |
 | `ephemeral` ブロックを通る参照      | ブロックのアドレスだけ   | 参照を解けない。警告する         |
 | `for_each` のどのキーがどれを指すか | `for_each` 全体の参照    | どれか1つと見て medium           |
-| オブジェクトを取る属性の中のキー    | 属性全体の参照           | 型が合うものを medium で描く     |
+| オブジェクトを取る属性の中のキー    | 属性全体の参照           | 型が合えば medium か、警告する   |
 
 「オブジェクトを取る属性」は、ブロックに見えても provider のスキーマでは属性のもの。関係の表では、`aws_security_group` の `ingress`・`egress`（`security_groups`）と、`aws_bedrockagent_agent` の `prompt_override_configuration`（`override_lambda`）がこれに当たる。セキュリティグループか、`cluster_security_group_id` のようなその属性、または Lambda への参照だけを候補とし、根拠には親の属性の名前を書く。同じ属性のほかのキー（`description` など）が指していても区別できない。
+`override_lambda` には Lambda の ARN を文字列でも書けるが、同じ属性のほかのキーがリソースを参照していると、文字列は参照の一覧に残らない。一覧に Lambda への参照がなく、plan の値でこのキーが `null` でなければ、矢印を描かずに `--source` を促す警告を出す。値そのものは使わない。適用後に決まった値と区別できず、適用の前後で図が変わるため（INV-7）。
 
 `.tf` は plan と食い違わないときだけ使う（INV-16）。ブロックの一覧、属性の名前、式が指すものを比べ、違えばその module かブロックを plan だけで読み、`terraform plan` のやり直しを促す。
 `ephemeral` ブロックは箱にせず、`data` と同じように、それが読むリソースへの参照として扱う（5章）。ブロックの中身は plan にないので、`.tf` と比べられない。`.tf` がないときの警告は、`aws_` で始まる型のものだけに出す。ほかの provider の `ephemeral`（`random_password` など）は、plan のリソースを読まない。
