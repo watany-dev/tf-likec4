@@ -90,6 +90,9 @@ ID は module 呼び出し・型・名前から作る（`module.api.aws_lambda_f
 - `aws_rds_cluster` の `master_username`・`master_password` か、`aws_db_instance` の `username`・`password` がシークレットのバージョンを指せば、データベースからシークレットへ `uses` を引く。文字列で書いた値と、シークレットにも同じものを入れただけの値（`random_password` など）からは、何も引かない。
 - 同じ2つの箱の同じ向きの関係は1本にする。確度の高いものを選び、同じなら `src/core/index.ts` の `inferRelations` の順（イベント・統合、IAM、参照、鍵、セキュリティグループ）で最初のものを選ぶ。kind と via が同じ関係の根拠は足し合わせる。
 - `Resource: "*"` と、`NotAction`・`NotResource` の文は、対象を特定しないので関係にしない。件数を知らせ、`--verbose` で1件ずつ出す。`Deny` は関係にしない。条件（`Condition`）は見ない。
+- ARN の名前は丸ごと一致させ、`*`・`?` のある名前（`table/orders-*`、`arn:aws:s3:::*-logs/*`）はどのリソースにも結ばない。cdk-likec4 と同じ扱い。`Resource: "*"` と同じく対象を特定しないものとして件数に入れる。
+  - 名前の後ろの `*` は名前に数えない。`<bucket>/*`、`table/<name>/index/*`、`<log group>:*` は、その名前のリソースを指す。
+  - Secrets Manager が名前の後に付ける6文字は、`-??????` か `-*` と書いても、そのままの6文字でも、その名前のシークレットを指す。
 - イベントソースのポーリングのための IAM 許可は、逆向きの矢印にしない。
 - 信頼ポリシーが EKS クラスタの OIDC provider を指すロール（IRSA）は、クラスタの箱が使うものとする。Pod は plan にないので、どの Pod かは分からない。GitHub Actions など、ほかの provider のロールは対象にしない。
 - IAM アクションのワイルドカードは、`src/core/iam-actions.ts` のデータを扱うアクションのうち合うものすべてとして読む。`lambda:*`・`states:*` は invoke、`sns:*`・`events:*` は publish、`dynamodb:*`・`s3:*`・`sqs:*` は readwrite になる。表のどれにも合わなければ名前の先頭で決め、表にないサービスの `*` は readwrite とする。
@@ -120,7 +123,7 @@ ID は module 呼び出し・型・名前から作る（`module.api.aws_lambda_f
 - `kinds` と `hide` のキーは、箱の Terraform の型か、`rename` と同じアドレス。付属や共有で箱に入ったものは指せない。同じ箱に型とアドレスの両方が当たれば、アドレスを使う。
 - `hide` は推論の後で箱を外す。隠した箱に入っていたものは、`explain` が `not drawn: hide in …` と言う。隠した箱を通る関係を、その先につなぎ直しはしない。
 - `out` と `plans` は設定ファイルからの相対パス。`--out`・`--plan` が優先する。
-- `watch` は読んだファイルの更新時刻と大きさを0.3秒ごとに見て、変化が止まってから `gen` を繰り返す。OS の通知は使わない。設定ファイルが import するほかのファイルの変更には気づかない。
+- `watch` は読んだファイルの更新時刻・大きさ・inode を0.3秒ごとに見て、変化が止まってから `gen` を繰り返す。印は読む前に取るので、`gen` の途中の変化にも気づく（INV-34）。OS の通知は使わない。設定ファイルが import するほかのファイルの変更には気づかない。
 - `diff` は `gen` が書いた形だけを読む。差があっても終了コードは0。見せるのは、要素の kind・title・アドレス・`describe` の説明文と、関係の kind・via・確度。module・型・アイコン・根拠・枠・ビューだけの違いは、違うことだけを言う。
 - GitHub Action（`action.yml`）は `check` と `diff` を呼ぶだけで、終了コードは `check` のもの。PR の base の `model.c4` と、checkout した `model.c4` を比べる。
 

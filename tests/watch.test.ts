@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync, utimesSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, rmSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { describe, expect, it } from "vite-plus/test";
@@ -28,7 +28,7 @@ async function watching(
       if (i > 500) throw new Error(`nothing after ${JSON.stringify(lines)}`);
       await setTimeout(20);
     }
-    // The first run may come twice, when a file is as new as it.
+    // A run can print several lines.
     await setTimeout(60);
     const text = lines.slice(read).join("\n");
     read = lines.length;
@@ -42,7 +42,7 @@ async function watching(
   expect(await run).toBe(0);
 }
 
-/** Dates files before the start, so that no first run comes twice. */
+/** Dates files before the start, as those that were there before. */
 function aged(dir: string, ...files: readonly string[]): void {
   const past = new Date(Date.now() - 60_000);
   for (const file of files) utimesSync(join(dir, file), past, past);
@@ -114,6 +114,39 @@ describe("tf-likec4 watch", () => {
     });
   });
 
+  it.each([
+    ["written in place", false, false],
+    ["put in place by mv, as old as before", true, false],
+    ["written while another file is dated in the future", false, true],
+  ])("sees a plan that comes too late for a run: %s", async (_, isMoved, isFuture) => {
+    const later = planText(queue("a") + queue("b"));
+    const dir = directory({
+      "plan.json": planText(queue("a")),
+      "next.json": later,
+      "tf-likec4.config.ts": "export default {};",
+    });
+    aged(dir, "plan.json", "next.json");
+    const future = new Date(Date.now() + 3_600_000);
+    if (isFuture) utimesSync(join(dir, "tf-likec4.config.ts"), future, future);
+    const abort = new AbortController();
+    const lines: string[] = [];
+    const io = {
+      stdout: (line: string) => {
+        // The run has read the plan, and waits for no change yet.
+        if (lines.push(line) > 1) return;
+        if (isMoved) renameSync(join(dir, "next.json"), join(dir, "plan.json"));
+        else write(dir, { "plan.json": later });
+      },
+      stderr: () => {},
+    };
+    const run = main(["watch"], io, dir, abort.signal);
+    for (let i = 0; lines.length < 2 && i < 100; i++) await setTimeout(50);
+    abort.abort();
+    await run;
+    expect(lines).toHaveLength(2);
+    expect(model(dir)).toContain("sqsQueueB");
+  });
+
   it("ends at once when it is over before it starts", async () => {
     const lines: string[] = [];
     const io = { stdout: (line: string) => lines.push(line), stderr: () => {} };
@@ -131,10 +164,11 @@ describe("watch", () => {
   ): Promise<readonly number[]> {
     const abort = new AbortController();
     const seen: number[] = [];
-    const running = watch((time) => {
+    const running = watch((time, onRead) => {
+      for (const path of paths) onRead(path);
       seen.push(time);
       during(time);
-      return Promise.resolve(new Set(paths));
+      return Promise.resolve();
     }, abort.signal);
     await setTimeout(ms);
     abort.abort();
@@ -148,9 +182,27 @@ describe("watch", () => {
     const change = (time: number) => {
       if (time < 2) write(dir, { "a.tf": String(time) });
     };
-    expect(await times([join(dir, "a.tf"), join(dir, "b.tf")], 200, change)).toEqual(
-      expect.arrayContaining([0, 1, 2]),
-    );
+    const paths = [join(dir, "a.tf"), join(dir, "b.tf")];
+    expect(await times(paths, 2600, change)).toEqual([0, 1, 2]);
+  });
+
+  it("runs again for a change between two reads of the same file", async () => {
+    const dir = directory({ "a.tf": "" });
+    const path = join(dir, "a.tf");
+    aged(dir, "a.tf");
+    const abort = new AbortController();
+    const seen: number[] = [];
+    const running = watch((time, onRead) => {
+      seen.push(time);
+      onRead(path);
+      if (time === 0) write(dir, { "a.tf": "later" });
+      onRead(path);
+      return Promise.resolve();
+    }, abort.signal);
+    for (let i = 0; seen.length < 2 && i < 100; i++) await setTimeout(50);
+    abort.abort();
+    await running;
+    expect(seen).toEqual([0, 1]);
   });
 
   it("runs once for a file with a date in the future, and for one that is not there", async () => {

@@ -83,6 +83,30 @@ data "aws_caller_identity" "me" {}
     ]);
   });
 
+  it("counts an ARN with a wildcard in the name as one that names no resource", () => {
+    const { relations, warnings, unlisted } = tell(`${BASE}
+variable "queues" { default = "arn:aws:sqs:*:*:*" }
+${policy(
+  'Action = "dynamodb:GetItem", Resource = ["arn:aws:dynamodb:*:*:table/*", "arn:aws:dynamodb:*:*:table/*/index/*", "arn:aws:dynamodb:*:*:*", "arn:aws:s3:::**", "arn:aws:s3:::other-*", "arn:aws:s3:::other/*", "arn:aws:secretsmanager:*:*:secret:other-*", "arn:aws:ec2:*:*:*", var.queues]',
+)}`);
+    expect(relations).toEqual([]);
+    expect(warnings).toEqual([
+      "IAM statements that name no specific resource are not listed (7). Run with --verbose to list them.",
+      "Resources that a policy or a setting names and that no plan has are not listed (2). Run with --verbose to list them.",
+    ]);
+    expect(unlisted).toEqual([
+      "aws_iam_role_policy.api: a resource for dynamodb:GetItem names no specific resource; its value is not shown.",
+      "aws_iam_role_policy.api: arn:aws:dynamodb:*:*:* for dynamodb:GetItem names no specific resource.",
+      "aws_iam_role_policy.api: arn:aws:dynamodb:*:*:table/* for dynamodb:GetItem names no specific resource.",
+      "aws_iam_role_policy.api: arn:aws:dynamodb:*:*:table/*/index/* for dynamodb:GetItem names no specific resource.",
+      "aws_iam_role_policy.api: arn:aws:ec2:*:*:* for dynamodb:GetItem names no specific resource.",
+      "aws_iam_role_policy.api: arn:aws:s3:::** for dynamodb:GetItem names no specific resource.",
+      "aws_iam_role_policy.api: arn:aws:s3:::other-* for dynamodb:GetItem names no specific resource.",
+      "aws_iam_role_policy.api: arn:aws:s3:::other/* for dynamodb:GetItem is in no plan.",
+      "aws_iam_role_policy.api: arn:aws:secretsmanager:*:*:secret:other-* for dynamodb:GetItem is in no plan.",
+    ]);
+  });
+
   it("tells an ARN that is in no plan only when the configuration has it written", () => {
     const { warnings, unlisted } = tell({
       modules: {

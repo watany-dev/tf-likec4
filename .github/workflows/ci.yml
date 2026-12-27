@@ -38,6 +38,7 @@ jobs:
       - run: npm run trace
       - run: npm test
       - run: npm run verify:fold
+      - run: npm run verify:arn
       - run: npm run diagram:validate
       - run: npm run formal:check
       - run: npm run build

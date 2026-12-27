@@ -3,6 +3,7 @@ import { byKey } from "./compare.js";
 import { isPolling, kindFor } from "./iam-actions.js";
 import type { Inference } from "./infer-rules.js";
 import type { Edge, ResourcePath } from "./ir.js";
+import { isWildcardArn } from "./names.js";
 import type { ConfigBlock } from "./plan.js";
 import type { Value } from "./value.js";
 import { isClosed, itemsOf, mentionsOf, parsedJson, textOf, valuesAt } from "./value.js";
@@ -265,14 +266,18 @@ export function inferIam(inference: Inference, events: readonly Edge[]): readonl
           continue;
         }
         const targets = graph.targets(resource, "");
-        if (targets.length === 0 && text !== undefined)
+        if (targets.length === 0 && text !== undefined) {
+          const [topic, what] = isWildcardArn(text)
+            ? (["wildcard", "names no specific resource"] as const)
+            : (["outside", "is in no plan"] as const);
           notes.unlist(
-            "outside",
+            topic,
             graph.isWrittenArn(text)
-              ? `${named}: ${text} for ${allowed} is in no plan.`
-              : `${named}: a resource for ${allowed} is in no plan; its value is not shown.`,
+              ? `${named}: ${text} for ${allowed} ${what}.`
+              : `${named}: a resource for ${allowed} ${what}; its value is not shown.`,
             `${named}: ${text} for ${allowed}`,
           );
+        }
         for (const target of targets)
           for (const to of inference.boxesOf(target.instance))
             for (const from of actors) {
