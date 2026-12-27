@@ -216,7 +216,8 @@ export function explain(index: ExplainIndex, args: readonly string[]): readonly 
     if (environments.length === 0)
       return "not drawn: no plan has an instance of it (count or for_each)";
     if (role === "provider") return "not drawn: only resources of the aws provider are";
-    if (role === "hide") return `not drawn: ${type} is no box; IAM becomes relations`;
+    if (role === "hide" && boxes.length === 0 && !isHidden)
+      return `not drawn: ${type} is no box; IAM becomes relations`;
     if (boxes.length === 0 && isHidden) return `not drawn: hide in ${index.config} names its box`;
     if (boxes.length === 0) return "not drawn: what it belongs to is in no plan";
     const ids = boxes.map(idOf).join(", ");

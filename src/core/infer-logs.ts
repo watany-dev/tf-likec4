@@ -2,46 +2,17 @@ import type { BlockInstance } from "./evaluate.js";
 import type { Target } from "./graph.js";
 import type { Inference } from "./infer-rules.js";
 import type { Edge, ResourcePath } from "./ir.js";
-import { matchesAny } from "./registry.js";
+import { logWritersOf } from "./log-writers.js";
 import type { Value } from "./value.js";
 import { itemsOf, textOf, valuesAt } from "./value.js";
 
-/** Attributes that name the log group that a resource writes. */
-const LOG_GROUP =
-  /(?:^|\.)(?:cloud_watch_logs_group_arn|log_group(?:_name|_arn)?|log_destination|awslogs-group|cloudwatch_logs\.group_name|destination_arn)$/;
-
-/** They read a log group, or only describe it. */
-const READERS = ["cloudwatch_*", "iam_*", "kms_*"];
-
-/** AWS services name the log group of a resource after it. */
-const OWN_LOG_GROUP = /^\/aws\/(lambda|codebuild)\/(.+)$/;
-const OWNER_TYPES: Readonly<Record<string, readonly [type: string, attribute: string]>> = {
-  lambda: ["lambda_function", "function_name"],
-  codebuild: ["codebuild_project", "name"],
-};
-
-/** The one box that writes a log group, by the group's name or by what names the group. */
+/** The one box that writes a log group, or the group's own when it is one because nothing does. */
 function writerOf(inference: Inference, group: BlockInstance): ResourcePath | undefined {
-  const { graph } = inference;
-  const own = OWN_LOG_GROUP.exec(graph.text(group, "name") ?? "");
-  const [type = "", attribute = ""] = OWNER_TYPES[own?.[1] ?? ""] ?? [];
-  const writers = [
-    ...graph.at(group, ["name"]).map(({ instance }) => instance),
-    ...graph.ofType(type).filter((each) => graph.text(each, attribute) === own?.[2]),
-    ...graph.instances.filter(
-      (each) =>
-        !matchesAny(READERS, each.block.type) &&
-        [...graph.matching(each, LOG_GROUP), ...graph.at(each, LOGS_IN_JSON)].some(
-          ({ instance }) => instance === group,
-        ),
-    ),
-  ];
-  const boxes = new Set(writers.flatMap((each) => inference.boxesOf(each)));
+  const writers = logWritersOf(inference.graph, group);
+  const boxes = new Set([...writers, group].flatMap((each) => inference.boxesOf(each)));
   const [only] = boxes;
   return boxes.size === 1 ? only : undefined;
 }
-
-const LOGS_IN_JSON = ["container_definitions.logConfiguration.options.awslogs-group"];
 
 const metricKeys = (metric: Value, namespace: string, name: string): readonly string[] => {
   const [space, own] = [namespace, name].map((each) => valuesAt(metric, each)[0]);
@@ -87,20 +58,23 @@ export function inferLogs(inference: Inference): readonly Edge[] {
     graph
       .at(subscription, ["log_group_name"])
       .filter(isGroup)
-      .flatMap(({ instance: group }) =>
-        between(
-          writerFor(group),
-          graph
-            .at(subscription, ["destination_arn"])
-            .flatMap(({ instance }) => inference.boxesOf(instance)),
-          {
-            kind: "trigger",
-            via: "event-source",
-            confidence: "high",
-            evidence: [`${subscription.block.address}: log_group_name, destination_arn`],
-          },
-        ),
-      ),
+      .flatMap(({ instance: group }) => {
+        const { address } = subscription.block;
+        const readers = graph
+          .at(subscription, ["destination_arn"])
+          .flatMap(({ instance }) => inference.boxesOf(instance));
+        const writer = writerFor(group);
+        if (writer === undefined && readers.length > 0)
+          inference.notes.warn(
+            `${address}: several resources write ${group.block.address}; no relation inferred.`,
+          );
+        return between(writer, readers, {
+          kind: "trigger",
+          via: "event-source",
+          confidence: "high",
+          evidence: [`${address}: log_group_name, destination_arn`],
+        });
+      }),
   );
   const published = graph.ofType("cloudwatch_metric_alarm").flatMap((alarm) => {
     const body = graph.body(alarm);

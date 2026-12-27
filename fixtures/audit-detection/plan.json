@@ -174,6 +174,31 @@
      }
     },
     {
+     "address": "aws_cloudwatch_log_group.deliveries",
+     "mode": "managed",
+     "type": "aws_cloudwatch_log_group",
+     "name": "deliveries",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "kms_key_id": null,
+      "name": "sns/ap-northeast-1/security",
+      "region": "ap-northeast-1",
+      "retention_in_days": 0,
+      "skip_destroy": false,
+      "tags": null
+     },
+     "sensitive_values": {
+      "tags_all": {}
+     },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "name": null,
+      "region": null
+     }
+    },
+    {
      "address": "aws_cloudwatch_log_group.trail",
      "mode": "managed",
      "type": "aws_cloudwatch_log_group",
@@ -251,6 +276,30 @@
        {}
       ]
      },
+     "identity_schema_version": 0,
+     "identity": {
+      "account_id": null,
+      "log_group_name": null,
+      "name": null,
+      "region": null
+     }
+    },
+    {
+     "address": "aws_cloudwatch_log_subscription_filter.deliveries",
+     "mode": "managed",
+     "type": "aws_cloudwatch_log_subscription_filter",
+     "name": "deliveries",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "values": {
+      "distribution": "ByLogStream",
+      "emit_system_fields": null,
+      "filter_pattern": "FAILURE",
+      "log_group_name": "sns/ap-northeast-1/security",
+      "name": "deliveries",
+      "region": "ap-northeast-1"
+     },
+     "sensitive_values": {},
      "identity_schema_version": 0,
      "identity": {
       "account_id": null,
@@ -1185,6 +1234,19 @@
      "schema_version": 1
     },
     {
+     "address": "aws_cloudwatch_log_group.deliveries",
+     "mode": "managed",
+     "type": "aws_cloudwatch_log_group",
+     "name": "deliveries",
+     "provider_config_key": "aws",
+     "expressions": {
+      "name": {
+       "constant_value": "sns/ap-northeast-1/security"
+      }
+     },
+     "schema_version": 0
+    },
+    {
      "address": "aws_cloudwatch_log_group.trail",
      "mode": "managed",
      "type": "aws_cloudwatch_log_group",
@@ -1241,6 +1303,34 @@
       },
       "pattern": {
        "constant_value": "{ $.userIdentity.type = \"Root\" }"
+      }
+     },
+     "schema_version": 0
+    },
+    {
+     "address": "aws_cloudwatch_log_subscription_filter.deliveries",
+     "mode": "managed",
+     "type": "aws_cloudwatch_log_subscription_filter",
+     "name": "deliveries",
+     "provider_config_key": "aws",
+     "expressions": {
+      "destination_arn": {
+       "references": [
+        "aws_lambda_function.triage.arn",
+        "aws_lambda_function.triage"
+       ]
+      },
+      "filter_pattern": {
+       "constant_value": "FAILURE"
+      },
+      "log_group_name": {
+       "references": [
+        "aws_cloudwatch_log_group.deliveries.name",
+        "aws_cloudwatch_log_group.deliveries"
+       ]
+      },
+      "name": {
+       "constant_value": "deliveries"
       }
      },
      "schema_version": 0

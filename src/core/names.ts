@@ -58,7 +58,10 @@ const NAMING_ATTRIBUTES: readonly (readonly [attribute: RegExp, type: Pattern])[
   [/(?:^|\.)(?:target_)?(?:s3_)?bucket(?:_name)?$/, "s3_bucket"],
   [/(?:^|\.)event_bus_name$/, "cloudwatch_event_bus"],
   [/^(?:app_name|ApplicationName)$/, "codedeploy_app"],
-  [/^log_group_name$/, "cloudwatch_log_group"],
+  [
+    /(?:^|\.)(?:log_group(?:_name)?|awslogs-group|cloudwatch_logs\.group_name)$/,
+    "cloudwatch_log_group",
+  ],
   [/^cluster$/, "ecs_cluster"],
   [/(?:^|\.)kms\w*_(?:id|arn)$/, "kms_alias"],
   [/(?:^|_)roles?$/, "iam_role"],

@@ -3,6 +3,7 @@ import { Evaluator } from "./evaluate.js";
 import type { BlockInstance } from "./evaluate.js";
 import type { ResourcePath } from "./ir.js";
 import { resourcePath } from "./ir.js";
+import { logWritersOf } from "./log-writers.js";
 import { nameAttributeOf, NameLookup } from "./names.js";
 import type { Notes } from "./notes.js";
 import { expressionsIn } from "./plan.js";
@@ -42,6 +43,7 @@ export class Graph {
   private readonly owned = new Map<BlockInstance, ReadonlyMap<ResourcePath, BlockInstance>>();
   private readonly notes: Notes;
   private texts: readonly string[] | undefined;
+  private subscribed: ReadonlySet<BlockInstance> | undefined;
   private readonly plans: ReadonlyMap<string, Plan>;
 
   constructor(plans: readonly Plan[], notes: Notes) {
@@ -174,7 +176,8 @@ export class Graph {
     this.owned.set(instance, new Map());
     const role = roleOf(instance.block.type);
     const owners = new Map<ResourcePath, BlockInstance>();
-    if (role.role === "draw" || role.role === "share") owners.set(pathOf(instance.block), instance);
+    if (role.role === "draw" || role.role === "share" || this.isLogSource(instance))
+      owners.set(pathOf(instance.block), instance);
     else if (role.role === "attach") {
       const { to, owners: allowed = ["*"] } = role.rule;
       for (const attribute of to) {
@@ -192,6 +195,21 @@ export class Graph {
     }
     this.owned.set(instance, owners);
     return owners;
+  }
+
+  /** Whether it is a log group that something is subscribed to and that nothing in the plans writes. */
+  private isLogSource(instance: BlockInstance): boolean {
+    this.subscribed ??= new Set(
+      this.ofType("cloudwatch_log_subscription_filter")
+        .filter((each) => this.at(each, ["destination_arn"]).length > 0)
+        .flatMap((each) => this.at(each, ["log_group_name"]))
+        .map(({ instance: group }) => group),
+    );
+    return (
+      instance.block.type === "aws_cloudwatch_log_group" &&
+      this.subscribed.has(instance) &&
+      logWritersOf(this, instance).every((writer) => this.owners(writer).size === 0)
+    );
   }
 
   /** Whether the text is an ARN that the configuration has written, and not a value that it is given. */
