@@ -31,6 +31,12 @@ specification {
       shape rectangle
     }
   }
+  element resource {
+    style {
+      color gray
+      shape rectangle
+    }
+  }
   element security {
     style {
       color red
@@ -160,6 +166,16 @@ model {
       }
     }
 
+    sesDomainIdentityMail = resource 'mail' {
+      #generated
+      description 'aws_ses_domain_identity.mail'
+      icon aws:simple-email-service
+      metadata {
+        tfAddress 'aws_ses_domain_identity.mail'
+        tfTypes 'aws_ses_domain_dkim, aws_ses_domain_identity'
+      }
+    }
+
     wafv2WebAclSite = security 'site' {
       #generated
       description 'aws_wafv2_web_acl.site'
@@ -240,6 +256,13 @@ model {
         evidence 'aws_route53_record.site: zone_id, alias.name'
       }
     }
+    route53ZoneThis -[route]-> sesDomainIdentityMail {
+      metadata {
+        via 'integration'
+        confidence 'high'
+        evidence 'aws_route53_record.mail: zone_id, records'
+      }
+    }
   }
 }
 
@@ -262,6 +285,7 @@ deployment {
         instanceOf terraform.route53ZoneThis
         instanceOf terraform.s3BucketLogs
         instanceOf terraform.s3BucketSite
+        instanceOf terraform.sesDomainIdentityMail
       }
     }
 

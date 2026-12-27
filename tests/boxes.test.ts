@@ -44,6 +44,22 @@ describe("settings are in the box of what they belong to", () => {
       ],
     ],
     [
+      "which can be a type that is named like its settings",
+      {
+        "ses_domain_identity.d": 'domain = "example.com"',
+        "ses_domain_dkim.k": "domain = aws_ses_domain_identity.d.domain",
+        "ses_domain_mail_from.m": "domain = aws_ses_domain_identity.d.domain",
+        "ses_domain_identity_verification.v": "domain = aws_ses_domain_identity.d.id",
+        "ses_identity_policy.p": "identity = aws_ses_domain_identity.d.arn",
+        "ses_email_identity.e": "",
+        "ses_identity_notification_topic.n": "identity = aws_ses_email_identity.e.arn",
+      },
+      [
+        "sesDomainIdentityD: ses_domain_dkim, ses_domain_identity, ses_domain_identity_verification, ses_domain_mail_from, ses_identity_policy",
+        "sesEmailIdentityE: ses_email_identity, ses_identity_notification_topic",
+      ],
+    ],
+    [
       "and nowhere when it is in no plan, or itself",
       {
         "s3_bucket.b": "",

@@ -574,6 +574,7 @@ const DRAWN: readonly Pattern[] = [
   "lambda_capacity_provider",
   "lambda_function",
   "rds_cluster",
+  "ses_domain_identity",
   "vpc_endpoint_service",
   "vpc_peering_connection",
 ];
