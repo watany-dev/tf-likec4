@@ -138,6 +138,68 @@ describe("rules that name both ends in one block", () => {
       ["appsyncApiEvents uses cognitoUserPoolUsers (ref, high)"],
     ],
     [
+      "an event API with a function among its ways to sign in",
+      {
+        "lambda_function.auth": "",
+        "cognito_user_pool.users": 'name = "users"',
+        "appsync_api.events": `name = "events"
+  event_config {
+    auth_provider {
+      auth_type = "AMAZON_COGNITO_USER_POOLS"
+      cognito_config {
+        user_pool_id = aws_cognito_user_pool.users.id
+        aws_region = "ap-northeast-1"
+      }
+    }
+    auth_provider {
+      auth_type = "AWS_LAMBDA"
+      lambda_authorizer_config {
+        authorizer_uri = aws_lambda_function.auth.arn
+      }
+    }
+  }`,
+      },
+      [
+        "appsyncApiEvents uses cognitoUserPoolUsers (ref, high)",
+        "appsyncApiEvents invoke lambdaFunctionAuth (ref, high)",
+      ],
+    ],
+    [
+      "a GraphQL API whose function lets its callers in",
+      {
+        "lambda_function.auth": "",
+        "appsync_graphql_api.orders": `name = "orders"
+  authentication_type = "AWS_LAMBDA"
+  lambda_authorizer_config {
+    authorizer_uri = aws_lambda_function.auth.arn
+  }`,
+      },
+      ["appsyncGraphqlApiOrders invoke lambdaFunctionAuth (ref, high)"],
+    ],
+    [
+      "a GraphQL API with a user pool, and a function as another way to sign in",
+      {
+        "lambda_function.auth": "",
+        "cognito_user_pool.users": 'name = "users"',
+        "appsync_graphql_api.orders": `name = "orders"
+  authentication_type = "AMAZON_COGNITO_USER_POOLS"
+  user_pool_config {
+    user_pool_id = aws_cognito_user_pool.users.id
+    default_action = "ALLOW"
+  }
+  additional_authentication_provider {
+    authentication_type = "AWS_LAMBDA"
+    lambda_authorizer_config {
+      authorizer_uri = aws_lambda_function.auth.arn
+    }
+  }`,
+      },
+      [
+        "appsyncGraphqlApiOrders uses cognitoUserPoolUsers (ref, high)",
+        "appsyncGraphqlApiOrders invoke lambdaFunctionAuth (ref, high)",
+      ],
+    ],
+    [
       "an alarm, what it is on and what it tells",
       {
         "sqs_queue.dead": 'name = "dead"',
