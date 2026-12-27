@@ -467,9 +467,11 @@ const FUNCTIONS: ReadonlyMap<string, Fn> = new Map<string, Fn>([
     "substr",
     onTexts((text: string, offset: string, length: string) => {
       const letters = lettersOf(text);
-      const start = Number(offset) < 0 ? letters.length + Number(offset) : Number(offset);
-      const end = Number(length) < 0 ? letters.length : start + Number(length);
-      return letters.slice(start, end).join("");
+      const [from, count] = [Number(offset), Number(length)];
+      const rest = letters.slice(from < 0 ? Math.max(0, letters.length + from) : from);
+      // After an offset from the end, Terraform takes a length of 0 for all of the rest too.
+      const isAll = count < 0 || (count === 0 && from < 0);
+      return (isAll ? rest : rest.slice(0, count)).join("");
     }),
   ],
   ["trimspace", onTexts((text: string) => text.trim())],
