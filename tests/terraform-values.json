@@ -466,6 +466,16 @@
   ],
   "try(sort([\"a\", null]), \"no\")": "no",
   "try(range(1, 2, 3, 4), \"no\")": "no",
+  "try(range(1, \"a\"), \"no\")": "no",
+  "try(tonumber(\"1p3\"), \"no\")": 8,
+  "try(tonumber(\"1p+3\"), \"no\")": 8,
+  "try(tonumber(\"-12.5p-10\"), \"no\")": -0.01220703125,
+  "{ a = [1] } == { a = [\"1\"] }": false,
+  "{ a = { b = 1 } } == { a = { b = \"1\" } }": false,
+  "{ a = null } == { a = \"null\" }": false,
+  "try(lookup(tomap({ a = { x = 1 } }), \"b\", { x = 2 }), \"no\")": {
+    "x": 2
+  },
   "try(element(toset([\"a\", \"b\"]), 1), \"no\")": "no",
   "try(element([\"a\", \"b\"], 0.5), \"no\")": "no",
   "try(element([\"a\", \"b\"], null), \"no\")": "no",
