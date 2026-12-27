@@ -206,6 +206,7 @@ const REFS: readonly RelationRule[] = [
   ref("bedrockagent_agent_action_group", "invoke", ["action_group_executor.lambda"], {
     from: ["agent_id"],
   }),
+  ref("bedrockagent_agent", "invoke", ["prompt_override_configuration.override_lambda"]),
   ref("kinesis_firehose_delivery_stream", "invoke", [
     "extended_s3_configuration.processing_configuration.processors.parameters.parameter_value",
   ]),
