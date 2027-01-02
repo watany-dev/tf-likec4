@@ -339,6 +339,42 @@ describe("rules that name both ends in one block", () => {
   });
 });
 
+describe.each(["lb", "alb"])("a load balancer by the type aws_%s", (lb) => {
+  it("has the same relations by either name of its type", () => {
+    expect(
+      relationsOf({
+        [`${lb}.a`]: `access_logs {
+    bucket = aws_s3_bucket.access.id
+  }
+  health_check_logs {
+    bucket = aws_s3_bucket.health.id
+  }`,
+        "s3_bucket.access": "",
+        "s3_bucket.health": "",
+        "acm_certificate.first": "",
+        "acm_certificate.more": "",
+        "instance.i": "",
+        [`${lb}_listener.l`]: `load_balancer_arn = aws_${lb}.a.arn
+  certificate_arn = aws_acm_certificate.first.arn
+  default_action {
+    target_group_arn = aws_${lb}_target_group.g.arn
+  }`,
+        [`${lb}_listener_certificate.more`]: `listener_arn = aws_${lb}_listener.l.arn
+  certificate_arn = aws_acm_certificate.more.arn`,
+        [`${lb}_target_group.g`]: "",
+        [`${lb}_target_group_attachment.i`]: `target_group_arn = aws_${lb}_target_group.g.arn
+  target_id = aws_instance.i.id`,
+      }),
+    ).toEqual([
+      `${lb}A uses acmCertificateFirst (ref, high)`,
+      `${lb}A uses acmCertificateMore (ref, high)`,
+      `${lb}A route instanceI (integration, high)`,
+      `${lb}A write s3BucketAccess (ref, high)`,
+      `${lb}A write s3BucketHealth (ref, high)`,
+    ]);
+  });
+});
+
 describe("parts of an FSx file system", () => {
   const FS = { "fsx_ontap_file_system.a": "", "fsx_ontap_file_system.b": "" };
   const svmOf = (id: string) => {

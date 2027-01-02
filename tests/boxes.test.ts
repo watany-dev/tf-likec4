@@ -20,6 +20,22 @@ describe("settings are in the box of what they belong to", () => {
       },
       ["lbA: lb, lb_listener, lb_listener_rule"],
     ],
+    ...["lb", "alb"].map((lb): [string, Readonly<Record<string, string>>, readonly string[]] => [
+      `with what only its listener uses, by the type aws_${lb}`,
+      {
+        [`${lb}.a`]: "",
+        [`${lb}_listener.l`]: `load_balancer_arn = aws_${lb}.a.arn
+  default_action {
+    target_group_arn = aws_${lb}_target_group.g.arn
+  }
+  mutual_authentication {
+    trust_store_arn = aws_lb_trust_store.t.arn
+  }`,
+        [`${lb}_target_group.g`]: "",
+        "lb_trust_store.t": "",
+      },
+      [`${lb}A: ${[lb, `${lb}_listener`, `${lb}_target_group`, "lb_trust_store"].join(", ")}`],
+    ]),
     [
       "by the first attribute that names one",
       {

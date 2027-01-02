@@ -68,6 +68,7 @@ Terraform の言語の部分集合を、値が分かる範囲で評価する。�
 ## 4. 要素
 
 `resource` ブロック1つを1つの要素の候補とし、`count`・`for_each` のインスタンスは分けない（INV-8）。型ごとの扱いは `src/core/registry.ts` の表で定義する。
+`aws_alb`・`aws_alb_*` は `aws_lb`・`aws_lb_*` の別名なので、要素も関係も同じ扱いにする。
 
 - **描く**: どの表にもない AWS の型も含めて要素になる。kind とアイコンは `KIND_RULES` の最初の行。
 - **付属**（`ATTACH_RULES`）: 名前で指した親リソースの要素に入る。`aws_s3_bucket_policy`、`aws_lambda_permission`、`aws_apigatewayv2_route`、`aws_subnet` など。親リソースがどの plan にもなければ描かず、件数だけ知らせる。
