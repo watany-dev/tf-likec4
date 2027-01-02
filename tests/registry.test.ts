@@ -153,12 +153,14 @@ describe("roleOf, kindOf and iconOf", () => {
     expect([roleOf(type).role, kindOf(type), iconOf(type)]).toEqual([role, kind, icon]);
   });
 
-  it("takes a pattern without the provider, and a star for the rest of the name", () => {
+  it("takes a pattern without the provider, and a star for the rest of the name; alb is lb", () => {
     expect(matches("s3_bucket", "aws_s3_bucket")).toBe(true);
     expect(matches("s3_bucket", "aws_s3_bucket_policy")).toBe(false);
     expect(matches("s3_bucket_*", "aws_s3_bucket_policy")).toBe(true);
     expect(matches("s3_bucket_*", "aws_s3_bucket")).toBe(false);
     expect(matches("*", "aws_anything")).toBe(true);
+    expect(matches("lb", "aws_alb")).toBe(true);
+    expect(matches("lb_*", "aws_alb_listener")).toBe(true);
     expect(matchesAny(["a", "s3_*"], "aws_s3_bucket")).toBe(true);
     expect(matchesAny([], "aws_s3_bucket")).toBe(false);
   });
