@@ -8,17 +8,14 @@ import { NAMES } from "../tests/expressions.js";
 const FAILED = "!";
 
 /** What Terraform says each expression is, or undefined for one that it cannot evaluate. */
-export function terraformValues(
-  expressions: readonly string[],
-  names = NAMES,
-): readonly (Json | undefined)[] {
+export function terraformValues(expressions: readonly string[]): readonly (Json | undefined)[] {
   const dir = mkdtempSync(join(tmpdir(), "tf-likec4-values-"));
   try {
     const outputs = expressions.map(
       (expression, index) =>
         `output "e${index}" {\n  value = try(jsonencode({\n    v = ${expression}\n  }), "${FAILED}")\n}\n`,
     );
-    writeFileSync(join(dir, "main.tf"), `${names}\n${outputs.join("")}`);
+    writeFileSync(join(dir, "main.tf"), `${NAMES}\n${outputs.join("")}`);
     const terraform = (...args: string[]) =>
       execFileSync("terraform", args, { cwd: dir, encoding: "utf8", maxBuffer: 1 << 28 });
     terraform("init", "-input=false", "-no-color");

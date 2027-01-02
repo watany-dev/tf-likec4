@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { asError, InputError } from "../core/index.js";
 
-export function writeModel(out: string, model: string, shown = out): void {
+export function writeModel(out: string, model: string, shown: string): void {
   try {
     mkdirSync(out, { recursive: true });
     writeFileSync(join(out, "model.c4"), model, "utf8");

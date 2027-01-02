@@ -1,11 +1,11 @@
 import { compare } from "./compare.js";
 import { must } from "./must.js";
 
-/** The boxes that LikeC4 draws as leaves in a view, and the arrows between them, by full id. */
-export interface ViewGraph {
-  readonly nodes: readonly string[];
-  readonly edges: readonly (readonly [from: string, to: string])[];
-}
+/**
+ * The arrows of a view, by the full ids of the boxes that it draws for their ends. None of these boxes
+ * has another drawn box inside; both ends can be in one.
+ */
+export type Arrows = readonly (readonly [from: string, to: string])[];
 
 /** Boxes that a `rank` rule moves out of their row: to the bottom (`sink`) or the top (`source`). */
 export interface RowSplit {
@@ -21,10 +21,9 @@ export const MIN_ROW = 5;
  * no arrow is in none. When the top or the bottom row, below a top row, has MIN_ROW or more boxes,
  * the latter half of the larger one (the top one on a tie) by id moves to the other end.
  */
-export function splitRow({ nodes, edges }: ViewGraph): RowSplit | undefined {
-  const boxes = new Set(nodes);
+export function splitRow(drawn: Arrows): RowSplit | undefined {
   const next = new Map<string, Set<string>>();
-  const arrows = edges.filter(([from, to]) => from !== to && boxes.has(from) && boxes.has(to));
+  const arrows = drawn.filter(([from, to]) => from !== to);
   for (const [from, to] of arrows) {
     next.set(from, (next.get(from) ?? new Set()).add(to));
     next.set(to, next.get(to) ?? new Set());

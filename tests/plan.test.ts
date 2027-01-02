@@ -2,10 +2,10 @@ import { describe, expect, it } from "vite-plus/test";
 import { InputError } from "../src/core/errors.js";
 import type { Json, JsonObject } from "../src/core/ir.js";
 import { readPlan } from "../src/core/plan.js";
-import { NO_SOURCE } from "../src/core/source.js";
+import { overlayOf } from "../src/core/source.js";
 import { planJson } from "./plans.js";
 
-const read = (json: Json) => readPlan(json, "plan.json", "app", NO_SOURCE);
+const read = (json: Json) => readPlan(json, "plan.json", "app", overlayOf(new Map()));
 const plan = (parts: JsonObject): JsonObject => ({
   format_version: "1.2",
   configuration: {},
