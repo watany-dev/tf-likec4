@@ -73,7 +73,7 @@
     "@stryker-mutator/vitest-runner": "10.2.0",
     "@types/node": "24.19.5",
     "@vitest/coverage-v8": "5.1.2",
-    "fast-check": "4.11.0",
+    "fast-check": "5.0.1",
     "likec4": "1.62.0",
     "playwright": "1.66.1",
     "tsx": "4.23.16",
