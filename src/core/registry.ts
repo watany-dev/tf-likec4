@@ -29,11 +29,11 @@ export type ElementKind =
 /** An icon bundled with LikeC4 (`@likec4/icons/aws` or `@likec4/icons/bootstrap`). */
 export type Icon = `aws:${string}` | `bootstrap:${string}`;
 
-/** A Terraform type without `aws_`, with `*` for any end. */
+/** A Terraform type without `aws_`, with `*` for any end. The provider's `alb` names are `lb` here. */
 export type Pattern = string;
 
 export function matches(pattern: Pattern, type: string): boolean {
-  const name = type.replace(/^aws_/, "");
+  const name = type.replace(/^aws_(?:a(?=lb))?/, "");
   return pattern.endsWith("*") ? name.startsWith(pattern.slice(0, -1)) : name === pattern;
 }
 
@@ -110,7 +110,6 @@ export const KIND_RULES: readonly (readonly [Pattern, ElementKind, Icon?])[] = [
   ["sfn_*", "workflow", "aws:step-functions"],
   ["mwaa_*", "workflow", "aws:managed-workflows-for-apache-airflow"],
   ["lb*", "loadbalancer", "aws:elastic-load-balancing"],
-  ["alb*", "loadbalancer", "aws:elastic-load-balancing"],
   ["elb*", "loadbalancer", "aws:elastic-load-balancing"],
   ["cloudfront_*", "cdn", "aws:cloud-front"],
   ["amplify_*", "cdn", "aws:amplify"],
@@ -314,13 +313,13 @@ export interface AttachRule {
   readonly to: readonly string[];
   /** What it can belong to, where the attributes name other things too. */
   readonly owners?: readonly Pattern[];
-  /** Whether an instance that belongs to none, or to one of several, is a box of its own. */
+  /** Whether an instance that belongs to none, or to one of several, is a box that uses what it may belong to. */
   readonly standsAlone?: true;
 }
 
 const attach = (type: Pattern, ...to: readonly string[]): AttachRule => ({ type, to });
 
-/** A part of an FSx file system. `REFS` has a row for each, to what it may belong to when it stands alone. */
+/** A part of an FSx file system. */
 const fsxPart = (type: Pattern, ...to: readonly string[]): AttachRule => ({
   ...attach(type, ...to),
   owners: ["fsx_*"],
@@ -333,11 +332,9 @@ const fsxPart = (type: Pattern, ...to: readonly string[]): AttachRule => ({
  */
 export const ATTACH_RULES: readonly AttachRule[] = [
   attach("acm_certificate_validation", "certificate_arn"),
-  ...["lb", "alb"].flatMap((lb) => [
-    attach(`${lb}_listener`, "load_balancer_arn"),
-    attach(`${lb}_listener_*`, "listener_arn"),
-    attach(`${lb}_target_group_attachment`, "target_group_arn"),
-  ]),
+  attach("lb_listener", "load_balancer_arn"),
+  attach("lb_listener_*", "listener_arn"),
+  attach("lb_target_group_attachment", "target_group_arn"),
   attach("api_gateway_base_path_mapping", "api_id"),
   attach("api_gateway_domain_name", "certificate_arn", "regional_certificate_arn"),
   attach("api_gateway_domain_name_access_association", "domain_name_arn"),
@@ -654,12 +651,7 @@ export const SHARED_RULES: readonly SharedRule[] = [
     "batch_compute_environment",
     "spot_instance_request",
   ]),
-  ...["lb", "alb"].map((lb) =>
-    shared(`${lb}_target_group`, /(?:^|\.)target_group(?:_arn|\.arn)$/, [
-      "lb_listener*",
-      "alb_listener*",
-    ]),
-  ),
+  shared("lb_target_group", /(?:^|\.)target_group(?:_arn|\.arn)$/, ["lb_listener*"]),
   shared("lb_trust_store", /trust_store_arn$/, ["lb_listener"]),
   ...(
     [

@@ -1,4 +1,5 @@
 import type { Edge, EdgeKind } from "./ir.js";
+import { ATTACH_RULES } from "./registry.js";
 import type { Pattern } from "./registry.js";
 
 /** A relation that the attributes of one block tell, by dotted paths; no paths for the block itself. */
@@ -145,21 +146,17 @@ const ROUTES: readonly RelationRule[] = [
   ),
   route("cloudfront_distribution", SELF, ["origin.domain_name"]),
   route("cloudfront_vpc_origin", SELF, ["vpc_origin_endpoint_config.arn"]),
-  ...["lb_listener", "alb_listener"].flatMap((type) => [
-    route(
-      type,
-      ["load_balancer_arn"],
-      ["default_action.target_group_arn", "default_action.forward.target_group.arn"],
-    ),
-    route(
-      `${type}_rule`,
-      ["listener_arn"],
-      ["action.target_group_arn", "action.forward.target_group.arn"],
-    ),
-  ]),
-  ...["lb_target_group_attachment", "alb_target_group_attachment"].map((type) =>
-    route(type, ["target_group_arn"], ["target_id"]),
+  route(
+    "lb_listener",
+    ["load_balancer_arn"],
+    ["default_action.target_group_arn", "default_action.forward.target_group.arn"],
   ),
+  route(
+    "lb_listener_rule",
+    ["listener_arn"],
+    ["action.target_group_arn", "action.forward.target_group.arn"],
+  ),
+  route("lb_target_group_attachment", ["target_group_arn"], ["target_id"]),
   route("elb", SELF, ["instances"]),
   route("elb_attachment", ["elb"], ["instance"]),
   route("ecs_service", ["load_balancer.target_group_arn", "load_balancer.elb_name"], SELF),
@@ -290,7 +287,6 @@ const REFS: readonly RelationRule[] = [
   ref("config_delivery_channel", "write", ["s3_bucket_name"]),
   ref("flow_log", "write", ["log_destination"], { from: ["vpc_id", "subnet_id"] }),
   ref("lb", "write", ["access_logs.bucket", "connection_logs.bucket", "health_check_logs.bucket"]),
-  ref("alb", "write", ["access_logs.bucket", "connection_logs.bucket"]),
   ref("s3_bucket_logging", "write", ["target_bucket"], { from: ["bucket"] }),
   ref("s3_bucket_replication_configuration", "write", ["rule.destination.bucket"], {
     from: ["bucket"],
@@ -314,10 +310,11 @@ const REFS: readonly RelationRule[] = [
   ref("cloudwatch_event_target", "uses", ["batch_target.job_definition"], { from: ["rule"] }),
   ref("ecs_capacity_provider", "uses", ["auto_scaling_group_provider.auto_scaling_group_arn"]),
   ref("cloudfront_distribution", "uses", ["web_acl_id", "viewer_certificate.acm_certificate_arn"]),
-  ...["lb_listener", "alb_listener"].map((type) =>
-    ref(type, "uses", ["certificate_arn", "default_action.authenticate_cognito.user_pool_arn"], {
-      from: ["load_balancer_arn"],
-    }),
+  ref(
+    "lb_listener",
+    "uses",
+    ["certificate_arn", "default_action.authenticate_cognito.user_pool_arn"],
+    { from: ["load_balancer_arn"] },
   ),
   ref("lb_listener_certificate", "uses", ["certificate_arn"], { from: ["listener_arn"] }),
   ref("api_gateway_authorizer", "uses", ["provider_arns"], { from: ["rest_api_id"] }),
@@ -360,15 +357,10 @@ const REFS: readonly RelationRule[] = [
   ref("rds_cluster", "uses", ["master_username", "master_password", "master_password_wo"], {
     targets: ["secretsmanager_secret"],
   }),
-  ref("fsx_data_repository_association", "uses", ["file_system_id"]),
-  ref("fsx_ontap_storage_virtual_machine", "uses", ["file_system_id"]),
-  ref("fsx_ontap_volume", "uses", ["storage_virtual_machine_id"]),
-  ref("fsx_openzfs_snapshot", "uses", ["volume_id"]),
-  ref("fsx_openzfs_volume", "uses", ["parent_volume_id"]),
-  ref("fsx_s3_access_point_attachment", "uses", [
-    "ontap_configuration.volume_id",
-    "openzfs_configuration.volume_id",
-  ]),
+  // A setting in the box of what it belongs to has no arrow to it: both ends are one box.
+  ...ATTACH_RULES.filter(({ standsAlone }) => standsAlone).map(({ type, to }) =>
+    ref(type, "uses", to),
+  ),
   ref("db_proxy", "uses", ["auth.secret_arn"]),
   ref("ssm_parameter", "uses", ["value"]),
   ref("ecs_task_definition", "uses", ["container_definitions.environment.value"], {
