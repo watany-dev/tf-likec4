@@ -25,7 +25,6 @@ const generated = [
   "node_modules/**",
   "formal/node_modules/**",
   "**/.terraform/**",
-  "dist/**",
   "lib/**",
   "coverage/**",
   "reports/**",
@@ -37,10 +36,7 @@ const generated = [
 ];
 
 export default defineConfig({
-  root: "web",
-  build: { outDir: "../dist", emptyOutDir: true },
   test: {
-    root: ".",
     include: ["tests/**/*.test.ts"],
     setupFiles: ["./tests/setup.ts"],
     globalSetup: ["./tests/global-setup.ts"],

@@ -5,7 +5,7 @@ description: tf-likec4 の CLI（gen・check・explain・--root・設定ファ�
 
 # tf-likec4 を実物で動かして確かめる
 
-対象は CLI だけ（`lib/bin/tf-likec4.js`）。サーバーもポートもないので、起動は「ビルドして、使い捨てのフォルダで1回ずつ動かす」になる。何人が同時に動かしてもぶつからない。
+対象は CLI だけ（`lib/bin/tf-likec4.js`）。サーバーもポートもないので、起動は「ビルドして、使い捨てのフォルダで1回ずつ動かす」になる。同時に実行しても干渉しない。
 
 ## 起動
 
@@ -22,7 +22,7 @@ npm run build:cli   # lib/ に出力。src を変えたら毎回
 .claude/skills/verify-tf-likec4/drive.sh doctor
 ```
 
-Node の版、`lib/` が `src/` より新しいか、`--help` が動くかだけを見る。何も書かない。様子がおかしいときは最初にこれを回す。
+Node のバージョン、`lib/` が `src/` より新しいか、`--help` が動くかだけを見る。何も書かない。様子がおかしいときは最初にこれを実行する。
 
 ## 動かす
 
@@ -41,7 +41,7 @@ Node の版、`lib/` が `src/` より新しいか、`--help` が動くかだけ
 
 - `src/core` の関数を直接呼ばず、コマンドラインから動かしたもの。
 - 結果のファイルも見たもの。`gen` なら `model.c4` ができて LikeC4 が読めること（`check` が通ること）、`check`・`explain` なら何も書かれていないこと。
-- 失敗の道も動かしたもの。`check` は通ることだけでなく、図を1行変えたら落ちることまで見る。
+- 失敗するケースも実行したもの。`check` は通ることだけでなく、図を1行変えたら失敗することまで見る。
 - Terraform を実際に動かした確認が要るなら `npm run plan:check`。`drive.sh` は記録済みの plan を使うだけで、Terraform を動かさない。
 
 ## 後片付け
@@ -50,4 +50,4 @@ Node の版、`lib/` が `src/` より新しいか、`--help` が動くかだけ
 
 ## 保守
 
-CLI のオプションか出力を変えたら、同じ PR で `features/` と `drive.sh` を直す。地図が古いと気づいたら `/pstack:maintain-verification-skill`。
+CLI のオプションか出力を変えたら、同じ PR で `features/` と `drive.sh` を直す。機能の一覧が古いと気づいたら `/pstack:maintain-verification-skill`。

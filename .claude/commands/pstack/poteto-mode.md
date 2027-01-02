@@ -19,4 +19,4 @@ plugin として入っていないので、次だけ読み替える。
 - 役割ごとのモデルを決める `~/.claude/rules/pstack-models.md` が無ければ、読み替えの表の既定で進める。`setup-pstack` は求めない。
 - `cursor-team-kit` の skill（`/deslop`、`control-cli` など）は無い。CLI を動かす確認は `verify-tf-likec4` で代え、ほかは飛ばして理由を1行残す。
 
-AGENTS.md のハードルールと、実行環境の決まり（ブランチ、PR の書き方など）は pstack より優先する。
+AGENTS.md の必須ルールと、実行環境の決まり（ブランチ、PR の書き方など）は pstack より優先する。

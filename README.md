@@ -11,7 +11,7 @@ Terraform の plan（`terraform show -json` の出力）から [LikeC4](https://
 
 対象は AWS provider（`hashicorp/aws`）のリソースです。CDK 版の [cdk-likec4](https://github.com/watany-dev/cdk-likec4) と同じ考え方で、同じ見た目の図を作ります。
 
-> **v1.0 までは開発中の版です。** 出力する `model.c4` の形や要素の ID が変わることがあります。
+> **v1.0 までは開発中のバージョンです。** 出力する `model.c4` の形や要素の ID が変わることがあります。
 
 ## 導入
 
@@ -46,11 +46,11 @@ tf-likec4 diff <古い model.c4> [<新しい model.c4>] [--out <dir>]
 tf-likec4 init [--out <dir>]
 
   --plan <file>     terraform show -json の出力（既定: 設定ファイルの plans、なければ plan.json）
-  --source <dir>    root module の .tf のあるディレクトリ（既定: plan の隣にあればそれ）
+  --source <dir>    root module の .tf のあるディレクトリ（既定: plan と同じディレクトリにあればそれ）
   -r, --root <dir>  <dir> の下の plan.json をすべて見つけ、フォルダごとに gen・check する
   --out <dir>       model.c4 を置くディレクトリ（既定: 設定ファイルの out、なければ architecture/generated）
   --config <file>   読み込む設定ファイル（既定: tf-likec4.config.ts があればそれ）
-  --verbose         まとめの行が数えた警告も 1 件ずつ出す
+  --verbose         件数だけにまとめた警告も 1 件ずつ表示する
 ```
 
 終了コードは、成功が 0、`check` の差分と LikeC4 のエラーが 1、入力や使い方の誤りが 2 です。
@@ -111,8 +111,8 @@ relation terraform.apiLambdaFunctionApi -[read]-> terraform.dynamodbTableOrders
 
 ### `.tf` ファイルが要る理由
 
-plan の JSON は、`locals` の中身、`dynamic` ブロック、`ephemeral` ブロック、適用前の `jsonencode` のポリシーの中身、`for_each` のどのインスタンスがどれを指すかを落とします。
-tf-likec4 は plan の隣の `.tf`（module の `source` がローカルのパスなら、その先も）を読んで補います。補わないと決まらない関係は、確度を下げるか、出さずに警告します。
+plan の JSON は、`locals` の中身、`dynamic` ブロック、`ephemeral` ブロック、適用前の `jsonencode` のポリシーの中身、`for_each` のどのインスタンスがどれを指すかを含みません。
+tf-likec4 は plan と同じディレクトリの `.tf`（module の `source` がローカルのパスなら、その先も）を読んで補います。補わないと決まらない関係は、確度を下げるか、出さずに警告します。
 
 - `.tf` が plan と食い違う module は、古い `.tf` と見て使わず、plan だけで読みます。食い違いは警告します。
 - レジストリや Git の module は、`terraform init` が `.terraform/modules` に置いたものを読みます。
@@ -126,10 +126,10 @@ root module ごと、環境ごとの plan をまとめて 1 つの図にでき�
 tf-likec4 gen --plan prod/network=network.json --plan prod/app=app.json
 ```
 
-- root module ごとに LikeC4 の module が 1 つでき、`terraform_remote_state` をたどって module をまたぐ関係を引きます。
+- root module ごとに LikeC4 の module が 1 つでき、`terraform_remote_state` をたどって module をまたぐ関係を描きます。
 - 環境が複数あると、論理モデルはどれかの環境にあるものの和集合になり、環境ごとのデプロイ図に、その環境にある要素だけがリージョンの下に並びます。
 
-### `--root`: 複数のディレクトリを一度に回す
+### `--root`: 複数のディレクトリをまとめて実行する
 
 `plan.json` か `tf-likec4.config.ts` のあるフォルダを `<dir>` の下から探し、それぞれで `gen`・`check` を実行したのと同じ結果にします。
 `node_modules`、`.` で始まるディレクトリ、シンボリックリンクの下は探しません。
@@ -154,10 +154,10 @@ export default defineConfig({
   describe: { "app.api": "注文を受け付ける" },
   // kind（色と形）を変える。キーは Terraform の型かアドレスで、アドレスが優先
   kinds: { aws_iot_topic_rule: "queue" },
-  // 箱と、その関係を描かない。型かアドレス
+  // 要素と、その関係を描かない。型かアドレス
   hide: ["aws_ecr_repository"],
-  // module の呼び出しを 1 つの箱に畳み、呼び出しごとの図を作る（true）か、枠で囲む（false）か。
-  // 既定では、箱が 50 を超える root module だけ畳む
+  // module の呼び出しを 1 つの要素に折りたたみ、呼び出しごとの図を作る（true）か、グループで囲む（false）か。
+  // 既定では、要素が 50 を超える root module だけ折りたたむ
   foldModules: true,
   // model.c4 を置くディレクトリ。このファイルからの相対パス。--out が優先
   out: "architecture/generated",
@@ -168,12 +168,12 @@ export default defineConfig({
 
 ## 図の読み方
 
-- **箱**は `resource` ブロック 1 つにつき 1 つです。`count`・`for_each` のインスタンスは分けません。
-- **付属のリソース**（S3 のバケットポリシー、API Gateway のルート、サブネットなど）は持ち主の箱に入り、IAM のロールとポリシー、ロググループは箱にせず矢印にします（購読されていて、書く側が plan にないロググループだけは箱にします）。
-  セキュリティグループ、ターゲットグループ、タスク定義のように共有できるものは、使う箱が 1 つならその箱に入り、2 つ以上なら自分の箱になります。
-- **枠**は `module` の呼び出しと、VPC・サブネットの段（public・private・isolated）です。
-- **ビュー**は、全体（`index`）、箱が 50 を超える root module では `module` ごとの図（全体図の箱から開ける）、複数の root module があればそれぞれの図（名前がほかのビューと重なれば `<名前>-root`）、アラーム（`alarms`）、KMS の鍵（`encryption`）、環境ごとのデプロイ図です。
-- **確度**は、参照が 1 つに決まるものが high、`each.value` の一部しか分からない、環境変数に名前があるだけ、セキュリティグループで通れるだけ、などが medium です。
+- **要素**は `resource` ブロック 1 つにつき 1 つです。`count`・`for_each` のインスタンスは分けません。
+- **付属のリソース**（S3 のバケットポリシー、API Gateway のルート、サブネットなど）は親リソースの要素に入り、IAM のロールとポリシー、ロググループは要素にせず矢印にします（購読されていて、書く側が plan にないロググループだけは要素にします）。
+  セキュリティグループ、ターゲットグループ、タスク定義のように共有できるものは、それを使う要素が 1 つならその要素に入り、2 つ以上なら独立した要素になります。
+- **グループ**は `module` の呼び出しと、VPC、サブネットの種別（public・private・isolated）です。
+- **ビュー**は、全体（`index`）、要素が 50 を超える root module では `module` ごとの図（全体図の module の要素から開ける）、複数の root module があればそれぞれの図（名前がほかのビューと重なれば `<名前>-root`）、アラーム（`alarms`）、KMS の鍵（`encryption`）、環境ごとのデプロイ図です。
+- **確度**は、参照が 1 つに決まるものが high、`each.value` の一部しか分からない、環境変数に名前があるだけ、セキュリティグループで通信が許可されているだけ、などが medium です。
 
 どの型がどう描かれるか、どの属性がどの矢印になるかは [仕様](docs/spec.md) にあります。
 
@@ -190,7 +190,7 @@ plan は PR のブランチから作ります。資格情報の要る `terraform
 PR が並行するときは、GitHub の branch protection か ruleset で「Require branches to be up to date before merging」を有効にするか、merge queue を使ってください（workflow に `merge_group` トリガーが要ります）。
 それぞれの PR で `check` が通っても、合わせた main では図が古くなることがあります。たとえば、キューを足す PR と、そのキューを ARN で許可する PR は、Git が衝突なしでマージし、矢印のない図が main に残ります。
 
-このリポジトリは GitHub Action でもあります。`check` を実行し、PR が図の何を変えるかを job summary に出します。`comment: true` なら PR のコメントにも書き、次からは同じコメントを直します。
+このリポジトリは GitHub Action でもあります。`check` を実行し、PR が図の何を変えるかを job summary に出します。`comment: true` なら PR のコメントにも書き、2 回目以降は同じコメントを更新します。
 
 ```yaml
 permissions:
@@ -208,7 +208,7 @@ steps:
 
 Action は、プロジェクトに入れた tf-likec4 を使います（`npx --no-install tf-likec4`。`command` で変えられます）。フォークからの PR ではトークンがコメントを書けないので、警告を出して summary だけにします。
 
-`plan.json` を artifact に上げると秘密の値も上がります。同じ job の中で使い切ってください。
+`plan.json` を artifact に上げると秘密の値も上がります。同じ job の中だけで使ってください。
 
 ## 制限
 
