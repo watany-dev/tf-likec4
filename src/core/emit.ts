@@ -53,10 +53,10 @@ interface Group {
   readonly groups: readonly Group[];
 }
 
-/** What a frame of a module's view holds: an element, by its id and the module calls to it. */
+/** What a view of a module holds: an element, by its id and the module calls to it. */
 interface Member {
   readonly id: string;
-  readonly parents: readonly string[];
+  readonly modules: readonly string[];
 }
 
 /** A member of a VPC's frame, and the tier of the VPC it is in, if one. */
@@ -68,63 +68,55 @@ const TIER_TITLES: Readonly<Record<Tier, string>> = {
   isolated: "Isolated subnets",
 };
 
-/** A group whose own elements are none and whose only frame holds them all gives way to that frame. */
-function merged(group: Group): Group {
-  const only = group.groups[0];
-  return group.ids.length === 0 && group.groups.length === 1 && only !== undefined
-    ? { ...only, title: `${group.title}/${only.title}` }
-    : group;
+/** A module call with two or more elements, without those of the calls in it. */
+interface Call<T extends Member> {
+  /** The module calls to it from the root module, and none for the root module. */
+  readonly calls: readonly string[];
+  readonly elements: readonly T[];
+  readonly inner: readonly Call<T>[];
 }
 
-/**
- * Frames by module call: one with two or more of the elements gets a frame, and an element alone in its
- * module joins the frame around it.
- */
-function grouped(title: string, members: readonly Member[], depth: number): Group {
-  const ids: string[] = [];
-  const children = new Map<string, (typeof members)[number][]>();
-  for (const member of members) {
-    const key = member.parents[depth];
-    if (key === undefined) ids.push(member.id);
-    else children.set(key, [...(children.get(key) ?? []), member]);
-  }
-  const groups: Group[] = [];
-  for (const [key, under] of [...children].sort(([a], [b]) => compare(a, b))) {
-    if (under.length < 2) ids.push(...under.map(({ id }) => id));
-    else groups.push(merged(grouped(key, under, depth + 1)));
-  }
-  return { title, ids: ids.sort(compare), groups };
+/** The only call in one that holds nothing else, or the call itself. */
+function opened<T extends Member>(call: Call<T>): Call<T> {
+  const [only, ...others] = call.inner;
+  return only !== undefined && others.length === 0 && call.elements.length === 0 ? only : call;
 }
+
+/** The tree of the module calls in one. An element alone in its call joins the call around it. */
+function callOf<T extends Member>(calls: readonly string[], elements: readonly T[]): Call<T> {
+  const own: T[] = [];
+  const inner: Call<T>[] = [];
+  const byCall = Map.groupBy(elements, ({ modules }) => modules[calls.length]);
+  for (const [key, under] of [...byCall].sort(([a], [b]) => compare(a ?? "", b ?? "")))
+    if (key === undefined || under.length < 2) own.push(...under);
+    else inner.push(opened(callOf([...calls, key], under)));
+  return { calls, elements: own.sort((a, b) => compare(a.id, b.id)), inner };
+}
+
+/** The frame of a call, and in it one for each call in it, titled by its calls after the first `depth`. */
+const frameOf = (title: string, { elements, inner }: Call<Member>, depth = 0): Group => ({
+  title,
+  ids: elements.map(({ id }) => id),
+  groups: inner.map((call) => frameOf(call.calls.slice(depth).join("/"), call, call.calls.length)),
+});
 
 /**
  * The root module's frame, with the frames of VPCs after those of module calls. A frame around every
  * element of the root would repeat it, so with no VPC's frame beside it, it gives way.
  */
 function rootFrame(title: string, members: readonly Member[], vpcs: readonly Group[]): Group {
-  const root = grouped(title, members, 0);
-  const only =
-    root.ids.length === 0 && root.groups.length === 1 && vpcs.length === 0
-      ? root.groups[0]
-      : undefined;
-  return only === undefined
-    ? { ...root, groups: [...root.groups, ...vpcs] }
-    : {
-        ...only,
-        title,
-        groups: only.groups.map((inner) => ({ ...inner, title: `${only.title}/${inner.title}` })),
-      };
+  const call = callOf([], members);
+  const root = frameOf(title, vpcs.length === 0 ? opened(call) : call);
+  return { ...root, groups: [...root.groups, ...vpcs] };
 }
 
 /** A VPC's frame: what spans the VPC directly, then a frame for each tier of its subnets. */
 function vpcFrame(title: string, members: readonly InVpc[]): Group {
-  const { ids, groups } = grouped(
-    title,
-    members.filter(({ tier }) => tier === undefined),
-    0,
-  );
+  const inTier = Map.groupBy(members, ({ tier }) => tier);
+  const { ids, groups } = frameOf(title, callOf([], inTier.get(undefined) ?? []));
   const tiers = TIERS.flatMap((tier) => {
-    const inTier = members.filter((member) => member.tier === tier);
-    return inTier.length === 0 ? [] : [grouped(TIER_TITLES[tier], inTier, 0)];
+    const held = inTier.get(tier);
+    return held === undefined ? [] : [frameOf(TIER_TITLES[tier], callOf([], held))];
   });
   return { title, ids, groups: [...tiers, ...groups] };
 }
@@ -145,34 +137,6 @@ const SEVERAL_ROOT_VIEWS: readonly string[] = ["index", ...SPLIT_VIEWS.map(({ vi
 /** The most boxes of a root module whose module calls stay frames when the config does not say. */
 export const MAX_FRAMED = 50;
 
-/** The elements of a module call with two or more of them, without those of the calls in it. */
-interface Call {
-  /** The module calls to it from the root module, and none for the root module. */
-  readonly calls: readonly string[];
-  readonly elements: readonly ModuleElement[];
-  readonly inner: readonly Call[];
-}
-
-/** Module calls as `grouped` frames them. */
-function callOf(calls: readonly string[], elements: readonly ModuleElement[]): Call {
-  const own: ModuleElement[] = [];
-  const children = new Map<string, ModuleElement[]>();
-  for (const element of elements) {
-    const key = element.modules[calls.length];
-    if (key === undefined) own.push(element);
-    else children.set(key, [...(children.get(key) ?? []), element]);
-  }
-  const inner: Call[] = [];
-  for (const [key, under] of [...children].sort(([a], [b]) => compare(a, b))) {
-    if (under.length < 2) own.push(...under);
-    else inner.push(callOf([...calls, key], under));
-  }
-  const only = inner[0];
-  return own.length === 0 && inner.length === 1 && only !== undefined
-    ? only
-    : { calls, elements: own.sort((a, b) => compare(a.id, b.id)), inner };
-}
-
 /** A root module, or a call in it that is a box: what a view of it draws. */
 interface Fold {
   /** Its id in LikeC4's model. */
@@ -192,7 +156,7 @@ const callId = (calls: readonly string[]) =>
     .replaceAll(/[0-9]{12}/g, "");
 
 /** The boxes of the calls in one. No id of an element has a `-`, so none is the id of a box. */
-function foldsIn(module: string, ref: string, { calls, inner }: Call): Fold[] {
+function foldsIn(module: string, ref: string, { calls, inner }: Call<ModuleElement>): Fold[] {
   return inner.map((call) => {
     const names = call.calls.slice(calls.length);
     const own = `${ref}.module-${callId(names)}`;
@@ -229,7 +193,6 @@ interface End {
   readonly parent: string;
   readonly id: string;
   readonly kind: ElementKind;
-  readonly address: string;
 }
 
 /** `<module>.<id>`, which LikeC4 also finds in the box of a module call, since no other box has the id. */
@@ -414,13 +377,7 @@ function resolveModules(
             "numbering would change with the order of the resources.",
         );
       addressOfId.set(id, element.address);
-      ends.set(element.path, {
-        module: name.id,
-        parent: name.id,
-        id,
-        kind: element.kind,
-        address: element.address,
-      });
+      ends.set(element.path, { module: name.id, parent: name.id, id, kind: element.kind });
       return {
         ...element,
         id,
@@ -431,7 +388,7 @@ function resolveModules(
     });
     const title = name.title ?? root;
     const shown = drawn.filter(({ kind }) => !SPLIT_KINDS.has(kind));
-    const call = callOf([], shown);
+    const call = opened(callOf([], shown));
     // Boxes of the kinds with views of their own stay out of the boxes for calls.
     const fold =
       call.inner.length > 0 && (foldModules ?? shown.length > MAX_FRAMED)
@@ -715,7 +672,7 @@ function moduleView(
   // A call whose elements are here and that is no box has no other element, so it gets no frame.
   const member = ({ id, modules }: ModuleElement): Member => ({
     id,
-    parents: module.fold === undefined ? modules : [],
+    modules: module.fold === undefined ? modules : [],
   });
   const byVpc = new Map<ResourcePath, InVpc[]>();
   for (const element of elements)
@@ -734,7 +691,7 @@ function moduleView(
     maskAccountIds(title),
     [
       ...elements.filter(({ place }) => place === undefined).map(member),
-      ...folds.map((fold) => ({ id: fold.ref.slice(ref.length + 1), parents: [] })),
+      ...folds.map((fold) => ({ id: fold.ref.slice(ref.length + 1), modules: [] })),
     ],
     vpcs,
   );
@@ -858,9 +815,7 @@ function deploymentLines(
     const nodes = [id];
     model.push("", `  ${id} = environment ${quote(maskAccountIds(title))} {`, "    #generated");
     // A region node holds what the plan tells the region of; the rest is in the environment.
-    const byRegion = new Map<string | undefined, Placement[]>();
-    for (const each of inEnvironment)
-      byRegion.set(each.region, [...(byRegion.get(each.region) ?? []), each]);
+    const byRegion = Map.groupBy(inEnvironment, ({ region }) => region);
     for (const [region, inRegion] of [...byRegion].sort(([a], [b]) => compare(a ?? "", b ?? ""))) {
       const indent = region === undefined ? "    " : "      ";
       const clash = (byRegion.get(undefined) ?? [])
