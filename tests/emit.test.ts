@@ -386,6 +386,34 @@ describe("module calls as boxes", () => {
     ]);
   });
 
+  it("keeps the frame of the only call beside a VPC, and has none for it in the view of its box", () => {
+    const root = rootWith("app", { "a/v": "queue", "a/x": "queue", "a/y": "queue", w: "queue" });
+    const inVpc = { vpc: pathIn("app", "a/v"), tier: "private" as const };
+    const places = new Map(["a/x", "w"].map((box) => [pathIn("app", box), inVpc]));
+    const frames = (foldModules: boolean, head: string) =>
+      view(emitText([root], [], { places, foldModules }), head)
+        .join("\n")
+        .match(/group '.*'|(?<= {2})app\.[\w.-]+/g);
+    expect(frames(false, "view index of app")).toEqual([
+      "group 'app'",
+      "group 'a'",
+      "app.aTV",
+      "app.aTY",
+      "group 'module.a.aws_t.v'",
+      "group 'Private subnets'",
+      "app.aTX",
+      "app.tW",
+    ]);
+    expect(frames(true, "view app--a of app.module-a")).toEqual([
+      "group 'a'",
+      "app.module-a.aTV",
+      "app.module-a.aTY",
+      "group 'module.a.aws_t.v'",
+      "group 'Private subnets'",
+      "app.module-a.aTX",
+    ]);
+  });
+
   it("opens the only call that holds everything, and names a call in a call that holds only it", () => {
     const boxes = {
       "a/b/x": "queue",
