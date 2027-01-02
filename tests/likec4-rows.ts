@@ -10,7 +10,7 @@ export interface DrawnView {
   /** The boxes with no box inside, and the arrows between two of them. */
   readonly leaves: readonly string[];
   readonly arrows: readonly (readonly [string, string])[];
-  /** The rank rule that `splitRow` makes of the leaves and arrows, as LikeC4 holds one. */
+  /** The rank rule that `splitRow` makes of the arrows, as LikeC4 holds one. */
   readonly expected: readonly { readonly type: string; readonly nodes: readonly string[] }[];
 }
 
@@ -26,7 +26,7 @@ export async function drawnViews(likec4: LikeC4): Promise<DrawnView[]> {
     const arrows = computed.edges
       .map((edge) => [String(edge.source), String(edge.target)] as const)
       .filter((arrow) => arrow.every((end) => leaves.includes(end)));
-    const split = splitRow({ nodes: leaves, edges: arrows });
+    const split = splitRow(arrows);
     // LikeC4 cannot resolve an id with a segment that starts with _ and a digit after a dot.
     const movable = split?.ids.filter((id) => !/\._[0-9]/.test(id)) ?? [];
     return [

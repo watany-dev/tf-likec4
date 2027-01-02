@@ -30,11 +30,11 @@ import { overlayOf } from "./source.js";
 import type { Sources } from "./source.js";
 
 export { DEFAULT_CONFIG, parseConfig, parsePlanName } from "./config.js";
-export type { Config, PlanName, PlanSetting } from "./config.js";
+export type { Config } from "./config.js";
 export { firstDifferentLine } from "./diff.js";
 export { compare } from "./compare.js";
 export { diffModels } from "./model-diff.js";
-export { findPlans, isPlan } from "./discover.js";
+export { findPlans } from "./discover.js";
 export type { App, Discovery, Entry, Tree } from "./discover.js";
 export { asError, InputError, jsonProblem } from "./errors.js";
 export { maskAccountIds } from "./mask.js";

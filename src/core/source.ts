@@ -75,16 +75,6 @@ export interface Overlay {
   readonly warnings: () => readonly string[];
 }
 
-/** For a plan alone. */
-export const NO_SOURCE: Overlay = {
-  module: () => undefined,
-  outputs: (_, fromPlan) => fromPlan,
-  block: (_path, _local, fromPlan) => fromPlan,
-  call: (_path, _name, fromPlan) => fromPlan,
-  backend: () => undefined,
-  warnings: () => [],
-};
-
 const META_ARGUMENTS = new Set(["count", "for_each", "provider", "depends_on"]);
 const META_BLOCKS = new Set(["lifecycle", "provisioner", "connection"]);
 const CALL_ARGUMENTS = new Set([

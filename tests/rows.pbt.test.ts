@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { compare } from "../src/core/compare.js";
 import type { ElementKind } from "../src/core/registry.js";
 import { splitRow } from "../src/core/rows.js";
-import type { ViewGraph } from "../src/core/rows.js";
+import type { Arrows } from "../src/core/rows.js";
 import { edge, emitText, rootWith } from "./diagrams.js";
 import { drawnViews } from "./likec4-rows.js";
 
@@ -14,10 +14,8 @@ type Arrow = readonly [string, string];
  * The rows of a view, worked out apart from `splitRow`: a closure by Floyd-Warshall, then rows peeled
  * from the top, each taking the boxes whose cycle no box left outside it has an arrow into.
  */
-function rowsOf({ nodes, edges }: ViewGraph): string[][] {
-  const arrows = edges.filter(
-    ([from, to]) => from !== to && nodes.includes(from) && nodes.includes(to),
-  );
+function rowsOf(drawn: Arrows): string[][] {
+  const arrows = drawn.filter(([from, to]) => from !== to);
   const ids = [...new Set(arrows.flat())];
   const reaches = new Set(arrows.map(([from, to]) => `${from}>${to}`));
   for (const via of ids)
@@ -44,10 +42,10 @@ function rowsOf({ nodes, edges }: ViewGraph): string[][] {
   return rows;
 }
 
-const graphArb: fc.Arbitrary<ViewGraph> = fc
+const arrowsArb: fc.Arbitrary<Arrows> = fc
   .uniqueArray(fc.stringMatching(/^[a-z][a-z0-9]{0,2}$/), { minLength: 1, maxLength: 14 })
   .chain((nodes) => {
-    const id = fc.constantFrom(...nodes, "ghost");
+    const id = fc.constantFrom(...nodes);
     // Fans into or out of a few boxes make rows of five or more, which random arrows seldom do.
     const fan = fc
       .tuple(
@@ -63,7 +61,7 @@ const graphArb: fc.Arbitrary<ViewGraph> = fc
         fc.array(fc.tuple(id, id), { maxLength: 12 }),
         fc.array(fan, { minLength: 1, maxLength: 3 }),
       )
-      .map(([random, fans]) => ({ nodes, edges: [...random, ...fans.flat()] }));
+      .map(([random, fans]) => [...random, ...fans.flat()]);
   });
 
 // "9Ops" makes the module id _9Ops, which a rank rule still resolves.
@@ -133,8 +131,8 @@ const shuffled = <T>(items: readonly T[]) =>
 describe("splitRow", () => {
   it("INV-24: moves the latter half by id of the larger of the top and the bottom row (top on a tie) of 5 or more boxes, else nothing", () => {
     fc.assert(
-      fc.property(graphArb, (graph) => {
-        const rows = rowsOf(graph);
+      fc.property(arrowsArb, (arrows) => {
+        const rows = rowsOf(arrows);
         const top = (rows[0] ?? []).sort(compare);
         const bottom = (rows.at(-1) ?? []).sort(compare);
         const row = bottom.length > top.length ? bottom : top;
@@ -145,33 +143,32 @@ describe("splitRow", () => {
                 rank: row === top ? "sink" : "source",
                 ids: row.slice(Math.ceil(row.length / 2)),
               };
-        expect(splitRow(graph)).toEqual(expected);
+        expect(splitRow(arrows)).toEqual(expected);
       }),
     );
   });
 
-  it("INV-24: the result does not depend on the order of boxes and arrows, nor on repeated arrows and arrows from a box to itself", () => {
+  it("INV-24: the result does not depend on the order of arrows, nor on repeated arrows and arrows from a box to itself", () => {
     fc.assert(
       fc.property(
-        graphArb.chain((graph) =>
+        arrowsArb.chain((arrows) =>
           fc.record({
-            graph: fc.constant(graph),
-            nodes: shuffled(graph.nodes),
-            edges: fc
-              .tuple(fc.subarray([...graph.edges]), fc.subarray([...graph.nodes]))
+            arrows: fc.constant(arrows),
+            others: fc
+              .tuple(fc.subarray([...arrows]), fc.subarray([...new Set(arrows.flat()), "lone"]))
               .chain(([repeated, loops]) =>
-                shuffled([...graph.edges, ...repeated, ...loops.map((id): Arrow => [id, id])]),
+                shuffled([...arrows, ...repeated, ...loops.map((id): Arrow => [id, id])]),
               ),
           }),
         ),
-        ({ graph, nodes, edges }) => {
-          expect(splitRow({ nodes, edges })).toEqual(splitRow(graph));
+        ({ arrows, others }) => {
+          expect(splitRow(others)).toEqual(splitRow(arrows));
         },
       ),
     );
   });
 
-  it("INV-24: the rank rule of every element view that emit writes is the one that splitRow makes of the boxes and arrows LikeC4 draws there", async () => {
+  it("INV-24: the rank rule of every element view that emit writes is the one that splitRow makes of the arrows LikeC4 draws there", async () => {
     const numRuns = Math.ceil((fc.readConfigureGlobal().numRuns ?? 100) / LIKEC4_RUNS_DIVISOR);
     await fc.assert(
       fc.asyncProperty(modelArb, async ({ roots, edges }) => {

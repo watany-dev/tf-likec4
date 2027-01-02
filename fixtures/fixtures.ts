@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
 /** A plan of a fixture, with paths relative to its directory. */
@@ -31,6 +31,3 @@ export const FIXTURE_NAMES = readdirSync("fixtures", { withFileTypes: true })
 export const fixtureDir = (name: string) => join("fixtures", name);
 
 export const plansOf = (name: string): readonly FixturePlan[] => PLANS[name] ?? SINGLE;
-
-export const hasConfig = (name: string) =>
-  existsSync(join(fixtureDir(name), "tf-likec4.config.ts"));

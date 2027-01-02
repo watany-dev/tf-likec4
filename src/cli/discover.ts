@@ -20,7 +20,7 @@ function kind(dir: string, entry: Dirent): Entry["kind"] {
  * be read is an `InputError`, so a diagram is never left out without a word. `shown` is the root as the
  * user gave it, for messages.
  */
-export function discoverPlans(root: string, shown = root): Discovery {
+export function discoverPlans(root: string, shown: string): Discovery {
   const readable = <T>(path: string, read: (full: string) => T): T => {
     try {
       return read(join(root, path));
