@@ -229,7 +229,6 @@ interface End {
   readonly parent: string;
   readonly id: string;
   readonly kind: ElementKind;
-  readonly address: string;
 }
 
 /** `<module>.<id>`, which LikeC4 also finds in the box of a module call, since no other box has the id. */
@@ -414,13 +413,7 @@ function resolveModules(
             "numbering would change with the order of the resources.",
         );
       addressOfId.set(id, element.address);
-      ends.set(element.path, {
-        module: name.id,
-        parent: name.id,
-        id,
-        kind: element.kind,
-        address: element.address,
-      });
+      ends.set(element.path, { module: name.id, parent: name.id, id, kind: element.kind });
       return {
         ...element,
         id,
