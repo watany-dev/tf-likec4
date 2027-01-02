@@ -56,3 +56,15 @@ export interface Edge {
   readonly confidence: "high" | "medium" | "low";
   readonly evidence: readonly string[];
 }
+
+/** An edge from each box of `from` to each of `to`, and none from a box to itself. */
+export const between = (
+  from: readonly ResourcePath[],
+  to: readonly ResourcePath[],
+  rest: Omit<Edge, "from" | "to">,
+): readonly Edge[] =>
+  from.flatMap((source) =>
+    to
+      .filter((target) => target !== source)
+      .map((target) => ({ from: source, to: target, ...rest })),
+  );

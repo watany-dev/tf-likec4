@@ -354,6 +354,12 @@ export function valuesAt(value: Value, path: string): readonly Value[] {
   return dig(value, path.split("."));
 }
 
+/** The text of the first value at a dotted path, or undefined when there is none or it is not known. */
+export function textAt(value: Value, path: string): string | undefined {
+  const [first] = valuesAt(value, path);
+  return first === undefined ? undefined : textOf(first);
+}
+
 /**
  * What can be at a dotted path because the plan JSON does not tell under which key it is, each with the
  * path of the attribute that has it. What does have the key is left to `valuesAt`.

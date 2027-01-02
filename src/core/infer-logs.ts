@@ -2,21 +2,20 @@ import type { BlockInstance } from "./evaluate.js";
 import type { Target } from "./graph.js";
 import type { Inference } from "./infer-rules.js";
 import type { Edge, ResourcePath } from "./ir.js";
+import { between } from "./ir.js";
 import { must } from "./must.js";
 import type { Value } from "./value.js";
-import { itemsOf, textOf, valuesAt } from "./value.js";
+import { itemsOf, textAt, valuesAt } from "./value.js";
 
-/** The one box that writes a log group, or the group's own when it is one because nothing does. */
-function writerOf(inference: Inference, group: BlockInstance): ResourcePath | undefined {
+/** The one box that writes a log group, or the group's own when it is one because nothing does; else none. */
+function writerOf(inference: Inference, group: BlockInstance): readonly ResourcePath[] {
   const writers = inference.graph.logWritersOf(group);
   const boxes = new Set([...writers, group].flatMap((each) => inference.boxesOf(each)));
-  const [only] = boxes;
-  return boxes.size === 1 ? only : undefined;
+  return boxes.size === 1 ? [...boxes] : [];
 }
 
 const metricKeys = (metric: Value, namespace: string, name: string): readonly string[] => {
-  const [space, own] = [namespace, name].map((each) => valuesAt(metric, each)[0]);
-  const texts = [space, own].map((each) => (each === undefined ? undefined : textOf(each)));
+  const texts = [namespace, name].map((each) => textAt(metric, each));
   return texts.every((text) => text !== undefined) ? [JSON.stringify(texts)] : [];
 };
 
@@ -26,20 +25,13 @@ const metricKeys = (metric: Value, namespace: string, name: string): readonly st
  */
 export function inferLogs(inference: Inference): readonly Edge[] {
   const { graph, notes } = inference;
-  const writers = new Map<BlockInstance, ResourcePath | undefined>();
+  const writers = new Map<BlockInstance, readonly ResourcePath[]>();
   const writerFor = (group: BlockInstance) => {
-    if (!writers.has(group)) writers.set(group, writerOf(inference, group));
-    return writers.get(group);
+    const writer = writers.get(group) ?? writerOf(inference, group);
+    writers.set(group, writer);
+    return writer;
   };
   const isGroup = ({ instance }: Target) => instance.block.type === "aws_cloudwatch_log_group";
-  const between = (
-    from: ResourcePath | undefined,
-    to: readonly ResourcePath[],
-    rest: Pick<Edge, "kind" | "via" | "confidence" | "evidence">,
-  ): readonly Edge[] =>
-    from === undefined
-      ? []
-      : to.filter((box) => box !== from).map((box) => ({ from, to: box, ...rest }));
   const filters = graph.ofType("cloudwatch_log_metric_filter");
   const written = filters.flatMap((filter) =>
     graph
@@ -64,7 +56,7 @@ export function inferLogs(inference: Inference): readonly Edge[] {
           .at(subscription, ["destination_arn"])
           .flatMap(({ instance }) => inference.boxesOf(instance));
         const writer = writerFor(group);
-        if (writer === undefined && readers.length > 0)
+        if (writer.length === 0 && readers.length > 0)
           notes.warn(
             `${notes.nameOf(subscription.block)}: several resources write ` +
               `${notes.nameOf(group.block)}; no relation inferred.`,
@@ -96,17 +88,15 @@ export function inferLogs(inference: Inference): readonly Edge[] {
       .sort((a, b) => a - b)
       .map((position) => must(filters[position]))
       .flatMap((filter) =>
-        inference.boxesOf(filter).flatMap((from) =>
-          between(from, inference.boxesOf(alarm), {
-            kind: "publish",
-            via: "metric",
-            confidence: "medium",
-            evidence: [
-              `${alarm.block.address}: metric_name`,
-              `${filter.block.address}: metric_transformation`,
-            ],
-          }),
-        ),
+        between(inference.boxesOf(filter), inference.boxesOf(alarm), {
+          kind: "publish",
+          via: "metric",
+          confidence: "medium",
+          evidence: [
+            `${alarm.block.address}: metric_name`,
+            `${filter.block.address}: metric_transformation`,
+          ],
+        }),
       );
   });
   return [...subscribed, ...written, ...published];
