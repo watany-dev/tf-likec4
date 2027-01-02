@@ -2,6 +2,7 @@ import type { Boxes } from "./boxes.js";
 import type { BlockInstance } from "./evaluate.js";
 import type { Graph, Target } from "./graph.js";
 import type { Edge, ResourcePath } from "./ir.js";
+import { between } from "./ir.js";
 import type { Notes } from "./notes.js";
 import { matchesAny } from "./registry.js";
 import type { RelationRule } from "./relation-rules.js";
@@ -136,18 +137,12 @@ export class Inference {
             matchesAny(["kms_key", "kms_alias", "kms_replica_key"], key.block.type),
           )
           .flatMap(({ instance: key, certain, attribute }) =>
-            this.boxesOf(key).flatMap((to) =>
-              from
-                .filter((box) => box !== to)
-                .map((box): Edge => ({
-                  from: box,
-                  to,
-                  kind: "uses",
-                  via: "ref",
-                  confidence: certain ? "high" : "medium",
-                  evidence: [`${instance.block.address}: ${attribute}`],
-                })),
-            ),
+            between(from, this.boxesOf(key), {
+              kind: "uses",
+              via: "ref",
+              confidence: certain ? "high" : "medium",
+              evidence: [`${instance.block.address}: ${attribute}`],
+            }),
           );
       });
   }

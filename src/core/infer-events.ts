@@ -1,6 +1,7 @@
 import type { BlockInstance } from "./evaluate.js";
 import type { Inference } from "./infer-rules.js";
 import type { Edge } from "./ir.js";
+import { between } from "./ir.js";
 import { itemsOf, textOf, valuesAt } from "./value.js";
 
 const EMITTERS: Readonly<Record<string, string>> = {
@@ -23,18 +24,15 @@ export function inferEventPatterns(inference: Inference): readonly Edge[] {
     const kinds = pattern("detail-type").map(textOf);
     if (kinds.length > 0 && kinds.every((kind) => kind === CLOUDTRAIL_API_CALL)) return [];
     const edgesFrom = (emitters: readonly BlockInstance[], evidence: string): readonly Edge[] =>
-      [...new Set(emitters.flatMap((each) => inference.boxesOf(each)))].flatMap((from) =>
-        inference
-          .boxesOf(rule)
-          .filter((to) => to !== from)
-          .map((to) => ({
-            from,
-            to,
-            kind: "trigger",
-            via: "event-source",
-            confidence: "medium",
-            evidence: [`${rule.block.address}: ${evidence}`],
-          })),
+      between(
+        [...new Set(emitters.flatMap((each) => inference.boxesOf(each)))],
+        inference.boxesOf(rule),
+        {
+          kind: "trigger",
+          via: "event-source",
+          confidence: "medium",
+          evidence: [`${rule.block.address}: ${evidence}`],
+        },
       );
     const named = graph
       .at(rule, ["event_pattern"])

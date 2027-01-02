@@ -1,6 +1,7 @@
 import type { Inference } from "./infer-rules.js";
 import type { Edge, EdgeKind } from "./ir.js";
-import { itemsOf, textOf, valuesAt } from "./value.js";
+import { between } from "./ir.js";
+import { itemsOf, textAt, valuesAt } from "./value.js";
 
 interface Action {
   /** The key of the action's `configuration` that names its target. */
@@ -33,27 +34,22 @@ export function inferPipelines(inference: Inference): readonly Edge[] {
     valuesAt(graph.body(pipeline), "stage.action")
       .flatMap(itemsOf)
       .flatMap((each) => {
-        const [category, provider] = ["category", "provider"].map((name) => {
-          const [value] = valuesAt(each, name);
-          return value === undefined ? undefined : textOf(value);
-        });
+        const [category, provider] = ["category", "provider"].map((name) => textAt(each, name));
         const action = ACTIONS[`${category}/${provider}`];
         if (action === undefined) return [];
         const { key, kind, starts } = action;
         return valuesAt(each, `configuration.${key}`)
           .flatMap((value) => graph.targets(value, key))
-          .flatMap(({ instance, certain }) =>
-            inference.boxesOf(instance).flatMap((target) =>
-              inference.boxesOf(pipeline).map((own): Edge => ({
-                from: starts === true ? target : own,
-                to: starts === true ? own : target,
-                kind,
-                via: "pipeline",
-                confidence: certain ? "high" : "medium",
-                evidence: [`${pipeline.block.address}: ${provider} ${key}`],
-              })),
-            ),
-          );
+          .flatMap(({ instance, certain }) => {
+            const [own, target] = [inference.boxesOf(pipeline), inference.boxesOf(instance)];
+            const [from, to] = starts === true ? [target, own] : [own, target];
+            return between(from, to, {
+              kind,
+              via: "pipeline",
+              confidence: certain ? "high" : "medium",
+              evidence: [`${pipeline.block.address}: ${provider} ${key}`],
+            });
+          });
       }),
   );
 }

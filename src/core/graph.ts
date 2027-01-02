@@ -13,15 +13,7 @@ import { matchesAny, roleOf } from "./registry.js";
 import type { Unplaced } from "./relation-rules.js";
 import { textsIn } from "./source.js";
 import type { Mention, Value } from "./value.js";
-import {
-  attributesOf,
-  isKnown,
-  mentionsOf,
-  textOf,
-  UNKNOWN,
-  unplacedAt,
-  valuesAt,
-} from "./value.js";
+import { attributesOf, mentionsOf, textAt, textOf, unplacedAt, valuesAt } from "./value.js";
 
 /** What an attribute of an instance names. */
 export interface Target {
@@ -107,9 +99,8 @@ export class Graph {
 
   /** The region of an instance: its own argument, or else its provider's. */
   regionOf(instance: BlockInstance): string | undefined {
-    const [own] = valuesAt(this.body(instance), "region");
-    const text = own === undefined ? undefined : textOf(own);
-    if (text !== undefined) return text;
+    const own = this.text(instance, "region");
+    if (own !== undefined) return own;
     const plan = this.plans.get(instance.block.root);
     const provider = plan?.regions.get(instance.block.providerKey ?? "");
     return plan === undefined || provider === undefined
@@ -304,13 +295,7 @@ export class Graph {
     return written;
   }
 
-  /** The first value at an attribute. */
-  value(instance: BlockInstance, attribute: string): Value {
-    return valuesAt(this.body(instance), attribute)[0] ?? UNKNOWN;
-  }
-
   text(instance: BlockInstance, attribute: string): string | undefined {
-    const value = this.value(instance, attribute);
-    return isKnown(value) ? textOf(value) : undefined;
+    return textAt(this.body(instance), attribute);
   }
 }
